@@ -123,7 +123,10 @@ function useDropTarget(folderId: string, expandOnHover: boolean) {
 const dropHighlight = 'bg-blue-50 ring-1 ring-blue-400 dark:bg-blue-950/50'
 
 function FileRow({ item, depth }: { item: DriveItem; depth: number }) {
-  const selected = useApp((s) => s.selectedId === item.id)
+  // A clicked folder takes the highlight from the open note, so only one row shows as selected.
+  const isOpen = useApp((s) => s.selectedId === item.id)
+  const folderActive = useSidebarUi((s) => s.activeFolderId !== null)
+  const selected = isOpen && !folderActive
   const openNote = useApp((s) => s.openNote)
   const dragging = useSidebarUi((s) => s.dragId === item.id)
   return (
@@ -154,9 +157,10 @@ function FolderRow({ item, depth }: { item: DriveItem; depth: number }) {
       <button
         type="button"
         {...dragSource(item.id)}
+        // First click selects the folder; clicking it again opens or closes it.
         onClick={() => {
-          useSidebarUi.getState().setActiveFolder(item.id)
-          toggle(item.id)
+          if (useSidebarUi.getState().activeFolderId === item.id) toggle(item.id)
+          else useSidebarUi.getState().setActiveFolder(item.id)
         }}
         style={indent(depth)}
         className={`${rowClass} ${dragging ? 'opacity-40' : ''} ${active ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-800 dark:text-white' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-900'}`}
@@ -216,7 +220,11 @@ function NameForm({ creating, depth }: { creating: Creating; depth: number }) {
     if (!trimmed) return
     close()
     if (isFolder) createFolder(creating.parentId, trimmed)
-    else createNote(creating.parentId, trimmed)
+    else {
+      // The new note opens, so it takes the highlight.
+      useSidebarUi.getState().setActiveFolder(null)
+      createNote(creating.parentId, trimmed)
+    }
   }
   const Icon = isFolder ? Folder : FileText
   return (
