@@ -1,5 +1,6 @@
 import { FileText, Loader2, Search, TextSearch } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { isModKey, modLabel } from '../shortcuts'
 import { allNotes, searchNoteText, useApp, type NoteEntry, type TextHit } from '../state'
 
 const MAX_NAME_MATCHES = 50
@@ -19,6 +20,12 @@ function matchNames(notes: NoteEntry[], query: string): NoteEntry[] {
   }
   // Array sort is stable, so ties keep sidebar order.
   return scored.sort((a, b) => a.score - b.score).slice(0, MAX_NAME_MATCHES).map((s) => s.entry)
+}
+
+/** The most recently modified notes: the dropdown's suggestions before anything is typed. */
+function recentNotes(notes: NoteEntry[]): NoteEntry[] {
+  const time = (e: NoteEntry) => (e.item.modifiedTime ? Date.parse(e.item.modifiedTime) : 0)
+  return [...notes].sort((a, b) => time(b) - time(a)).slice(0, MAX_NAME_MATCHES)
 }
 
 type TextSearchState =
@@ -61,7 +68,8 @@ export function SearchBox() {
 
   const query = text.trim()
   const notes = useMemo(() => allNotes({ children, folder }), [children, folder])
-  const nameMatches = useMemo(() => matchNames(notes, query), [notes, query])
+  // Name matches for the query, or recently modified notes while the query is empty.
+  const nameMatches = useMemo(() => (query ? matchNames(notes, query) : recentNotes(notes)), [notes, query])
 
   // Name search needs every folder's contents, not just the expanded ones.
   const loadEverything = () => {
@@ -79,6 +87,19 @@ export function SearchBox() {
     document.addEventListener('mousedown', onDown)
     return () => document.removeEventListener('mousedown', onDown)
   }, [open])
+
+  // Cmd/Ctrl+P jumps to the search box. (The browser's print dialog is blocked in App.)
+  // Capture phase, so it still works while the note editor has focus.
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (!isModKey(e, 'p')) return
+      e.preventDefault()
+      input.current?.focus()
+      input.current?.select()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [])
 
   useEffect(() => {
     list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
@@ -111,9 +132,10 @@ export function SearchBox() {
     }
   }
 
-  // Options: the full-text hits, or the name matches followed by "search contents".
+  // Options: the full-text hits, or the name matches followed by "search contents"
+  // (which needs a query).
   const textHits = textSearch?.status === 'done' ? textSearch.hits : []
-  const optionCount = textSearch ? textHits.length : nameMatches.length + 1
+  const optionCount = textSearch ? textHits.length : nameMatches.length + (query ? 1 : 0)
   const activate = (index: number) => {
     if (textSearch) {
       if (textHits[index]) openEntry(textHits[index])
@@ -121,7 +143,7 @@ export function SearchBox() {
     else void runTextSearch()
   }
   const activeIndex = Math.min(active, optionCount - 1)
-  const showList = open && query !== ''
+  const showList = open
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -177,10 +199,14 @@ export function SearchBox() {
           }}
           onFocus={() => {
             loadEverything()
-            if (query) setOpen(true)
+            setActive(0)
+            setOpen(true)
           }}
+          // Reopen after Escape or picking a note while focus stayed in the box.
+          onClick={() => setOpen(true)}
           onKeyDown={onKeyDown}
           placeholder="Search notes"
+          title={`Search notes (${modLabel}P)`}
           aria-label="Search notes"
           role="combobox"
           aria-autocomplete="list"
@@ -195,7 +221,7 @@ export function SearchBox() {
           ref={list}
           id={listId}
           role="listbox"
-          aria-label={textSearch ? 'Notes containing the text' : 'Matching notes'}
+          aria-label={textSearch ? 'Notes containing the text' : query ? 'Matching notes' : 'Recent notes'}
           // Keep focus in the input while clicking options.
           onMouseDown={(e) => e.preventDefault()}
           className="absolute left-0 z-20 mt-2 max-h-[min(28rem,70vh)] w-full min-w-72 overflow-y-auto rounded-lg border border-neutral-200 bg-white p-1 text-sm shadow-lg dark:border-neutral-800 dark:bg-neutral-900"
@@ -248,6 +274,7 @@ export function SearchBox() {
             </>
           ) : (
             <>
+              {!query && <div className="px-2 py-1 text-xs text-neutral-500">Recent notes</div>}
               {nameMatches.map((entry, i) => (
                 <div key={entry.item.id} {...optionProps(i)}>
                   <FileText size={15} className="mt-0.5 shrink-0 text-neutral-400" />
@@ -260,17 +287,23 @@ export function SearchBox() {
                     <>
                       <Loader2 size={13} className="animate-spin" /> Looking through folders…
                     </>
-                  ) : (
+                  ) : query ? (
                     'No note names match.'
+                  ) : (
+                    'No notes yet.'
                   ),
                 )}
-              <div className="my-1 border-t border-neutral-200 dark:border-neutral-800" />
-              <div {...optionProps(nameMatches.length)}>
-                <TextSearch size={15} className="mt-0.5 shrink-0 text-neutral-400" />
-                <span className="min-w-0 truncate">
-                  Search note contents for “<span className="font-medium">{query}</span>”
-                </span>
-              </div>
+              {query && (
+                <>
+                  <div className="my-1 border-t border-neutral-200 dark:border-neutral-800" />
+                  <div {...optionProps(nameMatches.length)}>
+                    <TextSearch size={15} className="mt-0.5 shrink-0 text-neutral-400" />
+                    <span className="min-w-0 truncate">
+                      Search note contents for “<span className="font-medium">{query}</span>”
+                    </span>
+                  </div>
+                </>
+              )}
             </>
           )}
         </div>

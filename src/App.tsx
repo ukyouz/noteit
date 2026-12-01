@@ -44,11 +44,12 @@ export default function App() {
     void boot()
   }, [boot])
 
-  // Cmd/Ctrl+S is the app's save key (handled by the open note's editor). Block
-  // the browser's "Save page" dialog everywhere, even when no note is open.
+  // Cmd/Ctrl+S is the app's save key (handled by the open note's editor) and
+  // Cmd/Ctrl+P focuses the search box. Block the browser's "Save page" and
+  // print dialogs everywhere, even when no note is open.
   useEffect(() => {
     const block = (e: KeyboardEvent) => {
-      if (isModKey(e, 's')) e.preventDefault()
+      if (isModKey(e, 's') || isModKey(e, 'p')) e.preventDefault()
     }
     window.addEventListener('keydown', block)
     return () => window.removeEventListener('keydown', block)
