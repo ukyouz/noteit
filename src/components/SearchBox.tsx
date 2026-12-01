@@ -1,0 +1,280 @@
+import { FileText, Loader2, Search, TextSearch } from 'lucide-react'
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { allNotes, searchNoteText, useApp, type NoteEntry, type TextHit } from '../state'
+
+const MAX_NAME_MATCHES = 50
+const displayName = (name: string) => name.replace(/\.(md|markdown)$/i, '')
+
+/** Notes whose folder path and name contain every word of the query; name matches first. */
+function matchNames(notes: NoteEntry[], query: string): NoteEntry[] {
+  const q = query.trim().toLowerCase()
+  if (!q) return []
+  const words = q.split(/\s+/)
+  const scored: { entry: NoteEntry; score: number }[] = []
+  for (const entry of notes) {
+    const name = displayName(entry.item.name).toLowerCase()
+    const full = [...entry.path, name].join('/').toLowerCase()
+    if (!words.every((w) => full.includes(w))) continue
+    scored.push({ entry, score: name.startsWith(q) ? 0 : name.includes(q) ? 1 : 2 })
+  }
+  // Array sort is stable, so ties keep sidebar order.
+  return scored.sort((a, b) => a.score - b.score).slice(0, MAX_NAME_MATCHES).map((s) => s.entry)
+}
+
+type TextSearchState =
+  | { status: 'loading'; query: string }
+  | { status: 'done'; query: string; hits: TextHit[] }
+  | { status: 'error'; query: string; message: string }
+
+const optionClass = (active: boolean) =>
+  `flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left ${active ? 'bg-neutral-100 dark:bg-neutral-800' : ''}`
+
+function NoteLabel({ entry }: { entry: NoteEntry }) {
+  return (
+    <span className="min-w-0">
+      <span className="block truncate">{displayName(entry.item.name)}</span>
+      {entry.path.length > 0 && (
+        <span className="block truncate text-xs text-neutral-500">{entry.path.join(' / ')}</span>
+      )}
+    </span>
+  )
+}
+
+/**
+ * The top bar's note search: a dropdown of notes whose name or folder matches
+ * as you type, and a full-text search over note contents on request.
+ */
+export function SearchBox() {
+  const children = useApp((s) => s.children)
+  const folder = useApp((s) => s.folder)
+  const [text, setText] = useState('')
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(0)
+  const [loadingFolders, setLoadingFolders] = useState(false)
+  // Full-text results; cleared when the query changes, which goes back to name matches.
+  const [textSearch, setTextSearch] = useState<TextSearchState | null>(null)
+  const searchRun = useRef(0)
+  const box = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLInputElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  const listId = useId()
+
+  const query = text.trim()
+  const notes = useMemo(() => allNotes({ children, folder }), [children, folder])
+  const nameMatches = useMemo(() => matchNames(notes, query), [notes, query])
+
+  // Name search needs every folder's contents, not just the expanded ones.
+  const loadEverything = () => {
+    setLoadingFolders(true)
+    void useApp.getState().loadAllFolders().finally(() => setLoadingFolders(false))
+  }
+
+  const close = () => setOpen(false)
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [open])
+
+  useEffect(() => {
+    list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
+  }, [active, open])
+
+  const openEntry = ({ item }: NoteEntry) => {
+    searchRun.current++
+    setText('')
+    setTextSearch(null)
+    setOpen(false)
+    input.current?.blur()
+    const app = useApp.getState()
+    app.revealItem(item.id)
+    void app.openNote(item)
+  }
+
+  const runTextSearch = async () => {
+    if (!query) return
+    const run = ++searchRun.current
+    setTextSearch({ status: 'loading', query })
+    setActive(0)
+    try {
+      await useApp.getState().loadAllFolders()
+      const hits = await searchNoteText(query, allNotes(useApp.getState()))
+      if (run === searchRun.current) setTextSearch({ status: 'done', query, hits })
+    } catch (e) {
+      if (run === searchRun.current) {
+        setTextSearch({ status: 'error', query, message: e instanceof Error ? e.message : String(e) })
+      }
+    }
+  }
+
+  // Options: the full-text hits, or the name matches followed by "search contents".
+  const textHits = textSearch?.status === 'done' ? textSearch.hits : []
+  const optionCount = textSearch ? textHits.length : nameMatches.length + 1
+  const activate = (index: number) => {
+    if (textSearch) {
+      if (textHits[index]) openEntry(textHits[index])
+    } else if (index < nameMatches.length) openEntry(nameMatches[index])
+    else void runTextSearch()
+  }
+  const activeIndex = Math.min(active, optionCount - 1)
+  const showList = open && query !== ''
+
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      if (!showList) {
+        setOpen(true)
+        return
+      }
+      if (optionCount === 0) return
+      const step = e.key === 'ArrowDown' ? 1 : -1
+      setActive((activeIndex + step + optionCount) % optionCount)
+    } else if (e.key === 'Enter') {
+      if (e.nativeEvent.isComposing) return
+      e.preventDefault()
+      if (!showList) setOpen(true)
+      else activate(activeIndex)
+    } else if (e.key === 'Escape') {
+      e.preventDefault()
+      if (showList) close()
+      else {
+        setText('')
+        setTextSearch(null)
+      }
+    }
+  }
+
+  const optionProps = (index: number) => ({
+    id: `${listId}-${index}`,
+    role: 'option' as const,
+    'aria-selected': index === activeIndex,
+    onMouseEnter: () => setActive(index),
+    onClick: () => activate(index),
+    className: optionClass(index === activeIndex),
+  })
+
+  const status = (content: ReactNode) => (
+    <p className="flex items-center gap-2 px-2 py-1.5 text-xs text-neutral-500">{content}</p>
+  )
+
+  return (
+    <div ref={box} className="relative z-30 ml-2 max-w-md flex-1">
+      <label className="flex items-center gap-2 rounded-md bg-neutral-100 px-2.5 py-1 text-sm dark:bg-neutral-900">
+        <Search size={15} className="text-neutral-400" />
+        <input
+          ref={input}
+          value={text}
+          onChange={(e) => {
+            searchRun.current++
+            setText(e.target.value)
+            setTextSearch(null)
+            setActive(0)
+            setOpen(true)
+          }}
+          onFocus={() => {
+            loadEverything()
+            if (query) setOpen(true)
+          }}
+          onKeyDown={onKeyDown}
+          placeholder="Search notes"
+          aria-label="Search notes"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={showList}
+          aria-controls={listId}
+          aria-activedescendant={showList && optionCount > 0 ? `${listId}-${activeIndex}` : undefined}
+          className="w-full bg-transparent outline-none placeholder:text-neutral-400"
+        />
+      </label>
+      {showList && (
+        <div
+          ref={list}
+          id={listId}
+          role="listbox"
+          aria-label={textSearch ? 'Notes containing the text' : 'Matching notes'}
+          // Keep focus in the input while clicking options.
+          onMouseDown={(e) => e.preventDefault()}
+          className="absolute left-0 z-20 mt-2 max-h-[min(28rem,70vh)] w-full min-w-72 overflow-y-auto rounded-lg border border-neutral-200 bg-white p-1 text-sm shadow-lg dark:border-neutral-800 dark:bg-neutral-900"
+        >
+          {textSearch ? (
+            <>
+              <div className="flex items-center justify-between gap-2 px-2 py-1 text-xs text-neutral-500">
+                <span className="truncate">Notes containing “{textSearch.query}”</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    searchRun.current++
+                    setTextSearch(null)
+                    setActive(0)
+                  }}
+                  className="shrink-0 rounded px-1 hover:bg-neutral-100 hover:text-neutral-800 dark:hover:bg-neutral-800 dark:hover:text-neutral-200"
+                >
+                  Back to names
+                </button>
+              </div>
+              {textSearch.status === 'loading' &&
+                status(
+                  <>
+                    <Loader2 size={13} className="animate-spin" /> Searching note contents…
+                  </>,
+                )}
+              {textSearch.status === 'error' && status(<span className="text-red-600 dark:text-red-400">Search failed: {textSearch.message}</span>)}
+              {textSearch.status === 'done' && textSearch.hits.length === 0 && status('No notes contain this text.')}
+              {textSearch.status === 'done' &&
+                textSearch.hits.map((hit, i) => (
+                  <div key={hit.item.id} {...optionProps(i)}>
+                    <FileText size={15} className="mt-0.5 shrink-0 text-neutral-400" />
+                    <span className="min-w-0">
+                      <span className="flex items-baseline gap-2">
+                        <span className="truncate">{displayName(hit.item.name)}</span>
+                        {hit.path.length > 0 && (
+                          <span className="truncate text-xs text-neutral-500">{hit.path.join(' / ')}</span>
+                        )}
+                      </span>
+                      <span className="mt-0.5 line-clamp-2 text-xs break-words text-neutral-600 dark:text-neutral-400">
+                        {hit.before}
+                        <mark className="rounded-sm bg-amber-200 px-0.5 text-neutral-900 dark:bg-amber-500/40 dark:text-amber-50">
+                          {hit.match}
+                        </mark>
+                        {hit.after}
+                      </span>
+                    </span>
+                  </div>
+                ))}
+            </>
+          ) : (
+            <>
+              {nameMatches.map((entry, i) => (
+                <div key={entry.item.id} {...optionProps(i)}>
+                  <FileText size={15} className="mt-0.5 shrink-0 text-neutral-400" />
+                  <NoteLabel entry={entry} />
+                </div>
+              ))}
+              {nameMatches.length === 0 &&
+                status(
+                  loadingFolders ? (
+                    <>
+                      <Loader2 size={13} className="animate-spin" /> Looking through folders…
+                    </>
+                  ) : (
+                    'No note names match.'
+                  ),
+                )}
+              <div className="my-1 border-t border-neutral-200 dark:border-neutral-800" />
+              <div {...optionProps(nameMatches.length)}>
+                <TextSearch size={15} className="mt-0.5 shrink-0 text-neutral-400" />
+                <span className="min-w-0 truncate">
+                  Search note contents for “<span className="font-medium">{query}</span>”
+                </span>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

@@ -122,6 +122,27 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
       })
     },
 
+    async findText(query) {
+      // Drive's full-text index matches whole words and prefixes; the app
+      // checks the actual text of what comes back.
+      const term = query.replace(/\\/g, '\\\\').replace(/'/g, "\\'")
+      const ids: string[] = []
+      let pageToken: string | undefined
+      do {
+        const params = new URLSearchParams({
+          q: `fullText contains '${term}' and trashed = false and mimeType != '${FOLDER_MIME}'`,
+          fields: 'nextPageToken, files(id)',
+          pageSize: '1000',
+        })
+        if (pageToken) params.set('pageToken', pageToken)
+        const res = await request(`${API}/files?${params}`)
+        const data: { files: { id: string }[]; nextPageToken?: string } = await res.json()
+        ids.push(...data.files.map((f) => f.id))
+        pageToken = data.nextPageToken
+      } while (pageToken)
+      return ids
+    },
+
     async createNote(folderId, name, markdown) {
       const boundary = `noteit-${crypto.randomUUID()}`
       const metadata = { name, parents: [folderId], mimeType: 'text/markdown' }

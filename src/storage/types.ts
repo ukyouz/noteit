@@ -44,6 +44,12 @@ export interface NoteStore {
   createFolder(parentId: string, name: string): Promise<DriveItem>
   /** Move a note or folder from one folder to another. */
   moveItem(id: string, fromFolderId: string, toFolderId: string): Promise<void>
+  /**
+   * Optional: ids of notes whose text may contain `query`, from the backend's
+   * own index. The app checks each candidate's text itself; without this it
+   * reads every note.
+   */
+  findText?(query: string): Promise<string[]>
 }
 
 export const isMarkdownName = (name: string) => /\.(md|markdown)$/i.test(name)

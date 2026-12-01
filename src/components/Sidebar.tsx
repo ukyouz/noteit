@@ -197,17 +197,6 @@ function Tree({ folderId, depth }: { folderId: string; depth: number }) {
   )
 }
 
-/** Name search over every folder loaded so far. */
-function SearchResults({ query }: { query: string }) {
-  const children = useApp((s) => s.children)
-  const q = query.toLowerCase()
-  const matches = Object.values(children)
-    .flat()
-    .filter((i) => !i.isFolder && i.name.toLowerCase().includes(q))
-  if (matches.length === 0) return <p className="px-2 py-1 text-xs text-neutral-400">No notes match “{query}”.</p>
-  return matches.map((item) => <FileRow key={item.id} item={item} depth={0} />)
-}
-
 function NameForm({ creating, depth }: { creating: Creating; depth: number }) {
   const createNote = useApp((s) => s.createNote)
   const createFolder = useApp((s) => s.createFolder)
@@ -246,7 +235,6 @@ function NameForm({ creating, depth }: { creating: Creating; depth: number }) {
 
 export function Sidebar() {
   const folder = useApp((s) => s.folder)
-  const query = useApp((s) => s.query)
   const chooseFolder = useApp((s) => s.chooseFolder)
   const root = useDropTarget(folder?.id ?? '', false)
   if (!folder) return null
@@ -283,7 +271,7 @@ export function Sidebar() {
         </button>
       </div>
       <div className="flex flex-col">
-        {query.trim() ? <SearchResults query={query.trim()} /> : <Tree folderId={folder.id} depth={0} />}
+        <Tree folderId={folder.id} depth={0} />
       </div>
       {/* Fills the rest of the sidebar so there's room to drop items at the top level. */}
       <div className="min-h-8 flex-1" />

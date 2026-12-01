@@ -11,7 +11,6 @@ import {
   PanelTop,
   Moon,
   NotebookPen,
-  Search,
   Settings,
   Sun,
   UserRoundCog,
@@ -22,6 +21,7 @@ import type { Account } from '../google/account'
 import { isDemoMode } from '../google/config'
 import { useSettings, type EditorStyle } from '../settings'
 import { useApp } from '../state'
+import { SearchBox } from './SearchBox'
 import { useTheme, type Theme } from '../theme'
 
 const saveKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘S' : 'Ctrl+S'
@@ -285,8 +285,6 @@ function AccountMenu() {
 }
 
 export function TopBar() {
-  const query = useApp((s) => s.query)
-  const setQuery = useApp((s) => s.setQuery)
   const sidebarOpen = useApp((s) => s.sidebarOpen)
   const setSidebarOpen = useApp((s) => s.setSidebarOpen)
 
@@ -304,16 +302,7 @@ export function TopBar() {
         <NotebookPen size={18} />
         <span>noteit</span>
       </div>
-      <label className="ml-2 flex max-w-md flex-1 items-center gap-2 rounded-md bg-neutral-100 px-2.5 py-1 text-sm dark:bg-neutral-900">
-        <Search size={15} className="text-neutral-400" />
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search notes"
-          aria-label="Search notes"
-          className="w-full bg-transparent outline-none placeholder:text-neutral-400"
-        />
-      </label>
+      <SearchBox />
       <div className="ml-auto flex items-center gap-2">
         {isDemoMode && (
           <span className="rounded-md bg-amber-50 px-2 py-0.5 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-300">

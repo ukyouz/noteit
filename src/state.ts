@@ -32,7 +32,6 @@ type State = {
   children: Record<string, DriveItem[]>
   parentOf: Record<string, string>
   expanded: Record<string, boolean>
-  query: string
   sidebarOpen: boolean
 
   selectedId: string | null
@@ -57,7 +56,10 @@ type State = {
   chooseFolder: () => Promise<void>
   loadFolder: (id: string) => Promise<void>
   toggleFolder: (id: string) => void
-  setQuery: (q: string) => void
+  /** Load every folder under the picked one that isn't loaded yet, so search sees all notes. */
+  loadAllFolders: () => Promise<void>
+  /** Expand the folders around an item so the sidebar shows it. */
+  revealItem: (id: string) => void
   setSidebarOpen: (open: boolean) => void
   openNote: (item: DriveItem) => Promise<void>
   setEditing: (editing: boolean) => void
@@ -105,7 +107,6 @@ const emptyWorkspace = {
   children: {},
   parentOf: {},
   expanded: {},
-  query: '',
   selectedId: null,
   note: null,
   noteLoading: false,
@@ -176,6 +177,10 @@ function forgetNotes() {
 const pendingCreates = new Map<string, Promise<string>>()
 const TEMP_PREFIX = 'pending:'
 
+// A walk over all folders already running, shared by concurrent callers.
+let loadingAll: Promise<void> | null = null
+const LOAD_BATCH = 6
+
 /** The real id for a note, waiting for its creation to finish if needed. */
 async function resolveId(id: string): Promise<string> {
   return pendingCreates.get(id) ?? id
@@ -225,7 +230,6 @@ export const useApp = create<State>((set, get) => ({
   children: {},
   parentOf: {},
   expanded: {},
-  query: '',
   sidebarOpen: false,
   selectedId: null,
   note: null,
@@ -316,7 +320,41 @@ export const useApp = create<State>((set, get) => ({
     if (open && !get().children[id]) void get().loadFolder(id)
   },
 
-  setQuery: (query) => set({ query }),
+  loadAllFolders() {
+    loadingAll ??= (async () => {
+      const tried = new Set<string>()
+      for (;;) {
+        const { folder, children } = get()
+        if (!folder) return
+        const missing: string[] = []
+        const walk = (id: string) => {
+          if (!children[id]) {
+            if (!id.startsWith(TEMP_PREFIX) && !tried.has(id)) missing.push(id)
+            return
+          }
+          for (const i of children[id]) if (i.isFolder) walk(i.id)
+        }
+        walk(folder.id)
+        if (missing.length === 0) return
+        for (const id of missing) tried.add(id)
+        for (let i = 0; i < missing.length; i += LOAD_BATCH) {
+          await Promise.all(missing.slice(i, i + LOAD_BATCH).map((id) => get().loadFolder(id)))
+        }
+      }
+    })().finally(() => {
+      loadingAll = null
+    })
+    return loadingAll
+  },
+
+  revealItem(id) {
+    set((s) => {
+      const expanded = { ...s.expanded }
+      for (let cur = s.parentOf[id]; cur && cur !== s.folder?.id; cur = s.parentOf[cur]) expanded[cur] = true
+      return { expanded }
+    })
+  },
+
   setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
 
   async openNote(item) {
@@ -455,7 +493,6 @@ export const useApp = create<State>((set, get) => ({
       editing: true,
       saveStatus: 'idle',
       conflict: null,
-      query: '',
       sidebarOpen: false,
       pendingWrites: s.pendingWrites + 1,
     }))
@@ -503,7 +540,6 @@ export const useApp = create<State>((set, get) => ({
       ...addToTree(s, parentId, tempItem),
       children: { ...addToTree(s, parentId, tempItem).children, [tempId]: [] },
       expanded: { ...s.expanded, [parentId]: true, [tempId]: true },
-      query: '',
       pendingWrites: s.pendingWrites + 1,
     }))
 
@@ -619,4 +655,67 @@ export function pathOf(id: string, s: Pick<State, 'parentOf' | 'children' | 'fol
     cur = parent
   }
   return names
+}
+
+export type NoteEntry = { item: DriveItem; /** Folder names from the picked root down. */ path: string[] }
+
+/** Every note in the loaded folders, in sidebar order, with its folder path. */
+export function allNotes(s: Pick<State, 'children' | 'folder'>): NoteEntry[] {
+  const out: NoteEntry[] = []
+  const walk = (id: string, path: string[]) => {
+    for (const item of s.children[id] ?? []) {
+      if (item.isFolder) walk(item.id, [...path, item.name])
+      else out.push({ item, path })
+    }
+  }
+  if (s.folder) walk(s.folder.id, [])
+  return out
+}
+
+export type TextHit = NoteEntry & { before: string; match: string; after: string }
+
+const SNIPPET_BEFORE = 40
+const SNIPPET_AFTER = 90
+const MAX_TEXT_READS = 200
+const READ_BATCH = 6
+
+const squash = (t: string) => t.replace(/\s+/g, ' ')
+
+/** The text around the first match, cut at word boundaries. */
+function snippet(text: string, at: number, length: number): Pick<TextHit, 'before' | 'match' | 'after'> {
+  const start = Math.max(0, at - SNIPPET_BEFORE)
+  const end = Math.min(text.length, at + length + SNIPPET_AFTER)
+  let before = squash(text.slice(start, at)).trimStart()
+  if (start > 0) before = `…${before.replace(/^\S*\s/, '')}`
+  let after = squash(text.slice(at + length, end)).trimEnd()
+  if (end < text.length) after = `${after.replace(/\s\S*$/, '')}…`
+  return { before, match: squash(text.slice(at, at + length)), after }
+}
+
+/**
+ * Search the contents of `notes` for `query` (case-insensitive). Notes opened
+ * this session are searched as last seen here; others are read from storage,
+ * after the store narrows them down if it can.
+ */
+export async function searchNoteText(query: string, notes: NoteEntry[]): Promise<TextHit[]> {
+  const q = query.trim().toLowerCase()
+  if (!q) return []
+  const { store } = useApp.getState()
+  let candidates = notes.filter((n) => !n.item.id.startsWith(TEMP_PREFIX))
+  if (store.findText) {
+    const ids = new Set(await store.findText(query.trim()))
+    candidates = candidates.filter((n) => ids.has(n.item.id) || noteCache.has(n.item.id))
+  }
+  candidates = candidates.slice(0, MAX_TEXT_READS)
+  const hits: (TextHit | null)[] = new Array(candidates.length).fill(null)
+  for (let i = 0; i < candidates.length; i += READ_BATCH) {
+    await Promise.all(
+      candidates.slice(i, i + READ_BATCH).map(async (n, j) => {
+        const markdown = noteCache.get(n.item.id)?.markdown ?? (await store.readNote(n.item)).markdown
+        const at = markdown.toLowerCase().indexOf(q)
+        if (at >= 0) hits[i + j] = { ...n, ...snippet(markdown, at, q.length) }
+      }),
+    )
+  }
+  return hits.filter((h) => h !== null)
 }
