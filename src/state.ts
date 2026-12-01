@@ -54,6 +54,10 @@ type State = {
   /** Sign in with a different Google account; each account keeps its own folder. */
   switchAccount: () => Promise<void>
   chooseFolder: () => Promise<void>
+  /** Create a new folder at the top of My Drive and use it as the notes folder. */
+  createNotesFolder: (name: string) => Promise<void>
+  /** Switch the workspace to `folder` and remember it for this account. */
+  openWorkspace: (folder: PickedFolder) => Promise<void>
   loadFolder: (id: string) => Promise<void>
   toggleFolder: (id: string) => void
   /** Load every folder under the picked one that isn't loaded yet, so search sees all notes. */
@@ -290,16 +294,29 @@ export const useApp = create<State>((set, get) => ({
     if (isDemoMode || !(await confirmLeave())) return
     try {
       const folder = await pickFolder(await getToken())
-      if (!folder) return
-      await settlePendingSaves()
-      forgetNotes()
-      const email = get().account?.email
-      if (email) localStorage.setItem(folderKey(email), JSON.stringify(folder))
-      set({ ...emptyWorkspace, folder, mode: 'ready', error: null })
-      await get().loadFolder(folder.id)
+      if (folder) await get().openWorkspace(folder)
     } catch (e) {
       set({ error: message(e) })
     }
+  },
+
+  async createNotesFolder(name) {
+    if (isDemoMode || !(await confirmLeave())) return
+    try {
+      const created = await get().store.createFolder('root', name)
+      await get().openWorkspace({ id: created.id, name: created.name })
+    } catch (e) {
+      set({ error: message(e) })
+    }
+  },
+
+  async openWorkspace(folder) {
+    await settlePendingSaves()
+    forgetNotes()
+    const email = get().account?.email
+    if (email) localStorage.setItem(folderKey(email), JSON.stringify(folder))
+    set({ ...emptyWorkspace, folder, mode: 'ready', error: null })
+    await get().loadFolder(folder.id)
   },
 
   async loadFolder(id) {

@@ -3,6 +3,7 @@ import {
   CloudAlert,
   CloudCheck,
   CloudUpload,
+  FolderPlus,
   FolderSync,
   LogOut,
   Menu,
@@ -20,6 +21,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { Account } from '../google/account'
 import { isDemoMode } from '../google/config'
 import { useSettings, type EditorStyle } from '../settings'
+import { NewNotesFolderForm } from './Welcome'
 import { useApp } from '../state'
 import { SearchBox } from './SearchBox'
 import { useTheme, type Theme } from '../theme'
@@ -235,6 +237,7 @@ function AccountMenu() {
   const switchAccount = useApp((s) => s.switchAccount)
   const signOut = useApp((s) => s.signOut)
   const [open, setOpen] = useState(false)
+  const [creating, setCreating] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useDismiss(ref, open, () => setOpen(false))
 
@@ -248,7 +251,10 @@ function AccountMenu() {
     <div className="relative" ref={ref}>
       <button
         type="button"
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          setOpen(!open)
+          setCreating(false)
+        }}
         className="flex rounded-full"
         aria-label="Account menu"
         aria-expanded={open}
@@ -274,6 +280,15 @@ function AccountMenu() {
             <button type="button" className={item} onClick={run(chooseFolder)}>
               <FolderSync size={15} /> Change folder
             </button>
+            {creating ? (
+              <div className="px-2 py-1">
+                <NewNotesFolderForm autoFocus onDone={() => setOpen(false)} />
+              </div>
+            ) : (
+              <button type="button" className={item} onClick={() => setCreating(true)}>
+                <FolderPlus size={15} /> New notes folder
+              </button>
+            )}
             <button type="button" className={item} onClick={run(signOut)}>
               <LogOut size={15} /> Sign out
             </button>

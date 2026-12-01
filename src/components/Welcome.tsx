@@ -1,5 +1,5 @@
-import { FolderOpen, Loader2, NotebookPen } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { FolderOpen, FolderPlus, Loader2, NotebookPen } from 'lucide-react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { useApp } from '../state'
 
 function Screen({ children }: { children: ReactNode }) {
@@ -12,6 +12,46 @@ function Screen({ children }: { children: ReactNode }) {
 }
 
 const primary = 'rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-700 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-300'
+
+/** A name field and button that create a new notes folder in My Drive and open it. */
+export function NewNotesFolderForm({ onDone, autoFocus }: { onDone?: () => void; autoFocus?: boolean }) {
+  const createNotesFolder = useApp((s) => s.createNotesFolder)
+  const [name, setName] = useState('Notes')
+  const [busy, setBusy] = useState(false)
+  const trimmed = name.trim()
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!trimmed || busy) return
+    setBusy(true)
+    try {
+      await createNotesFolder(trimmed)
+    } finally {
+      setBusy(false)
+    }
+    onDone?.()
+  }
+
+  return (
+    <form className="flex items-center gap-2" onSubmit={(e) => void submit(e)}>
+      <input
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        autoFocus={autoFocus}
+        aria-label="New folder name"
+        placeholder="Folder name"
+        className="min-w-0 flex-1 rounded-md border border-neutral-300 bg-transparent px-2 py-1.5 text-sm outline-none focus:border-blue-500 dark:border-neutral-700"
+      />
+      <button
+        type="submit"
+        disabled={!trimmed || busy}
+        className="flex shrink-0 items-center gap-1.5 rounded-md border border-neutral-300 px-3 py-1.5 text-sm font-medium hover:bg-neutral-100 disabled:opacity-50 dark:border-neutral-700 dark:hover:bg-neutral-800"
+      >
+        {busy ? <Loader2 size={15} className="animate-spin" /> : <FolderPlus size={15} />} Create
+      </button>
+    </form>
+  )
+}
 
 export function LoadingScreen() {
   return (
@@ -45,12 +85,16 @@ export function ChooseFolderScreen() {
       <div>
         <h1 className="text-xl font-semibold">Choose your notes folder</h1>
         <p className="mt-1 max-w-sm text-neutral-500">
-          Pick the Google Drive folder that holds your <code>.md</code> files. You can change it later.
+          Pick the Google Drive folder that holds your <code>.md</code> files, or create a new one. You can change it later.
         </p>
       </div>
       <button type="button" className={`${primary} flex items-center gap-2`} onClick={() => void chooseFolder()}>
         <FolderOpen size={16} /> Choose folder
       </button>
+      <div className="w-full max-w-xs">
+        <p className="mb-2 text-sm text-neutral-500">or start a new folder in My Drive</p>
+        <NewNotesFolderForm />
+      </div>
       {account && (
         <p className="text-sm text-neutral-500">
           Signed in as {account.email}.{' '}
