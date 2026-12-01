@@ -1,5 +1,4 @@
 import {
-  ChevronDown,
   FileText,
   Folder,
   FolderOpen,
@@ -9,7 +8,6 @@ import {
 } from 'lucide-react'
 import { useState, type DragEvent, type FormEvent } from 'react'
 import { create } from 'zustand'
-import { isDemoMode } from '../google/config'
 import { useApp } from '../state'
 import type { DriveItem } from '../storage/types'
 
@@ -239,23 +237,18 @@ function NameForm({ creating, depth }: { creating: Creating; depth: number }) {
 
 export function Sidebar() {
   const folder = useApp((s) => s.folder)
-  const chooseFolder = useApp((s) => s.chooseFolder)
   const root = useDropTarget(folder?.id ?? '', false)
   if (!folder) return null
 
   return (
     <nav {...root.props} className="@container flex h-full flex-col gap-1 overflow-y-auto p-2" aria-label="Notes">
-      <button
-        type="button"
-        onClick={() => void chooseFolder()}
-        disabled={isDemoMode}
-        title={isDemoMode ? 'Demo mode uses sample notes' : 'Choose another folder'}
-        className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-left text-xs text-neutral-500 enabled:hover:bg-neutral-100 dark:enabled:hover:bg-neutral-900 ${root.isOver ? dropHighlight : ''}`}
+      <div
+        title={folder.name}
+        className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-neutral-500 ${root.isOver ? dropHighlight : ''}`}
       >
         <HardDrive size={14} className="shrink-0" />
         <span className="truncate">{folder.name}</span>
-        {!isDemoMode && <ChevronDown size={14} className="ml-auto shrink-0" />}
-      </button>
+      </div>
       <div className="flex gap-1">
         <button
           type="button"
