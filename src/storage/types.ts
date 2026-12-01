@@ -41,6 +41,9 @@ export interface NoteStore {
   saveNote(id: string, markdown: string, baseVersion: string, force?: boolean): Promise<SaveResult>
   /** Create a note; returns it with its content revision, ready for saves. */
   createNote(folderId: string, name: string, markdown: string): Promise<CreatedNote>
+  createFolder(parentId: string, name: string): Promise<DriveItem>
+  /** Move a note or folder from one folder to another. */
+  moveItem(id: string, fromFolderId: string, toFolderId: string): Promise<void>
 }
 
 export const isMarkdownName = (name: string) => /\.(md|markdown)$/i.test(name)

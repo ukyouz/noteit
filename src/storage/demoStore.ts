@@ -103,6 +103,25 @@ export function createDemoStore(): NoteStore {
       e.modifiedTime = new Date().toISOString()
       return { version: String(e.version), modifiedTime: e.modifiedTime }
     },
+    async createFolder(parentId, name) {
+      await delay()
+      const e: Entry = {
+        id: crypto.randomUUID(),
+        name,
+        isFolder: true,
+        parent: parentId,
+        version: 1,
+        modifiedTime: new Date().toISOString(),
+      }
+      entries.set(e.id, e)
+      return toItem(e)
+    },
+    async moveItem(id, _from, toFolderId) {
+      await delay()
+      const e = entries.get(id)
+      if (!e) throw new Error('Item not found')
+      e.parent = toFolderId
+    },
     async createNote(folderId, name, markdown) {
       await delay()
       const e: Entry = {

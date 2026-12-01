@@ -70,6 +70,12 @@ type State = {
    * The note has a temporary id until storage returns the real one.
    */
   createNote: (folderId: string, name: string) => void
+  /** Show a new folder at once and create it in the background, like createNote. */
+  createFolder: (parentId: string, name: string) => void
+  /** Move a note or folder into another folder; shown at once, done in the background. */
+  moveItem: (id: string, toFolderId: string) => void
+  /** Whether `id` may be dropped into `folderId` (not itself, its own folder, or inside itself). */
+  canMove: (id: string, folderId: string) => boolean
   dismissError: () => void
   answerUnsavedPrompt: (choice: LeaveChoice) => void
 }
@@ -173,6 +179,37 @@ const TEMP_PREFIX = 'pending:'
 /** The real id for a note, waiting for its creation to finish if needed. */
 async function resolveId(id: string): Promise<string> {
   return pendingCreates.get(id) ?? id
+}
+
+type Tree = Pick<State, 'children' | 'parentOf'>
+
+/** Swap an item (looked up by id, wherever it is now) for another in its folder's list. */
+function replaceInTree(s: Tree, id: string, next: DriveItem): Tree {
+  const parent = s.parentOf[id]
+  if (!parent) return s
+  const parentOf = { ...s.parentOf, [next.id]: parent }
+  if (next.id !== id) delete parentOf[id]
+  return {
+    children: { ...s.children, [parent]: (s.children[parent] ?? []).map((i) => (i.id === id ? next : i)) },
+    parentOf,
+  }
+}
+
+function removeFromTree(s: Tree, id: string): Tree {
+  const parent = s.parentOf[id]
+  if (!parent) return s
+  const parentOf = { ...s.parentOf }
+  delete parentOf[id]
+  return { children: { ...s.children, [parent]: (s.children[parent] ?? []).filter((i) => i.id !== id) }, parentOf }
+}
+
+/** Put an item into a folder's list (if that folder is loaded) and record its parent. */
+function addToTree(s: Tree, folderId: string, item: DriveItem): Tree {
+  const list = s.children[folderId]
+  return {
+    children: list ? { ...s.children, [folderId]: [...list, item].sort(byFolderThenName) } : s.children,
+    parentOf: { ...s.parentOf, [item.id]: folderId },
+  }
 }
 
 const byFolderThenName = (a: DriveItem, b: DriveItem) =>
@@ -424,25 +461,19 @@ export const useApp = create<State>((set, get) => ({
     }))
 
     // 2. Create the file in the background, then swap in the real id.
-    const created = get()
-      .store.createNote(folderId, fileName, markdown)
+    // The folder may itself still be being created, or the note may have been
+    // moved meanwhile, so the folder is looked up when the request goes out.
+    const created = resolveId(folderId)
+      .then((parentId) => get().store.createNote(get().parentOf[tempId] ?? parentId, fileName, markdown))
       .then(({ item, version }) => {
         versions.set(item.id, version)
         noteCache.set(item.id, { id: item.id, name: item.name, markdown, version, modifiedTime: item.modifiedTime })
         const swap = (id: string | null) => (id === tempId ? item.id : id)
-        set((s) => {
-          const parentOf = { ...s.parentOf, [item.id]: folderId }
-          delete parentOf[tempId]
-          return {
-            children: {
-              ...s.children,
-              [folderId]: (s.children[folderId] ?? []).map((i) => (i.id === tempId ? item : i)),
-            },
-            parentOf,
-            selectedId: swap(s.selectedId),
-            note: s.note?.id === tempId ? { ...s.note, id: item.id, version, modifiedTime: item.modifiedTime } : s.note,
-          }
-        })
+        set((s) => ({
+          ...replaceInTree(s, tempId, item),
+          selectedId: swap(s.selectedId),
+          note: s.note?.id === tempId ? { ...s.note, id: item.id, version, modifiedTime: item.modifiedTime } : s.note,
+        }))
         return item.id
       })
       .catch((e: unknown) => {
@@ -450,10 +481,7 @@ export const useApp = create<State>((set, get) => ({
         set((s) => {
           const open = s.note?.id === tempId
           return {
-            children: {
-              ...s.children,
-              [folderId]: (s.children[folderId] ?? []).filter((i) => i.id !== tempId),
-            },
+            ...removeFromTree(s, tempId),
             ...(open ? { note: null, selectedId: null, editing: false, saveStatus: 'idle' as SaveStatus } : {}),
             error: `Couldn't create “${fileName}”: ${message(e)}`,
           }
@@ -466,6 +494,92 @@ export const useApp = create<State>((set, get) => ({
       })
     pendingCreates.set(tempId, created)
     created.catch(() => {}) // Reported above; keeps the rejection from going unhandled.
+  },
+
+  createFolder(parentId, name) {
+    const tempId = `${TEMP_PREFIX}${crypto.randomUUID()}`
+    const tempItem: DriveItem = { id: tempId, name, isFolder: true }
+    set((s) => ({
+      ...addToTree(s, parentId, tempItem),
+      children: { ...addToTree(s, parentId, tempItem).children, [tempId]: [] },
+      expanded: { ...s.expanded, [parentId]: true, [tempId]: true },
+      query: '',
+      pendingWrites: s.pendingWrites + 1,
+    }))
+
+    const created = resolveId(parentId)
+      .then((realParent) => get().store.createFolder(get().parentOf[tempId] ?? realParent, name))
+      .then((item) => {
+        set((s) => {
+          const tree = replaceInTree(s, tempId, item)
+          // Move what was added inside the folder meanwhile under its real id.
+          const children = { ...tree.children, [item.id]: tree.children[tempId] ?? [] }
+          delete children[tempId]
+          const parentOf = { ...tree.parentOf }
+          for (const child of children[item.id]) parentOf[child.id] = item.id
+          const expanded = { ...s.expanded, [item.id]: s.expanded[tempId] ?? true }
+          delete expanded[tempId]
+          return { children, parentOf, expanded }
+        })
+        return item.id
+      })
+      .catch((e: unknown) => {
+        set((s) => ({ ...removeFromTree(s, tempId), error: `Couldn't create folder “${name}”: ${message(e)}` }))
+        throw e
+      })
+      .finally(() => {
+        pendingCreates.delete(tempId)
+        set((s) => ({ pendingWrites: s.pendingWrites - 1 }))
+      })
+    pendingCreates.set(tempId, created)
+    created.catch(() => {})
+  },
+
+  canMove(id, folderId) {
+    const { parentOf } = get()
+    if (id === folderId || parentOf[id] === folderId || !parentOf[id]) return false
+    // A folder can't go inside itself: walk up from the target.
+    for (let cur: string | undefined = folderId; cur; cur = parentOf[cur]) {
+      if (cur === id) return false
+    }
+    return true
+  },
+
+  moveItem(id, toFolderId) {
+    if (!get().canMove(id, toFolderId)) return
+    const fromFolderId = get().parentOf[id]
+    const item = get().children[fromFolderId]?.find((i) => i.id === id)
+    if (!item) return
+    const targetLoaded = !!get().children[toFolderId]
+
+    // 1. Show it in the new folder right away.
+    set((s) => ({
+      ...addToTree(removeFromTree(s, id), toFolderId, item),
+      expanded: { ...s.expanded, [toFolderId]: true },
+      pendingWrites: s.pendingWrites + 1,
+    }))
+
+    // 2. Move it in storage. Any of the three may still be being created.
+    void Promise.all([resolveId(id), resolveId(fromFolderId), resolveId(toFolderId)])
+      .then(([realId, realFrom, realTo]) => get().store.moveItem(realId, realFrom, realTo))
+      .then(async () => {
+        // The target's contents weren't loaded: load them now that they include the item.
+        if (!targetLoaded) {
+          const to = (await resolveId(toFolderId).catch(() => toFolderId))
+          await get().loadFolder(to)
+        }
+      })
+      .catch((e: unknown) => {
+        // Put it back where it was.
+        set((s) => {
+          const current = s.children[s.parentOf[item.id] ?? '']?.find((i) => i.id === item.id) ?? item
+          return {
+            ...addToTree(removeFromTree(s, current.id), fromFolderId, current),
+            error: `Couldn't move “${item.name}”: ${message(e)}`,
+          }
+        })
+      })
+      .finally(() => set((s) => ({ pendingWrites: s.pendingWrites - 1 })))
   },
 
   dismissError: () => set({ error: null }),

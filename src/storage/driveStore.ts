@@ -103,6 +103,25 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
       return { version: contentVersion(data), modifiedTime: data.modifiedTime }
     },
 
+    async createFolder(parentId, name) {
+      const res = await request(`${API}/files?fields=id,name,mimeType,modifiedTime`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json; charset=UTF-8' },
+        body: JSON.stringify({ name, mimeType: FOLDER_MIME, parents: [parentId] }),
+      })
+      const f: DriveFile = await res.json()
+      return { id: f.id, name: f.name, isFolder: true, modifiedTime: f.modifiedTime }
+    },
+
+    async moveItem(id, fromFolderId, toFolderId) {
+      const params = new URLSearchParams({ addParents: toFolderId, removeParents: fromFolderId, fields: 'id' })
+      await request(`${API}/files/${id}?${params}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json; charset=UTF-8' },
+        body: '{}',
+      })
+    },
+
     async createNote(folderId, name, markdown) {
       const boundary = `noteit-${crypto.randomUUID()}`
       const metadata = { name, parents: [folderId], mimeType: 'text/markdown' }
