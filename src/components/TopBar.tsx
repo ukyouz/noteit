@@ -1,5 +1,8 @@
 import {
+  Cloud,
+  CloudAlert,
   CloudCheck,
+  CloudUpload,
   FolderSync,
   LogOut,
   Menu,
@@ -15,8 +18,11 @@ import {
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { Account } from '../google/account'
 import { isDemoMode } from '../google/config'
+import { useSettings } from '../settings'
 import { useApp } from '../state'
 import { useTheme, type Theme } from '../theme'
+
+const saveKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘S' : 'Ctrl+S'
 
 /** Close a popup menu on an outside click or Esc. */
 function useDismiss(ref: RefObject<HTMLElement | null>, open: boolean, close: () => void) {
@@ -39,6 +45,50 @@ function useDismiss(ref: RefObject<HTMLElement | null>, open: boolean, close: ()
 const popup =
   'absolute right-0 z-20 mt-2 rounded-lg border border-neutral-200 bg-white p-1 text-sm shadow-lg dark:border-neutral-800 dark:bg-neutral-900'
 
+type Sync = 'saved' | 'unsaved' | 'saving' | 'error'
+
+const syncLook: Record<Sync, { icon: LucideIcon; label: string; title: string; className: string }> = {
+  saved: { icon: CloudCheck, label: 'Saved', title: 'All changes saved', className: 'text-neutral-500' },
+  unsaved: { icon: Cloud, label: 'Unsaved changes', title: 'Your latest edits aren’t saved yet', className: 'text-amber-600 dark:text-amber-400' },
+  saving: { icon: CloudUpload, label: 'Saving…', title: 'Saving your changes', className: 'text-blue-600 dark:text-blue-400 animate-pulse' },
+  error: { icon: CloudAlert, label: 'Not saved', title: 'Your latest changes couldn’t be saved', className: 'text-red-600 dark:text-red-400' },
+}
+
+function SyncStatus() {
+  const sync = useApp((s): Sync => {
+    if (s.saveStatus === 'error' || s.conflict) return 'error'
+    if (s.pendingWrites > 0 || s.saveStatus === 'saving') return 'saving'
+    if (s.saveStatus === 'unsaved') return 'unsaved'
+    return 'saved'
+  })
+  const autoSave = useSettings((s) => s.autoSave)
+  const { icon: Icon, label, className } = syncLook[sync]
+  const where = isDemoMode ? 'in this demo' : 'to Google Drive'
+  let title = syncLook[sync].title
+  if (sync === 'saved') title = `${title} ${where}`
+  else if (sync === 'unsaved') title = autoSave ? `${title}. They’ll save in a moment.` : `${title}. Press ${saveKey} or click Save.`
+
+  // Warn before closing the tab while anything isn't in storage yet.
+  useEffect(() => {
+    if (sync === 'saved') return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [sync])
+
+  return (
+    <span
+      className={`flex items-center gap-1 text-xs ${className}`}
+      title={title}
+      role="status"
+      aria-live="polite"
+    >
+      <Icon size={15} />
+      <span className="hidden sm:inline">{label}</span>
+    </span>
+  )
+}
+
 const themes: { value: Theme; label: string; icon: LucideIcon }[] = [
   { value: 'system', label: 'System', icon: Monitor },
   { value: 'light', label: 'Light', icon: Sun },
@@ -48,6 +98,8 @@ const themes: { value: Theme; label: string; icon: LucideIcon }[] = [
 function SettingsMenu() {
   const theme = useTheme((s) => s.theme)
   const setTheme = useTheme((s) => s.setTheme)
+  const autoSave = useSettings((s) => s.autoSave)
+  const setAutoSave = useSettings((s) => s.setAutoSave)
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useDismiss(ref, open, () => setOpen(false))
@@ -65,7 +117,7 @@ function SettingsMenu() {
         <Settings size={17} />
       </button>
       {open && (
-        <div className={`${popup} w-60 p-3`}>
+        <div className={`${popup} w-64 p-3`}>
           <p id="theme-label" className="mb-2 text-xs font-medium text-neutral-500">
             Color theme
           </p>
@@ -87,6 +139,29 @@ function SettingsMenu() {
                 {label}
               </button>
             ))}
+          </div>
+          <div className="mt-3 flex items-start justify-between gap-3 border-t border-neutral-200 pt-3 dark:border-neutral-800">
+            <div>
+              <p id="autosave-label" className="text-sm font-medium">Auto save</p>
+              <p id="autosave-desc" className="mt-0.5 text-xs text-neutral-500">
+                {autoSave
+                  ? 'Saves while you type.'
+                  : `Saves when you press ${saveKey}, click Save, or leave the note.`}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={autoSave}
+              aria-labelledby="autosave-label"
+              aria-describedby="autosave-desc"
+              onClick={() => setAutoSave(!autoSave)}
+              className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors ${autoSave ? 'bg-blue-600' : 'bg-neutral-300 dark:bg-neutral-700'}`}
+            >
+              <span
+                className={`absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow transition-transform ${autoSave ? 'translate-x-4' : ''}`}
+              />
+            </button>
           </div>
         </div>
       )}
@@ -205,15 +280,12 @@ export function TopBar() {
         />
       </label>
       <div className="ml-auto flex items-center gap-2">
-        {isDemoMode ? (
+        {isDemoMode && (
           <span className="rounded-md bg-amber-50 px-2 py-0.5 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-300">
             Demo mode
           </span>
-        ) : (
-          <span className="hidden items-center gap-1 text-xs text-neutral-500 sm:flex">
-            <CloudCheck size={14} /> Google Drive
-          </span>
         )}
+        <SyncStatus />
         {!isDemoMode && <AccountMenu />}
         <SettingsMenu />
       </div>

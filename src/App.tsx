@@ -1,9 +1,10 @@
 import { useEffect } from 'react'
-import { ConflictDialog, ErrorToast } from './components/Dialogs'
+import { ConflictDialog, ErrorToast, UnsavedChangesDialog } from './components/Dialogs'
 import { NotePane } from './components/NotePane'
 import { Sidebar } from './components/Sidebar'
 import { TopBar } from './components/TopBar'
 import { ChooseFolderScreen, LoadingScreen, SignInScreen } from './components/Welcome'
+import { isModKey } from './shortcuts'
 import { useApp } from './state'
 
 function MainLayout() {
@@ -38,6 +39,16 @@ export default function App() {
     void boot()
   }, [boot])
 
+  // Cmd/Ctrl+S is the app's save key (handled by the open note's editor). Block
+  // the browser's "Save page" dialog everywhere, even when no note is open.
+  useEffect(() => {
+    const block = (e: KeyboardEvent) => {
+      if (isModKey(e, 's')) e.preventDefault()
+    }
+    window.addEventListener('keydown', block)
+    return () => window.removeEventListener('keydown', block)
+  }, [])
+
   return (
     <>
       {mode === 'loading' && <LoadingScreen />}
@@ -45,6 +56,7 @@ export default function App() {
       {mode === 'needsFolder' && <ChooseFolderScreen />}
       {mode === 'ready' && <MainLayout />}
       <ConflictDialog />
+      <UnsavedChangesDialog />
       <ErrorToast />
     </>
   )

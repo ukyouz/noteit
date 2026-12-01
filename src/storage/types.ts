@@ -12,12 +12,14 @@ export type LoadedNote = {
   id: string
   name: string
   markdown: string
-  /** Drive's monotonically increasing file version, used to detect conflicts. */
+  /** Identifies the content revision (Drive's head revision ID), used to detect conflicts. */
   version: string
   modifiedTime?: string
 }
 
 export type SaveResult = { version: string; modifiedTime?: string }
+
+export type CreatedNote = { item: DriveItem; version: string }
 
 export class ConflictError extends Error {
   remoteModifiedTime?: string
@@ -37,7 +39,8 @@ export interface NoteStore {
    * `baseVersion`, unless `force` is set.
    */
   saveNote(id: string, markdown: string, baseVersion: string, force?: boolean): Promise<SaveResult>
-  createNote(folderId: string, name: string, markdown: string): Promise<DriveItem>
+  /** Create a note; returns it with its content revision, ready for saves. */
+  createNote(folderId: string, name: string, markdown: string): Promise<CreatedNote>
 }
 
 export const isMarkdownName = (name: string) => /\.(md|markdown)$/i.test(name)

@@ -10,6 +10,7 @@ import {
 } from './google/auth'
 import { isDemoMode } from './google/config'
 import { pickFolder, type PickedFolder } from './google/picker'
+import { useSettings } from './settings'
 import { createDemoStore, DEMO_ROOT } from './storage/demoStore'
 import { createDriveStore } from './storage/driveStore'
 import { ConflictError, type DriveItem, type LoadedNote, type NoteStore } from './storage/types'
@@ -41,8 +42,12 @@ type State = {
   noteLoading: boolean
   editing: boolean
   saveStatus: SaveStatus
+  /** Saves and note creations still in flight, including for notes no longer open. */
+  pendingWrites: number
   /** Set when a save hit a newer remote version; holds the local text. */
   conflict: { markdown: string } | null
+  /** Asking whether to save edits before leaving the note (auto save off). */
+  unsavedPrompt: { name: string } | null
 
   boot: () => Promise<void>
   signIn: () => Promise<void>
@@ -60,9 +65,16 @@ type State = {
   /** Queue a save of `markdown` to note `id` (which may no longer be open). */
   save: (id: string, markdown: string, force?: boolean) => Promise<void>
   resolveConflict: (choice: 'mine' | 'theirs' | 'copy') => Promise<void>
-  createNote: (folderId: string, name: string) => Promise<void>
+  /**
+   * Show and open a new note at once, then create the file in the background.
+   * The note has a temporary id until storage returns the real one.
+   */
+  createNote: (folderId: string, name: string) => void
   dismissError: () => void
+  answerUnsavedPrompt: (choice: LeaveChoice) => void
 }
+
+export type LeaveChoice = 'save' | 'discard' | 'cancel'
 
 function savedFolder(email: string): PickedFolder | null {
   try {
@@ -96,17 +108,76 @@ const emptyWorkspace = {
   conflict: null,
 }
 
-// The open editor registers how to save its pending edits, so they can be
-// written before the account (and its token) changes.
-let flushEditor: (() => void) | null = null
-export function registerEditorFlush(fn: (() => void) | null) {
-  flushEditor = fn
+// The open editor registers how to save or drop its pending edits, so the app
+// can deal with them before leaving the note or changing account.
+type EditorHandle = { isDirty: () => boolean; flush: () => void; discard: () => void }
+let activeEditor: EditorHandle | null = null
+export function registerEditor(handle: EditorHandle | null) {
+  activeEditor = handle
+}
+
+let answerPrompt: ((choice: LeaveChoice) => void) | null = null
+
+/**
+ * Before leaving the open note: with unsaved edits, save them (auto save on)
+ * or ask whether to save (auto save off). Resolves false if the user cancels.
+ */
+async function confirmLeave(): Promise<boolean> {
+  const editor = activeEditor
+  if (!editor?.isDirty()) return true
+  if (useSettings.getState().autoSave) {
+    editor.flush()
+    return true
+  }
+  const name = useApp.getState().note?.name ?? 'this note'
+  const choice = await new Promise<LeaveChoice>((resolve) => {
+    answerPrompt?.('cancel')
+    answerPrompt = resolve
+    useApp.setState({ unsavedPrompt: { name } })
+  })
+  answerPrompt = null
+  useApp.setState({ unsavedPrompt: null })
+  if (choice === 'cancel') return false
+  if (choice === 'save') editor.flush()
+  else {
+    editor.discard()
+    useApp.setState({ saveStatus: 'idle' })
+  }
+  return true
 }
 
 // Saves run one at a time so versions stay in order. `versions` holds the
 // last known remote version per note, which a queued save uses as its base.
 let saveChain: Promise<void> = Promise.resolve()
 const versions = new Map<string, string>()
+
+// Notes opened this session, so switching back to one shows it instantly. Kept
+// up to date by saves; refreshed from storage in the background on open.
+const noteCache = new Map<string, LoadedNote>()
+// Saves queued or running, per note id.
+const savingIds = new Map<string, number>()
+const bump = (id: string, by: number) => {
+  const n = (savingIds.get(id) ?? 0) + by
+  if (n > 0) savingIds.set(id, n)
+  else savingIds.delete(id)
+}
+
+function forgetNotes() {
+  noteCache.clear()
+}
+
+// Notes still being created in the background: temporary id -> real id.
+const pendingCreates = new Map<string, Promise<string>>()
+const TEMP_PREFIX = 'pending:'
+
+/** The real id for a note, waiting for its creation to finish if needed. */
+async function resolveId(id: string): Promise<string> {
+  return pendingCreates.get(id) ?? id
+}
+
+const byFolderThenName = (a: DriveItem, b: DriveItem) =>
+  Number(b.isFolder) - Number(a.isFolder) ||
+  a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
 
 export const useApp = create<State>((set, get) => ({
   mode: 'loading',
@@ -125,7 +196,9 @@ export const useApp = create<State>((set, get) => ({
   noteLoading: false,
   editing: false,
   saveStatus: 'idle',
+  pendingWrites: 0,
   conflict: null,
+  unsavedPrompt: null,
 
   async boot() {
     if (isDemoMode) {
@@ -153,14 +226,14 @@ export const useApp = create<State>((set, get) => ({
   },
 
   async signOut() {
-    if (isDemoMode) return
+    if (isDemoMode || !(await confirmLeave())) return
     await settlePendingSaves()
     gisSignOut()
     set({ ...emptyWorkspace, account: null, mode: 'signedOut' })
   },
 
   async switchAccount() {
-    if (isDemoMode) return
+    if (isDemoMode || !(await confirmLeave())) return
     await settlePendingSaves()
     try {
       await requestToken('select_account')
@@ -173,11 +246,12 @@ export const useApp = create<State>((set, get) => ({
   },
 
   async chooseFolder() {
-    if (isDemoMode) return
+    if (isDemoMode || !(await confirmLeave())) return
     try {
       const folder = await pickFolder(await getToken())
       if (!folder) return
       await settlePendingSaves()
+      forgetNotes()
       const email = get().account?.email
       if (email) localStorage.setItem(folderKey(email), JSON.stringify(folder))
       set({ ...emptyWorkspace, folder, mode: 'ready', error: null })
@@ -213,25 +287,53 @@ export const useApp = create<State>((set, get) => ({
       set({ sidebarOpen: false })
       return
     }
-    await saveChain
-    set({ selectedId: item.id, noteLoading: true, editing: false, sidebarOpen: false, conflict: null })
+    if (!(await confirmLeave())) return
+    // Show a note opened before right away; otherwise show a spinner.
+    const cached = noteCache.get(item.id)
+    set((s) => ({
+      selectedId: item.id,
+      editing: false,
+      sidebarOpen: false,
+      conflict: null,
+      saveStatus: 'idle',
+      ...(cached ? { note: cached, loadKey: s.loadKey + 1, noteLoading: false } : { noteLoading: true }),
+    }))
+    // A note still being created is selected under its temporary id, which is
+    // swapped for the real one when creation finishes.
+    const isCurrent = (realId: string) => get().selectedId === item.id || get().selectedId === realId
+    let realId = item.id
     try {
-      const note = await get().store.readNote(item)
-      if (get().selectedId !== item.id) return
+      realId = await resolveId(item.id)
+      // A save in flight means the cached copy is the newest there is.
+      if (cached && savingIds.has(realId)) return
+      const note = await get().store.readNote({ ...item, id: realId })
+      if (!isCurrent(realId)) return
+      const shown = get().note
+      if (shown?.id === note.id && shown.version === note.version) return // Cache was current.
+      // Started editing the cached copy meanwhile: keep it. Its save will
+      // report a conflict if the file really changed elsewhere.
+      if (shown?.id === note.id && (get().editing || get().saveStatus !== 'idle')) return
+      noteCache.set(note.id, note)
       versions.set(note.id, note.version)
       set((s) => ({ note, loadKey: s.loadKey + 1, saveStatus: 'idle' }))
     } catch (e) {
       set({ error: message(e) })
     } finally {
-      if (get().selectedId === item.id) set({ noteLoading: false })
+      if (isCurrent(realId)) set({ noteLoading: false })
     }
   },
 
   setEditing: (editing) => set({ editing }),
   markUnsaved: () => set({ saveStatus: 'unsaved' }),
 
-  save(id, markdown, force = false) {
+  save(saveId, markdown, force = false) {
     const run = async () => {
+      let id: string
+      try {
+        id = await resolveId(saveId)
+      } catch {
+        return // Creation failed; createNote already reported it.
+      }
       const base = versions.get(id)
       if (base === undefined) return
       const isOpen = () => get().note?.id === id
@@ -239,6 +341,8 @@ export const useApp = create<State>((set, get) => ({
       try {
         const res = await get().store.saveNote(id, markdown, base, force)
         versions.set(id, res.version)
+        const cachedNote = noteCache.get(id)
+        if (cachedNote) noteCache.set(id, { ...cachedNote, markdown, version: res.version, modifiedTime: res.modifiedTime })
         const note = get().note
         if (!note || note.id !== id) return
         set({
@@ -253,7 +357,15 @@ export const useApp = create<State>((set, get) => ({
         else set({ error: message(e), saveStatus: 'error' })
       }
     }
-    saveChain = saveChain.then(run)
+    // Reopening the note before the save finishes shows these edits.
+    const cachedNote = noteCache.get(saveId)
+    if (cachedNote) noteCache.set(saveId, { ...cachedNote, markdown })
+    bump(saveId, 1)
+    set((s) => ({ pendingWrites: s.pendingWrites + 1 }))
+    saveChain = saveChain.then(run).finally(() => {
+      bump(saveId, -1)
+      set((s) => ({ pendingWrites: s.pendingWrites - 1 }))
+    })
     return saveChain
   },
 
@@ -273,32 +385,97 @@ export const useApp = create<State>((set, get) => ({
       }
     }
     // 'theirs' and 'copy': reload the remote version.
+    noteCache.delete(note.id)
     const item = { id: note.id, name: note.name, isFolder: false }
     set({ selectedId: null, conflict: null, editing: false })
     await get().openNote(item)
   },
 
-  async createNote(folderId, name) {
-    const fileName = /\.(md|markdown)$/i.test(name) ? name : `${name}.md`
-    try {
-      const title = fileName.replace(/\.(md|markdown)$/i, '')
-      const item = await get().store.createNote(folderId, fileName, `# ${title}\n`)
-      await get().loadFolder(folderId)
-      set((s) => ({ expanded: { ...s.expanded, [folderId]: true } }))
-      await get().openNote(item)
-      set({ editing: true })
-    } catch (e) {
-      set({ error: message(e) })
+  createNote(folderId, name) {
+    if (activeEditor?.isDirty() && !useSettings.getState().autoSave) {
+      void confirmLeave().then((ok) => ok && get().createNote(folderId, name))
+      return
     }
+    activeEditor?.flush()
+    const fileName = /\.(md|markdown)$/i.test(name) ? name : `${name}.md`
+    const title = fileName.replace(/\.(md|markdown)$/i, '')
+    const markdown = `# ${title}\n`
+    const tempId = `${TEMP_PREFIX}${crypto.randomUUID()}`
+    const tempItem: DriveItem = { id: tempId, name: fileName, isFolder: false }
+
+    // 1. Show it right away: in the sidebar, open, and in edit mode.
+    set((s) => ({
+      children: {
+        ...s.children,
+        [folderId]: [...(s.children[folderId] ?? []), tempItem].sort(byFolderThenName),
+      },
+      parentOf: { ...s.parentOf, [tempId]: folderId },
+      expanded: { ...s.expanded, [folderId]: true },
+      selectedId: tempId,
+      note: { id: tempId, name: fileName, markdown, version: '' },
+      loadKey: s.loadKey + 1,
+      noteLoading: false,
+      editing: true,
+      saveStatus: 'idle',
+      conflict: null,
+      query: '',
+      sidebarOpen: false,
+      pendingWrites: s.pendingWrites + 1,
+    }))
+
+    // 2. Create the file in the background, then swap in the real id.
+    const created = get()
+      .store.createNote(folderId, fileName, markdown)
+      .then(({ item, version }) => {
+        versions.set(item.id, version)
+        noteCache.set(item.id, { id: item.id, name: item.name, markdown, version, modifiedTime: item.modifiedTime })
+        const swap = (id: string | null) => (id === tempId ? item.id : id)
+        set((s) => {
+          const parentOf = { ...s.parentOf, [item.id]: folderId }
+          delete parentOf[tempId]
+          return {
+            children: {
+              ...s.children,
+              [folderId]: (s.children[folderId] ?? []).map((i) => (i.id === tempId ? item : i)),
+            },
+            parentOf,
+            selectedId: swap(s.selectedId),
+            note: s.note?.id === tempId ? { ...s.note, id: item.id, version, modifiedTime: item.modifiedTime } : s.note,
+          }
+        })
+        return item.id
+      })
+      .catch((e: unknown) => {
+        // Undo the optimistic note.
+        set((s) => {
+          const open = s.note?.id === tempId
+          return {
+            children: {
+              ...s.children,
+              [folderId]: (s.children[folderId] ?? []).filter((i) => i.id !== tempId),
+            },
+            ...(open ? { note: null, selectedId: null, editing: false, saveStatus: 'idle' as SaveStatus } : {}),
+            error: `Couldn't create “${fileName}”: ${message(e)}`,
+          }
+        })
+        throw e
+      })
+      .finally(() => {
+        pendingCreates.delete(tempId)
+        set((s) => ({ pendingWrites: s.pendingWrites - 1 }))
+      })
+    pendingCreates.set(tempId, created)
+    created.catch(() => {}) // Reported above; keeps the rejection from going unhandled.
   },
 
   dismissError: () => set({ error: null }),
+  answerUnsavedPrompt: (choice) => answerPrompt?.(choice),
 }))
 
 /** Write any edits still in the editor, then wait for queued saves. */
 async function settlePendingSaves() {
   useApp.getState().setEditing(false)
-  flushEditor?.()
+  activeEditor?.flush()
   await saveChain
 }
 
@@ -307,6 +484,7 @@ async function enterAccount() {
   const { setState, getState } = useApp
   try {
     const account = await fetchAccount(await getToken())
+    forgetNotes()
     const folder = savedFolder(account.email)
     setState({ ...emptyWorkspace, account, folder, mode: folder ? 'ready' : 'needsFolder', error: null })
     if (folder) await getState().loadFolder(folder.id)

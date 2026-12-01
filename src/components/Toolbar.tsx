@@ -14,7 +14,6 @@ import {
   Strikethrough,
   type LucideIcon,
 } from 'lucide-react'
-import { useApp, type SaveStatus } from '../state'
 
 type Tool = {
   label: string
@@ -55,16 +54,7 @@ function toggleLink(e: Editor) {
   if (href) e.chain().focus().extendMarkRange('link').setLink({ href }).run()
 }
 
-const statusText: Record<SaveStatus, string> = {
-  idle: '',
-  unsaved: 'Unsaved changes',
-  saving: 'Saving…',
-  saved: 'Saved',
-  error: 'Not saved',
-}
-
 export function Toolbar({ editor }: { editor: Editor }) {
-  const saveStatus = useApp((s) => s.saveStatus)
   // Re-render on selection changes so active states stay current.
   const active = useEditorState({
     editor,
@@ -96,12 +86,6 @@ export function Toolbar({ editor }: { editor: Editor }) {
           })}
         </div>
       ))}
-      <span
-        className={`ml-auto shrink-0 pl-3 text-xs ${saveStatus === 'error' ? 'text-red-600' : 'text-neutral-400'}`}
-        aria-live="polite"
-      >
-        {statusText[saveStatus]}
-      </span>
     </div>
   )
 }

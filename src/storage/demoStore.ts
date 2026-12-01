@@ -31,7 +31,7 @@ A **markdown-first** notes app with files stored in your *Google Drive*.
 - [ ] Connect Google Drive
 - [ ] Add search across folders
 
-> Tip: click **Edit** to change this note, then **Done** to save.
+> Tip: click **Edit** to change this note, then **Save** when you're finished.
 
 \`\`\`ts
 const answer = 42
@@ -115,7 +115,7 @@ export function createDemoStore(): NoteStore {
         modifiedTime: new Date().toISOString(),
       }
       entries.set(e.id, e)
-      return toItem(e)
+      return { item: toItem(e), version: String(e.version) }
     },
   }
 }

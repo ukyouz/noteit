@@ -11,7 +11,21 @@ const API = 'https://www.googleapis.com/drive/v3'
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3'
 const FOLDER_MIME = 'application/vnd.google-apps.folder'
 
-type DriveFile = { id: string; name: string; mimeType: string; modifiedTime?: string; version?: string }
+type DriveFile = {
+  id: string
+  name: string
+  mimeType: string
+  modifiedTime?: string
+  headRevisionId?: string
+  md5Checksum?: string
+}
+
+// Conflicts are detected with the head revision ID, which changes only when the
+// file's content is replaced. Drive's `version` field is not usable for this: it
+// also increases on server-side metadata changes (indexing, view times), which
+// made every other save look like a conflict.
+const contentVersion = (f: { headRevisionId?: string; md5Checksum?: string }) =>
+  f.headRevisionId ?? f.md5Checksum ?? ''
 
 export function createDriveStore(getToken: () => Promise<string>): NoteStore {
   async function request(url: string, init: RequestInit = {}): Promise<Response> {
@@ -27,7 +41,7 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
   }
 
   async function getMeta(id: string): Promise<DriveFile> {
-    const res = await request(`${API}/files/${id}?fields=id,name,mimeType,version,modifiedTime`)
+    const res = await request(`${API}/files/${id}?fields=id,name,mimeType,headRevisionId,md5Checksum,modifiedTime`)
     return res.json()
   }
 
@@ -66,7 +80,7 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
         id: meta.id,
         name: meta.name,
         markdown: body,
-        version: meta.version ?? '0',
+        version: contentVersion(meta),
         modifiedTime: meta.modifiedTime,
       }
       return note
@@ -75,18 +89,18 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
     async saveNote(id, markdown, baseVersion, force = false): Promise<SaveResult> {
       if (!force) {
         const meta = await getMeta(id)
-        if (meta.version !== baseVersion) throw new ConflictError(meta.modifiedTime)
+        if (contentVersion(meta) !== baseVersion) throw new ConflictError(meta.modifiedTime)
       }
       const res = await request(
-        `${UPLOAD}/files/${id}?uploadType=media&fields=version,modifiedTime`,
+        `${UPLOAD}/files/${id}?uploadType=media&fields=headRevisionId,md5Checksum,modifiedTime`,
         {
           method: 'PATCH',
           headers: { 'Content-Type': 'text/markdown; charset=UTF-8' },
           body: markdown,
         },
       )
-      const data: { version: string; modifiedTime?: string } = await res.json()
-      return { version: data.version, modifiedTime: data.modifiedTime }
+      const data: DriveFile = await res.json()
+      return { version: contentVersion(data), modifiedTime: data.modifiedTime }
     },
 
     async createNote(folderId, name, markdown) {
@@ -98,7 +112,7 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
         `--${boundary}\r\nContent-Type: text/markdown; charset=UTF-8\r\n\r\n` +
         `${markdown}\r\n--${boundary}--`
       const res = await request(
-        `${UPLOAD}/files?uploadType=multipart&fields=id,name,mimeType,modifiedTime`,
+        `${UPLOAD}/files?uploadType=multipart&fields=id,name,mimeType,modifiedTime,headRevisionId,md5Checksum`,
         {
           method: 'POST',
           headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
@@ -106,7 +120,10 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
         },
       )
       const f: DriveFile = await res.json()
-      return { id: f.id, name: f.name, isFolder: false, modifiedTime: f.modifiedTime }
+      return {
+        item: { id: f.id, name: f.name, isFolder: false, modifiedTime: f.modifiedTime },
+        version: contentVersion(f),
+      }
     },
   }
 }
