@@ -65,6 +65,7 @@ export function createDemoStore(): NoteStore {
   const entries = new Map<string, Entry>(
     seed.map((e) => [e.id, { ...e, version: 1, modifiedTime: new Date().toISOString() }]),
   )
+  const attachments = new Map<string, Blob>()
   const delay = () => new Promise((r) => setTimeout(r, 120))
   const toItem = ({ id, name, isFolder, modifiedTime }: Entry): DriveItem => ({
     id,
@@ -121,6 +122,16 @@ export function createDemoStore(): NoteStore {
       const e = entries.get(id)
       if (!e) throw new Error('Item not found')
       e.parent = toFolderId
+    },
+    async writeAttachment(rootId, path, file) {
+      await delay()
+      attachments.set([rootId, ...path].join('/'), file)
+    },
+    async readAttachment(rootId, path) {
+      await delay()
+      const file = attachments.get([rootId, ...path].join('/'))
+      if (!file) throw new Error(`Attachment not found: ${path.join('/')}`)
+      return file
     },
     async createNote(folderId, name, markdown) {
       await delay()

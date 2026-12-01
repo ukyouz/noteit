@@ -111,6 +111,8 @@ function SettingsMenu() {
   const setTheme = useTheme((s) => s.setTheme)
   const autoSave = useSettings((s) => s.autoSave)
   const setAutoSave = useSettings((s) => s.setAutoSave)
+  const attachmentsByMonth = useSettings((s) => s.attachmentsByMonth)
+  const setAttachmentsByMonth = useSettings((s) => s.setAttachmentsByMonth)
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useDismiss(ref, open, () => setOpen(false))
@@ -177,31 +179,56 @@ function SettingsMenu() {
           <p id="editor-style-desc" className="mt-1.5 text-xs text-neutral-500">
             {editorStyles.find((s) => s.value === editorStyle)?.desc}
           </p>
-          <div className="mt-3 flex items-start justify-between gap-3 border-t border-neutral-200 pt-3 dark:border-neutral-800">
-            <div>
-              <p id="autosave-label" className="text-sm font-medium">Auto save</p>
-              <p id="autosave-desc" className="mt-0.5 text-xs text-neutral-500">
-                {autoSave
-                  ? 'Saves while you type.'
-                  : `Saves when you press ${saveKey}, click Save, or leave the note.`}
-              </p>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={autoSave}
-              aria-labelledby="autosave-label"
-              aria-describedby="autosave-desc"
-              onClick={() => setAutoSave(!autoSave)}
-              className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors ${autoSave ? 'bg-blue-600' : 'bg-neutral-300 dark:bg-neutral-700'}`}
-            >
-              <span
-                className={`absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow transition-transform ${autoSave ? 'translate-x-4' : ''}`}
-              />
-            </button>
-          </div>
+          <SettingSwitch
+            id="autosave"
+            label="Auto save"
+            desc={autoSave ? 'Saves while you type.' : `Saves when you press ${saveKey}, click Save, or leave the note.`}
+            on={autoSave}
+            onChange={setAutoSave}
+          />
+          <SettingSwitch
+            id="attachments-by-month"
+            label="Tidy uploads by month"
+            desc={
+              attachmentsByMonth
+                ? `New images and files go in attachments/${thisMonth()}/.`
+                : 'New images and files go straight in attachments/.'
+            }
+            on={attachmentsByMonth}
+            onChange={setAttachmentsByMonth}
+          />
         </div>
       )}
+    </div>
+  )
+}
+
+const thisMonth = () => {
+  const now = new Date()
+  return `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}`
+}
+
+function SettingSwitch(props: { id: string; label: string; desc: string; on: boolean; onChange: (on: boolean) => void }) {
+  const { id, label, desc, on, onChange } = props
+  return (
+    <div className="mt-3 flex items-start justify-between gap-3 border-t border-neutral-200 pt-3 dark:border-neutral-800">
+      <div>
+        <p id={`${id}-label`} className="text-sm font-medium">{label}</p>
+        <p id={`${id}-desc`} className="mt-0.5 text-xs text-neutral-500">{desc}</p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-labelledby={`${id}-label`}
+        aria-describedby={`${id}-desc`}
+        onClick={() => onChange(!on)}
+        className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors ${on ? 'bg-blue-600' : 'bg-neutral-300 dark:bg-neutral-700'}`}
+      >
+        <span
+          className={`absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-4' : ''}`}
+        />
+      </button>
     </div>
   )
 }

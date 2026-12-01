@@ -11,6 +11,7 @@ import { useSettings } from '../settings'
 import { isModKey } from '../shortcuts'
 import { registerEditor, useApp } from '../state'
 import type { LoadedNote } from '../storage/types'
+import { AttachmentImage, Attachments } from './attachments'
 import { BlockEditorUI } from './BlockEditor'
 import { ChangeTracker, resetChanges } from './changeGutter'
 import { ChangeGutter } from './ChangeGutterUI'
@@ -41,6 +42,8 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
       InlineCode,
       TaskList,
       TaskItem.configure({ nested: true }),
+      AttachmentImage,
+      Attachments,
       Markdown,
       SlashCommands,
       ChangeTracker,

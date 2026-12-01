@@ -13,6 +13,7 @@ import { pickFolder, type PickedFolder } from './google/picker'
 import { useSettings } from './settings'
 import { createDemoStore, DEMO_ROOT } from './storage/demoStore'
 import { createDriveStore } from './storage/driveStore'
+import { ATTACHMENTS_DIR } from './attachmentPaths'
 import { ConflictError, type DriveItem, type LoadedNote, type NoteStore } from './storage/types'
 
 const FOLDER_KEY = 'noteit.folder'
@@ -321,7 +322,9 @@ export const useApp = create<State>((set, get) => ({
 
   async loadFolder(id) {
     try {
-      const items = await get().store.listChildren(id)
+      let items = await get().store.listChildren(id)
+      // The root's attachments folder holds uploads, not notes.
+      if (id === get().folder?.id) items = items.filter((i) => !(i.isFolder && i.name === ATTACHMENTS_DIR))
       set((s) => ({
         children: { ...s.children, [id]: items },
         parentOf: { ...s.parentOf, ...Object.fromEntries(items.map((i) => [i.id, id])) },
@@ -643,7 +646,21 @@ export const useApp = create<State>((set, get) => ({
 async function settlePendingSaves() {
   useApp.getState().setEditing(false)
   activeEditor?.flush()
-  await saveChain
+  await Promise.allSettled([saveChain, ...uploads])
+}
+
+const uploads = new Set<Promise<unknown>>()
+
+/** Count an upload as a pending write, so leaving the workspace waits for it. */
+export function trackUpload(upload: Promise<unknown>) {
+  uploads.add(upload)
+  useApp.setState((s) => ({ pendingWrites: s.pendingWrites + 1 }))
+  void upload
+    .catch(() => {})
+    .finally(() => {
+      uploads.delete(upload)
+      useApp.setState((s) => ({ pendingWrites: s.pendingWrites - 1 }))
+    })
 }
 
 /** After a token is obtained: load who it belongs to and that account's folder. */

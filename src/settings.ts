@@ -3,6 +3,7 @@ import { create } from 'zustand'
 const AUTO_SAVE_KEY = 'noteit.autoSave'
 const EDITOR_STYLE_KEY = 'noteit.editorStyle'
 const SIDEBAR_WIDTH_KEY = 'noteit.sidebarWidth'
+const ATTACHMENTS_BY_MONTH_KEY = 'noteit.attachmentsByMonth'
 
 export const SIDEBAR_MIN_WIDTH = 180
 export const SIDEBAR_MAX_WIDTH = 520
@@ -36,6 +37,9 @@ type Settings = {
   /** Desktop sidebar width in px, set by dragging its edge. */
   sidebarWidth: number
   setSidebarWidth: (width: number) => void
+  /** Put new uploads in attachments/YYYY/MM/ instead of straight in attachments/. On by default. */
+  attachmentsByMonth: boolean
+  setAttachmentsByMonth: (on: boolean) => void
 }
 
 export const useSettings = create<Settings>((set) => ({
@@ -57,5 +61,11 @@ export const useSettings = create<Settings>((set) => ({
     if (sidebarWidth === SIDEBAR_DEFAULT_WIDTH) localStorage.removeItem(SIDEBAR_WIDTH_KEY)
     else localStorage.setItem(SIDEBAR_WIDTH_KEY, String(sidebarWidth))
     set({ sidebarWidth })
+  },
+  attachmentsByMonth: localStorage.getItem(ATTACHMENTS_BY_MONTH_KEY) !== 'off',
+  setAttachmentsByMonth(attachmentsByMonth) {
+    if (attachmentsByMonth) localStorage.removeItem(ATTACHMENTS_BY_MONTH_KEY)
+    else localStorage.setItem(ATTACHMENTS_BY_MONTH_KEY, 'off')
+    set({ attachmentsByMonth })
   },
 }))

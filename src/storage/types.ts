@@ -50,6 +50,13 @@ export interface NoteStore {
    * reads every note.
    */
   findText?(query: string): Promise<string[]>
+  /**
+   * Store a file under the root folder at `path` (folder names, then the file
+   * name), creating missing folders.
+   */
+  writeAttachment(rootId: string, path: string[], file: Blob): Promise<void>
+  /** Read a file written by writeAttachment (or placed at that path). */
+  readAttachment(rootId: string, path: string[]): Promise<Blob>
 }
 
 export const isMarkdownName = (name: string) => /\.(md|markdown)$/i.test(name)

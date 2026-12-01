@@ -45,6 +45,56 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
     return res.json()
   }
 
+  async function createFolder(parentId: string, name: string): Promise<DriveItem> {
+    const res = await request(`${API}/files?fields=id,name,mimeType,modifiedTime`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=UTF-8' },
+      body: JSON.stringify({ name, mimeType: FOLDER_MIME, parents: [parentId] }),
+    })
+    const f: DriveFile = await res.json()
+    return { id: f.id, name: f.name, isFolder: true, modifiedTime: f.modifiedTime }
+  }
+
+  const quote = (text: string) => text.replace(/\\/g, '\\\\').replace(/'/g, "\\'")
+
+  async function findChild(parentId: string, name: string, folder: boolean): Promise<string | undefined> {
+    const params = new URLSearchParams({
+      q: `name = '${quote(name)}' and '${parentId}' in parents and trashed = false and mimeType ${folder ? '=' : '!='} '${FOLDER_MIME}'`,
+      fields: 'files(id)',
+      pageSize: '1',
+    })
+    const res = await request(`${API}/files?${params}`)
+    const data: { files: { id: string }[] } = await res.json()
+    return data.files[0]?.id
+  }
+
+  // Attachment folder ids by "rootId/name/name…". Folder creation runs one at
+  // a time so parallel uploads don't each create their own "2026" folder.
+  const folderIds = new Map<string, string>()
+  let folderChain: Promise<unknown> = Promise.resolve()
+
+  async function resolveFolder(rootId: string, dirs: string[], create: boolean): Promise<string | undefined> {
+    let id = rootId
+    for (let i = 0; i < dirs.length; i++) {
+      const key = [rootId, ...dirs.slice(0, i + 1)].join('/')
+      let next = folderIds.get(key)
+      if (!next) {
+        const parent = id
+        const find = async () => {
+          const found = folderIds.get(key) ?? (await findChild(parent, dirs[i], true))
+          return found ?? (create ? (await createFolder(parent, dirs[i])).id : undefined)
+        }
+        const step = create ? folderChain.then(find) : find()
+        if (create) folderChain = step.catch(() => {})
+        next = await step
+        if (!next) return undefined
+        folderIds.set(key, next)
+      }
+      id = next
+    }
+    return id
+  }
+
   return {
     async listChildren(folderId) {
       const items: DriveItem[] = []
@@ -103,14 +153,34 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
       return { version: contentVersion(data), modifiedTime: data.modifiedTime }
     },
 
-    async createFolder(parentId, name) {
-      const res = await request(`${API}/files?fields=id,name,mimeType,modifiedTime`, {
+    createFolder,
+
+    async writeAttachment(rootId, path, file) {
+      const name = path[path.length - 1]
+      const parent = await resolveFolder(rootId, path.slice(0, -1), true)
+      const boundary = `noteit-${crypto.randomUUID()}`
+      const metadata = { name, parents: [parent] }
+      // A Blob body keeps the file's bytes as they are.
+      const body = new Blob([
+        `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n`,
+        `--${boundary}\r\nContent-Type: ${file.type || 'application/octet-stream'}\r\n\r\n`,
+        file,
+        `\r\n--${boundary}--`,
+      ])
+      await request(`${UPLOAD}/files?uploadType=multipart&fields=id`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json; charset=UTF-8' },
-        body: JSON.stringify({ name, mimeType: FOLDER_MIME, parents: [parentId] }),
+        headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
+        body,
       })
-      const f: DriveFile = await res.json()
-      return { id: f.id, name: f.name, isFolder: true, modifiedTime: f.modifiedTime }
+    },
+
+    async readAttachment(rootId, path) {
+      const missing = () => new Error(`Attachment not found: ${path.join('/')}`)
+      const parent = await resolveFolder(rootId, path.slice(0, -1), false)
+      if (!parent) throw missing()
+      const id = await findChild(parent, path[path.length - 1], false)
+      if (!id) throw missing()
+      return (await request(`${API}/files/${id}?alt=media`)).blob()
     },
 
     async moveItem(id, fromFolderId, toFolderId) {
@@ -125,7 +195,7 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
     async findText(query) {
       // Drive's full-text index matches whole words and prefixes; the app
       // checks the actual text of what comes back.
-      const term = query.replace(/\\/g, '\\\\').replace(/'/g, "\\'")
+      const term = quote(query)
       const ids: string[] = []
       let pageToken: string | undefined
       do {

@@ -1,0 +1,75 @@
+import { attachmentHref, isViewableInTab, newAttachmentPath, parseAttachmentHref } from './attachmentPaths'
+import { useSettings } from './settings'
+import { trackUpload, useApp } from './state'
+
+// Object URLs for attachments, by root folder and path. An upload seeds its
+// entry from the local file, so it shows at once while it uploads.
+const urls = new Map<string, Promise<string>>()
+const cacheKey = (rootId: string, path: string[]) => `${rootId}:${path.join('/')}`
+
+function rootId() {
+  const id = useApp.getState().folder?.id
+  if (!id) throw new Error('No notes folder is open.')
+  return id
+}
+
+/** Start uploading `file`; returns its link at once and a promise for the upload. */
+export function uploadAttachment(file: File): { href: string; done: Promise<void> } {
+  const root = rootId()
+  const path = newAttachmentPath(file, useSettings.getState().attachmentsByMonth)
+  const key = cacheKey(root, path)
+  urls.set(key, Promise.resolve(URL.createObjectURL(file)))
+  const done = useApp
+    .getState()
+    .store.writeAttachment(root, path, file)
+    .catch((e: unknown) => {
+      urls.delete(key)
+      useApp.setState({ error: `Couldn't upload “${file.name}”: ${e instanceof Error ? e.message : String(e)}` })
+      throw e
+    })
+  trackUpload(done)
+  return { href: attachmentHref(path), done }
+}
+
+/** A URL the browser can show for an attachment link, loaded from storage once. */
+export function attachmentUrl(href: string): Promise<string> {
+  const path = parseAttachmentHref(href)
+  if (!path) return Promise.resolve(href)
+  const root = rootId()
+  const key = cacheKey(root, path)
+  let url = urls.get(key)
+  if (!url) {
+    url = useApp
+      .getState()
+      .store.readAttachment(root, path)
+      .then((blob) => URL.createObjectURL(blob))
+    url.catch(() => urls.delete(key)) // Let a later view try again.
+    urls.set(key, url)
+  }
+  return url
+}
+
+/** Open an attached file in a new tab, or download it if a tab can't show it. */
+export function openAttachment(href: string) {
+  const path = parseAttachmentHref(href)
+  if (!path) return
+  const name = path[path.length - 1]
+  // Open the tab now, while the click still counts, so it isn't blocked as a popup.
+  const tab = isViewableInTab(name) ? window.open('', '_blank') : null
+  attachmentUrl(href).then(
+    (url) => {
+      if (tab) {
+        tab.location.href = url
+        return
+      }
+      const a = document.createElement('a')
+      a.href = url
+      a.download = name
+      a.click()
+    },
+    (e: unknown) => {
+      tab?.close()
+      useApp.setState({ error: `Couldn't open “${name}”: ${e instanceof Error ? e.message : String(e)}` })
+    },
+  )
+}
