@@ -1,0 +1,29 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-white text-neutral-900 antialiased dark:bg-neutral-950 dark:text-neutral-100;
+}
+
+/* Task lists (- [ ] item) rendered by Tiptap */
+.ProseMirror ul[data-type="taskList"] {
+  @apply list-none pl-0;
+}
+.ProseMirror ul[data-type="taskList"] li {
+  @apply flex items-start gap-2;
+}
+.ProseMirror ul[data-type="taskList"] li > label {
+  @apply mt-[0.3em] select-none;
+}
+.ProseMirror ul[data-type="taskList"] li > div {
+  @apply flex-1;
+}
+.ProseMirror ul[data-type="taskList"] li > div > p {
+  @apply my-0;
+}

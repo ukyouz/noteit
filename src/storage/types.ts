@@ -1,0 +1,43 @@
+// The app talks to storage only through this interface. Google Drive implements
+// it today; a Firebase-backed metadata layer can wrap it later.
+
+export type DriveItem = {
+  id: string
+  name: string
+  isFolder: boolean
+  modifiedTime?: string
+}
+
+export type LoadedNote = {
+  id: string
+  name: string
+  markdown: string
+  /** Drive's monotonically increasing file version, used to detect conflicts. */
+  version: string
+  modifiedTime?: string
+}
+
+export type SaveResult = { version: string; modifiedTime?: string }
+
+export class ConflictError extends Error {
+  remoteModifiedTime?: string
+  constructor(remoteModifiedTime?: string) {
+    super('This note changed on another device.')
+    this.name = 'ConflictError'
+    this.remoteModifiedTime = remoteModifiedTime
+  }
+}
+
+export interface NoteStore {
+  /** Folders and markdown files directly inside a folder. */
+  listChildren(folderId: string): Promise<DriveItem[]>
+  readNote(file: DriveItem): Promise<LoadedNote>
+  /**
+   * Overwrite a note. Throws ConflictError if the remote version is no longer
+   * `baseVersion`, unless `force` is set.
+   */
+  saveNote(id: string, markdown: string, baseVersion: string, force?: boolean): Promise<SaveResult>
+  createNote(folderId: string, name: string, markdown: string): Promise<DriveItem>
+}
+
+export const isMarkdownName = (name: string) => /\.(md|markdown)$/i.test(name)

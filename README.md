@@ -1,0 +1,69 @@
+# noteit
+
+Markdown notes stored as plain `.md` files in a Google Drive folder you choose.
+Notes open in a rendered, read-only view; **Edit** makes the same rendered page
+editable in place, and **Done** saves it back to Drive.
+
+## Stack
+
+- React + TypeScript + Vite
+- [Tiptap](https://tiptap.dev) with `@tiptap/markdown` for rendered view and edit
+- Tailwind CSS + `@tailwindcss/typography`
+- Google Identity Services (browser OAuth), Google Picker, Drive API v3
+- Zustand for app state
+
+No backend: the app runs entirely in the browser.
+
+## Run it
+
+```bash
+npm install
+npm run dev
+```
+
+Without Google settings the app runs in **demo mode** with sample notes kept in
+memory (changes are lost on reload).
+
+## Connect Google Drive
+
+1. In [Google Cloud Console](https://console.cloud.google.com), create a project and enable
+   the **Google Drive API** and **Google Picker API**.
+2. Configure the OAuth consent screen (External, testing mode is fine) and add yourself as a
+   test user.
+3. Create credentials:
+   - **OAuth client ID** (Web application). Add `http://localhost:5173` to
+     *Authorized JavaScript origins*.
+   - **API key** (restrict it to the Picker API).
+4. Copy `.env.example` to `.env.local` and fill in the client ID, API key and the project
+   **number** (`VITE_GOOGLE_APP_ID`, shown on the project dashboard).
+5. Restart `npm run dev`.
+
+### About the Drive scope
+
+The app requests `drive.file` by default. Google treats it as non-sensitive, so a public
+launch doesn't need the security assessment that broader scopes require. It only grants
+access to files the user picks or the app creates. If the files inside your picked folder
+don't appear, set `VITE_GOOGLE_SCOPE=https://www.googleapis.com/auth/drive` (fine for
+personal use in testing mode; a public app would need Google's verification).
+
+## How it works
+
+| Path | What it does |
+|---|---|
+| `src/storage/types.ts` | `NoteStore` interface the whole app uses |
+| `src/storage/driveStore.ts` | Google Drive implementation (list, read, save with conflict check, create) |
+| `src/storage/demoStore.ts` | In-memory implementation for demo mode |
+| `src/google/` | Sign-in (token renewal), folder picker, config |
+| `src/state.ts` | App state and actions (Zustand) |
+| `src/components/NoteEditor.tsx` | One Tiptap editor for both modes; autosaves 1.5 s after typing stops |
+
+**Conflicts:** each save first checks the file's Drive `version`. If the file changed
+elsewhere, a dialog offers *Keep mine*, *Load theirs*, or *Save mine as a copy*.
+
+**Markdown fidelity:** the editor re-serializes markdown on save, so formatting may be
+normalized (for example `*` bullets become `-`). Only notes you actually edit are rewritten.
+
+## Later: Firebase
+
+Metadata such as tags, favorites or a search index can go in Firestore without changing the
+note files. Add it alongside `NoteStore` rather than inside the components.
