@@ -4,8 +4,29 @@
     {
       "name": "noteit",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "--", "--port", "5173", "--strictPort"],
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5173",
+        "--strictPort"
+      ],
       "port": 5173
+    },
+    {
+      "name": "noteit-demo",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "VITE_GOOGLE_CLIENT_ID=",
+        "npx",
+        "vite",
+        "--port",
+        "5174",
+        "--strictPort",
+        "--bypass-lock"
+      ],
+      "port": 5174
     }
   ]
 }
