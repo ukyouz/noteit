@@ -4,7 +4,7 @@ import TaskList from '@tiptap/extension-task-list'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
-import { useApp } from '../state'
+import { registerEditorFlush, useApp } from '../state'
 import type { LoadedNote } from '../storage/types'
 import { Toolbar } from './Toolbar'
 
@@ -65,8 +65,15 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
     else flushRef.current()
   }, [editor, editing])
 
-  // Save pending edits when switching notes or closing the editor.
-  useEffect(() => () => flushRef.current(), [])
+  // Save pending edits when switching notes or closing the editor, and let the
+  // app flush them before it changes account or folder.
+  useEffect(() => {
+    registerEditorFlush(() => flushRef.current())
+    return () => {
+      registerEditorFlush(null)
+      flushRef.current()
+    }
+  }, [])
 
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {

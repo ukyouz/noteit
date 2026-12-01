@@ -1,5 +1,13 @@
 import { create } from 'zustand'
-import { getToken, hasValidToken, initAuth, requestToken, signOut as gisSignOut } from './google/auth'
+import { fetchAccount, type Account } from './google/account'
+import {
+  getToken,
+  hasValidToken,
+  initAuth,
+  requestToken,
+  SignInCancelled,
+  signOut as gisSignOut,
+} from './google/auth'
 import { isDemoMode } from './google/config'
 import { pickFolder, type PickedFolder } from './google/picker'
 import { createDemoStore, DEMO_ROOT } from './storage/demoStore'
@@ -7,6 +15,7 @@ import { createDriveStore } from './storage/driveStore'
 import { ConflictError, type DriveItem, type LoadedNote, type NoteStore } from './storage/types'
 
 const FOLDER_KEY = 'noteit.folder'
+const folderKey = (email: string) => `${FOLDER_KEY}:${email}`
 
 export type Mode = 'loading' | 'signedOut' | 'needsFolder' | 'ready'
 export type SaveStatus = 'idle' | 'unsaved' | 'saving' | 'saved' | 'error'
@@ -15,6 +24,8 @@ type State = {
   mode: Mode
   error: string | null
   store: NoteStore
+  /** Signed-in Google account; null in demo mode or when signed out. */
+  account: Account | null
   folder: PickedFolder | null
   /** Loaded folder contents, keyed by folder id. Folders load when expanded. */
   children: Record<string, DriveItem[]>
@@ -35,7 +46,9 @@ type State = {
 
   boot: () => Promise<void>
   signIn: () => Promise<void>
-  signOut: () => void
+  signOut: () => Promise<void>
+  /** Sign in with a different Google account; each account keeps its own folder. */
+  switchAccount: () => Promise<void>
   chooseFolder: () => Promise<void>
   loadFolder: (id: string) => Promise<void>
   toggleFolder: (id: string) => void
@@ -51,9 +64,16 @@ type State = {
   dismissError: () => void
 }
 
-function savedFolder(): PickedFolder | null {
+function savedFolder(email: string): PickedFolder | null {
   try {
-    const raw = localStorage.getItem(FOLDER_KEY)
+    let raw = localStorage.getItem(folderKey(email))
+    // Folders saved before accounts were tracked belong to the first account seen.
+    const legacy = localStorage.getItem(FOLDER_KEY)
+    if (!raw && legacy) {
+      raw = legacy
+      localStorage.setItem(folderKey(email), legacy)
+    }
+    localStorage.removeItem(FOLDER_KEY)
     return raw ? (JSON.parse(raw) as PickedFolder) : null
   } catch {
     return null
@@ -61,6 +81,27 @@ function savedFolder(): PickedFolder | null {
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+const emptyWorkspace = {
+  folder: null,
+  children: {},
+  parentOf: {},
+  expanded: {},
+  query: '',
+  selectedId: null,
+  note: null,
+  noteLoading: false,
+  editing: false,
+  saveStatus: 'idle' as SaveStatus,
+  conflict: null,
+}
+
+// The open editor registers how to save its pending edits, so they can be
+// written before the account (and its token) changes.
+let flushEditor: (() => void) | null = null
+export function registerEditorFlush(fn: (() => void) | null) {
+  flushEditor = fn
+}
 
 // Saves run one at a time so versions stay in order. `versions` holds the
 // last known remote version per note, which a queued save uses as its base.
@@ -71,6 +112,7 @@ export const useApp = create<State>((set, get) => ({
   mode: 'loading',
   error: null,
   store: isDemoMode ? createDemoStore() : createDriveStore(getToken),
+  account: null,
   folder: null,
   children: {},
   parentOf: {},
@@ -97,33 +139,37 @@ export const useApp = create<State>((set, get) => ({
       set({ mode: 'signedOut', error: message(e) })
       return
     }
-    const folder = savedFolder()
-    if (!hasValidToken()) set({ mode: 'signedOut', folder })
-    else if (!folder) set({ mode: 'needsFolder' })
-    else {
-      set({ mode: 'ready', folder })
-      await get().loadFolder(folder.id)
-    }
+    if (!hasValidToken()) set({ mode: 'signedOut' })
+    else await enterAccount()
   },
 
   async signIn() {
     try {
       await requestToken()
-      const folder = get().folder ?? savedFolder()
-      if (!folder) {
-        set({ mode: 'needsFolder', error: null })
-        return
-      }
-      set({ mode: 'ready', folder, error: null })
-      await get().loadFolder(folder.id)
+      await enterAccount()
     } catch (e) {
-      set({ error: message(e) })
+      if (!(e instanceof SignInCancelled)) set({ error: message(e) })
     }
   },
 
-  signOut() {
-    if (!isDemoMode) gisSignOut()
-    set({ mode: isDemoMode ? 'ready' : 'signedOut', note: null, selectedId: null, editing: false })
+  async signOut() {
+    if (isDemoMode) return
+    await settlePendingSaves()
+    gisSignOut()
+    set({ ...emptyWorkspace, account: null, mode: 'signedOut' })
+  },
+
+  async switchAccount() {
+    if (isDemoMode) return
+    await settlePendingSaves()
+    try {
+      await requestToken('select_account')
+    } catch (e) {
+      if (!(e instanceof SignInCancelled)) set({ error: message(e) })
+      return
+    }
+    set({ ...emptyWorkspace, mode: 'loading' })
+    await enterAccount()
   },
 
   async chooseFolder() {
@@ -131,18 +177,10 @@ export const useApp = create<State>((set, get) => ({
     try {
       const folder = await pickFolder(await getToken())
       if (!folder) return
-      localStorage.setItem(FOLDER_KEY, JSON.stringify(folder))
-      set({
-        folder,
-        mode: 'ready',
-        children: {},
-        parentOf: {},
-        expanded: {},
-        note: null,
-        selectedId: null,
-        editing: false,
-        error: null,
-      })
+      await settlePendingSaves()
+      const email = get().account?.email
+      if (email) localStorage.setItem(folderKey(email), JSON.stringify(folder))
+      set({ ...emptyWorkspace, folder, mode: 'ready', error: null })
       await get().loadFolder(folder.id)
     } catch (e) {
       set({ error: message(e) })
@@ -256,6 +294,26 @@ export const useApp = create<State>((set, get) => ({
 
   dismissError: () => set({ error: null }),
 }))
+
+/** Write any edits still in the editor, then wait for queued saves. */
+async function settlePendingSaves() {
+  useApp.getState().setEditing(false)
+  flushEditor?.()
+  await saveChain
+}
+
+/** After a token is obtained: load who it belongs to and that account's folder. */
+async function enterAccount() {
+  const { setState, getState } = useApp
+  try {
+    const account = await fetchAccount(await getToken())
+    const folder = savedFolder(account.email)
+    setState({ ...emptyWorkspace, account, folder, mode: folder ? 'ready' : 'needsFolder', error: null })
+    if (folder) await getState().loadFolder(folder.id)
+  } catch (e) {
+    setState({ mode: 'signedOut', error: message(e) })
+  }
+}
 
 /** Folder names from the picked root down to the item, for the breadcrumb. */
 export function pathOf(id: string, s: Pick<State, 'parentOf' | 'children' | 'folder'>): string[] {

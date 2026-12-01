@@ -38,6 +38,8 @@ export function SignInScreen() {
 
 export function ChooseFolderScreen() {
   const chooseFolder = useApp((s) => s.chooseFolder)
+  const switchAccount = useApp((s) => s.switchAccount)
+  const account = useApp((s) => s.account)
   return (
     <Screen>
       <div>
@@ -49,6 +51,14 @@ export function ChooseFolderScreen() {
       <button type="button" className={`${primary} flex items-center gap-2`} onClick={() => void chooseFolder()}>
         <FolderOpen size={16} /> Choose folder
       </button>
+      {account && (
+        <p className="text-sm text-neutral-500">
+          Signed in as {account.email}.{' '}
+          <button type="button" className="text-blue-600 hover:underline dark:text-blue-400" onClick={() => void switchAccount()}>
+            Use another account
+          </button>
+        </p>
+      )}
     </Screen>
   )
 }

@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
+/* Dark mode follows the .dark class on <html>, set from the theme setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 html,
 body,
 #root {

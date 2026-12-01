@@ -24,6 +24,14 @@ function readStoredToken(): StoredToken | null {
   }
 }
 
+/** The user closed Google's popup without finishing. Not worth an error message. */
+export class SignInCancelled extends Error {
+  constructor() {
+    super('Sign-in was cancelled.')
+    this.name = 'SignInCancelled'
+  }
+}
+
 export async function initAuth(): Promise<void> {
   if (tokenClient) return
   await loadScript('https://accounts.google.com/gsi/client')
@@ -54,7 +62,8 @@ export function requestToken(prompt?: '' | 'consent' | 'select_account'): Promis
       sessionStorage.setItem(TOKEN_KEY, JSON.stringify(token))
       resolve(token.value)
     }
-    onError = (err) => reject(new Error(err.message || err.type))
+    onError = (err) =>
+      reject(err.type === 'popup_closed' ? new SignInCancelled() : new Error(err.message || err.type))
     client.requestAccessToken(prompt === undefined ? {} : { prompt })
   }).finally(() => {
     pending = null
