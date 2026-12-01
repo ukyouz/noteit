@@ -48,6 +48,8 @@ type State = {
   conflict: { markdown: string } | null
   /** Asking whether to save edits before leaving the note (auto save off). */
   unsavedPrompt: { name: string } | null
+  /** Asking whether to throw away unsaved edits when cancelling edit mode. */
+  discardPrompt: { name: string } | null
 
   boot: () => Promise<void>
   signIn: () => Promise<void>
@@ -68,6 +70,12 @@ type State = {
   setSidebarOpen: (open: boolean) => void
   openNote: (item: DriveItem) => Promise<void>
   setEditing: (editing: boolean) => void
+  /**
+   * Leave edit mode without saving: unsaved edits are dropped (after asking)
+   * and the note goes back to how it was last saved.
+   */
+  cancelEditing: () => Promise<void>
+  answerDiscardPrompt: (discard: boolean) => void
   markUnsaved: () => void
   /** Queue a save of `markdown` to note `id` (which may no longer be open). */
   save: (id: string, markdown: string, force?: boolean) => Promise<void>
@@ -129,6 +137,7 @@ export function registerEditor(handle: EditorHandle | null) {
 }
 
 let answerPrompt: ((choice: LeaveChoice) => void) | null = null
+let answerDiscard: ((discard: boolean) => void) | null = null
 
 /**
  * Before leaving the open note: with unsaved edits, save them (auto save on)
@@ -245,6 +254,7 @@ export const useApp = create<State>((set, get) => ({
   pendingWrites: 0,
   conflict: null,
   unsavedPrompt: null,
+  discardPrompt: null,
 
   async boot() {
     if (isDemoMode) {
@@ -419,6 +429,37 @@ export const useApp = create<State>((set, get) => ({
   },
 
   setEditing: (editing) => set({ editing }),
+
+  async cancelEditing() {
+    const { note, editing } = get()
+    if (!editing || !note) return
+    const editor = activeEditor
+    if (!editor?.isDirty()) {
+      set({ editing: false })
+      return
+    }
+    const discard = await new Promise<boolean>((resolve) => {
+      answerDiscard?.(false)
+      answerDiscard = resolve
+      set({ discardPrompt: { name: note.name } })
+    })
+    answerDiscard = null
+    set({ discardPrompt: null })
+    if (!discard) return
+    editor.discard()
+    // Reload the editor from the last saved text (or a save still on its way).
+    const s = get()
+    if (s.note?.id !== note.id) return
+    const saved = noteCache.get(note.id) ?? s.note
+    set({
+      note: { ...s.note, markdown: saved.markdown },
+      loadKey: s.loadKey + 1,
+      editing: false,
+      saveStatus: s.saveStatus === 'unsaved' ? 'idle' : s.saveStatus,
+    })
+  },
+
+  answerDiscardPrompt: (discard) => answerDiscard?.(discard),
   markUnsaved: () => set({ saveStatus: 'unsaved' }),
 
   save(saveId, markdown, force = false) {

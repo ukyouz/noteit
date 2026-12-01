@@ -2,16 +2,15 @@ import { useEditorState, type Editor } from '@tiptap/react'
 import {
   Heading1,
   Heading2,
-  List,
   ListChecks,
   Images,
-  ListOrdered,
   Paperclip,
   Quote,
   SquareCode,
+  Table,
 } from 'lucide-react'
 import { attachFromPicker, openAttachmentBrowser } from './attachments'
-import { inlineTools, type Tool } from './editorTools'
+import { inlineTools, insertTable, listTools, type Tool } from './editorTools'
 
 const tools: Tool[][] = [
   [
@@ -20,13 +19,14 @@ const tools: Tool[][] = [
   ],
   inlineTools,
   [
-    { label: 'Bullet list', icon: List, isActive: (e) => e.isActive('bulletList'), run: (e) => e.chain().focus().toggleBulletList().run() },
-    { label: 'Numbered list', icon: ListOrdered, isActive: (e) => e.isActive('orderedList'), run: (e) => e.chain().focus().toggleOrderedList().run() },
+    ...listTools.slice(0, 2),
     { label: 'Task list', icon: ListChecks, isActive: (e) => e.isActive('taskList'), run: (e) => e.chain().focus().toggleTaskList().run() },
+    ...listTools.slice(2),
   ],
   [
     { label: 'Quote', icon: Quote, isActive: (e) => e.isActive('blockquote'), run: (e) => e.chain().focus().toggleBlockquote().run() },
     { label: 'Code block', icon: SquareCode, isActive: (e) => e.isActive('codeBlock'), run: (e) => e.chain().focus().toggleCodeBlock().run() },
+    { label: 'Table', icon: Table, isActive: (e) => e.isActive('table'), run: insertTable },
   ],
   [
     { label: 'Upload image or file', icon: Paperclip, isActive: () => false, run: attachFromPicker },
@@ -40,6 +40,10 @@ export function Toolbar({ editor }: { editor: Editor }) {
     editor,
     selector: ({ editor }) => tools.flat().map((t) => t.isActive(editor)),
   })
+  const usable = useEditorState({
+    editor,
+    selector: ({ editor }) => tools.flat().map((t) => t.can?.(editor) ?? true),
+  })
 
   const flat = tools.flat()
   return (
@@ -48,6 +52,7 @@ export function Toolbar({ editor }: { editor: Editor }) {
         <div key={g} className="flex items-center gap-0.5 border-r border-neutral-200 pr-1 last:border-r-0 dark:border-neutral-800">
           {group.map((tool) => {
             const on = active[flat.indexOf(tool)]
+            const enabled = usable[flat.indexOf(tool)]
             const Icon = tool.icon
             return (
               <button
@@ -56,9 +61,10 @@ export function Toolbar({ editor }: { editor: Editor }) {
                 title={tool.label}
                 aria-label={tool.label}
                 aria-pressed={on}
+                disabled={!enabled}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => tool.run(editor)}
-                className={`rounded-md p-1.5 ${on ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800'}`}
+                className={`rounded-md p-1.5 disabled:opacity-30 disabled:hover:bg-transparent ${on ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800'}`}
               >
                 <Icon size={16} />
               </button>

@@ -5,7 +5,7 @@ import { useEditorState } from '@tiptap/react'
 import { BubbleMenu } from '@tiptap/react/menus'
 import { GripVertical } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import { inlineTools } from './editorTools'
+import { inlineTools, listTools } from './editorTools'
 import { closed, useSlash } from './slashCommands'
 
 /* Notion-like editing: "/" commands, a menu over selected text, and drag
@@ -63,10 +63,12 @@ function SlashMenu() {
 }
 
 function SelectionMenu({ editor }: { editor: Editor }) {
-  const active = useEditorState({
+  const tools = [inlineTools, listTools]
+  const state = useEditorState({
     editor,
-    selector: ({ editor }) => inlineTools.map((t) => t.isActive(editor)),
+    selector: ({ editor }) => tools.flat().map((t) => [t.isActive(editor), t.can?.(editor) ?? true] as const),
   })
+  const flat = tools.flat()
   return (
     <BubbleMenu
       editor={editor}
@@ -78,25 +80,31 @@ function SelectionMenu({ editor }: { editor: Editor }) {
         !state.selection.empty &&
         !editor.isActive('codeBlock')
       }
-      className="flex items-center gap-0.5 rounded-lg border border-neutral-200 bg-white p-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
+      className="flex items-center gap-1 rounded-lg border border-neutral-200 bg-white p-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
     >
-      {inlineTools.map((tool, i) => {
-        const Icon = tool.icon
-        return (
-          <button
-            key={tool.label}
-            type="button"
-            title={tool.label}
-            aria-label={tool.label}
-            aria-pressed={active[i]}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => tool.run(editor)}
-            className={`rounded-md p-1.5 ${active[i] ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800'}`}
-          >
-            <Icon size={16} />
-          </button>
-        )
-      })}
+      {tools.map((group, g) => (
+        <div key={g} className="flex items-center gap-0.5 border-r border-neutral-200 pr-1 last:border-r-0 last:pr-0 dark:border-neutral-700">
+          {group.map((tool) => {
+            const Icon = tool.icon
+            const [on, enabled] = state[flat.indexOf(tool)]
+            return (
+              <button
+                key={tool.label}
+                type="button"
+                title={tool.label}
+                aria-label={tool.label}
+                aria-pressed={on}
+                disabled={!enabled}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => tool.run(editor)}
+                className={`rounded-md p-1.5 disabled:opacity-30 disabled:hover:bg-transparent ${on ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800'}`}
+              >
+                <Icon size={16} />
+              </button>
+            )
+          })}
+        </div>
+      ))}
     </BubbleMenu>
   )
 }

@@ -1,4 +1,5 @@
 import Code from '@tiptap/extension-code'
+import { TableKit } from '@tiptap/extension-table'
 import { Markdown } from '@tiptap/markdown'
 import TaskItem from '@tiptap/extension-task-item'
 import TaskList from '@tiptap/extension-task-list'
@@ -14,9 +15,12 @@ import type { LoadedNote } from '../storage/types'
 import { AttachmentBrowser } from './AttachmentBrowser'
 import { AttachmentImage, Attachments } from './attachments'
 import { BlockEditorUI } from './BlockEditor'
+import { CodeBlockWithLanguage } from './codeBlock'
 import { ChangeTracker, resetChanges } from './changeGutter'
 import { ChangeGutter } from './ChangeGutterUI'
 import { SlashCommands } from './slashCommands'
+import { TableMenu } from './TableMenu'
+import { TabKeys } from './tabKeys'
 import { Toolbar } from './Toolbar'
 
 const AUTOSAVE_MS = 1500
@@ -39,14 +43,18 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
 
   const editor = useEditor({
     extensions: [
-      StarterKit.configure({ code: false, link: { openOnClick: true, autolink: true } }),
+      StarterKit.configure({ code: false, codeBlock: false, link: { openOnClick: true, autolink: true } }),
       InlineCode,
+      CodeBlockWithLanguage,
       TaskList,
       TaskItem.configure({ nested: true }),
+      // Markdown tables have no column widths, so columns aren't resizable.
+      TableKit.configure({ table: { resizable: false } }),
       AttachmentImage,
       Attachments,
       Markdown,
       SlashCommands,
+      TabKeys,
       ChangeTracker,
       // Hint on the empty line under the cursor, in block style only.
       Placeholder.configure({
@@ -62,7 +70,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
     editorProps: {
       attributes: {
         class:
-          'prose prose-neutral dark:prose-invert max-w-none focus:outline-none prose-headings:font-semibold prose-code:before:content-none prose-code:after:content-none prose-code:rounded prose-code:bg-neutral-100 prose-code:px-1 prose-code:py-0.5 prose-code:font-normal dark:prose-code:bg-neutral-800 prose-blockquote:font-normal prose-blockquote:not-italic prose-blockquote:text-neutral-600 dark:prose-blockquote:text-neutral-400 [&_blockquote_p]:before:content-none [&_blockquote_p]:after:content-none prose-li:my-0.5 [&_li>p]:my-0 prose-pre:bg-neutral-100 prose-pre:text-neutral-800 [&_pre_code]:bg-transparent [&_pre_code]:p-0 dark:prose-pre:bg-neutral-800 dark:prose-pre:text-neutral-100',
+          'prose prose-neutral dark:prose-invert max-w-none focus:outline-none prose-headings:font-semibold prose-code:before:content-none prose-code:after:content-none prose-code:rounded prose-code:bg-neutral-100 prose-code:px-1 prose-code:py-0.5 prose-code:font-normal dark:prose-code:bg-neutral-800 prose-blockquote:font-normal prose-blockquote:not-italic prose-blockquote:text-neutral-600 dark:prose-blockquote:text-neutral-400 [&_blockquote_p]:before:content-none [&_blockquote_p]:after:content-none prose-li:my-0.5 [&_li>p]:my-0 [&_td>p]:my-0 [&_th>p]:my-0 prose-pre:bg-neutral-100 prose-pre:text-neutral-800 [&_pre_code]:bg-transparent [&_pre_code]:p-0 dark:prose-pre:bg-neutral-800 dark:prose-pre:text-neutral-100',
       },
     },
     // Let plugins that normalize the document (like the empty paragraph added
@@ -180,6 +188,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
       {editing && editor && editorStyle === 'toolbar' && <Toolbar editor={editor} />}
       {editing && editor && editorStyle === 'blocks' && <BlockEditorUI editor={editor} />}
       {editing && <AttachmentBrowser />}
+      {editing && editor && <TableMenu editor={editor} />}
       <div className={`min-h-0 flex-1 overflow-y-auto ${editing ? 'cursor-text' : ''}`} onMouseDown={focusFromBlank}>
         <div ref={content} className="relative mx-auto max-w-3xl px-6 py-8 md:px-10">
           {editing && editor && <ChangeGutter editor={editor} container={content} />}

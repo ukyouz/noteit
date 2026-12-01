@@ -1,9 +1,10 @@
-import { FileText, Loader2, Pencil, Save } from 'lucide-react'
+import { FileText, Loader2, Pencil, Save, X } from 'lucide-react'
 import { useEffect } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { isModKey, modLabel } from '../shortcuts'
 import { pathOf, useApp } from '../state'
 import { NoteEditor } from './NoteEditor'
+import { useSlash } from './slashCommands'
 
 
 export function NotePane() {
@@ -12,6 +13,7 @@ export function NotePane() {
   const noteLoading = useApp((s) => s.noteLoading)
   const editing = useApp((s) => s.editing)
   const setEditing = useApp((s) => s.setEditing)
+  const cancelEditing = useApp((s) => s.cancelEditing)
   const path = useApp(useShallow((s) => (s.note ? pathOf(s.note.id, s) : [])))
   const hasNote = !!note
 
@@ -26,6 +28,24 @@ export function NotePane() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [hasNote])
+
+  // Esc cancels editing. It's caught before the editor sees it (the editor
+  // marks every Esc as handled), except when something else needs it: the "/"
+  // menu, a dialog, a form field, or an input method composing text.
+  useEffect(() => {
+    if (!editing) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.isComposing || e.keyCode === 229) return
+      const target = e.target instanceof Element ? e.target : null
+      if (target?.closest('input, textarea, select, [role="dialog"], [role="alertdialog"]')) return
+      if (document.querySelector('[aria-modal="true"]') || useSlash.getState().rect) return
+      e.preventDefault()
+      e.stopPropagation()
+      void useApp.getState().cancelEditing()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [editing])
 
   if (!note) {
     return (
@@ -50,7 +70,19 @@ export function NotePane() {
           {path.length > 0 && <span className="text-neutral-400">{path.join('/')}/</span>}
           <span className="text-neutral-900 dark:text-neutral-100">{note.name}</span>
         </h2>
-        {/* Edit switches to edit mode; Save saves and switches back to view mode. */}
+        {/* Edit switches to edit mode; Save saves and switches back to view mode;
+            Cancel switches back without saving. */}
+        {editing && (
+          <button
+            type="button"
+            onClick={() => void cancelEditing()}
+            title="Cancel (Esc)"
+            className="flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1 text-sm text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800"
+          >
+            <X size={15} />
+            Cancel
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setEditing(!editing)}
