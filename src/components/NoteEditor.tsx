@@ -12,6 +12,8 @@ import { isModKey } from '../shortcuts'
 import { registerEditor, useApp } from '../state'
 import type { LoadedNote } from '../storage/types'
 import { BlockEditorUI } from './BlockEditor'
+import { ChangeTracker, resetChanges } from './changeGutter'
+import { ChangeGutter } from './ChangeGutterUI'
 import { SlashCommands } from './slashCommands'
 import { Toolbar } from './Toolbar'
 
@@ -31,6 +33,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
   const editorStyle = useSettings((s) => s.editorStyle)
   const dirty = useRef(false)
   const timer = useRef<number | undefined>(undefined)
+  const content = useRef<HTMLDivElement>(null)
 
   const editor = useEditor({
     extensions: [
@@ -40,6 +43,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
       TaskItem.configure({ nested: true }),
       Markdown,
       SlashCommands,
+      ChangeTracker,
       // Hint on the empty line under the cursor, in block style only.
       Placeholder.configure({
         placeholder: ({ node }) =>
@@ -89,6 +93,8 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
     // emitUpdate=false: toggling modes is not an edit, so it must not mark the note unsaved.
     editor.setEditable(editing, false)
     if (editing) {
+      // Changed-line markers compare against the note as it was when editing started.
+      editor.view.dispatch(resetChanges(editor.state))
       // Focus right away (Tiptap's focus() waits a frame), so typing straight
       // after clicking Edit or pressing Cmd/Ctrl+E isn't lost.
       editor.view.dispatch(editor.state.tr.setSelection(Selection.atEnd(editor.state.doc)))
@@ -170,7 +176,8 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
       {editing && editor && editorStyle === 'toolbar' && <Toolbar editor={editor} />}
       {editing && editor && editorStyle === 'blocks' && <BlockEditorUI editor={editor} />}
       <div className={`min-h-0 flex-1 overflow-y-auto ${editing ? 'cursor-text' : ''}`} onMouseDown={focusFromBlank}>
-        <div className="mx-auto max-w-3xl px-6 py-8 md:px-10">
+        <div ref={content} className="relative mx-auto max-w-3xl px-6 py-8 md:px-10">
+          {editing && editor && <ChangeGutter editor={editor} container={content} />}
           <EditorContent editor={editor} />
         </div>
       </div>
