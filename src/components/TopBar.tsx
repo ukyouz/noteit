@@ -278,7 +278,7 @@ function AccountMenu() {
               <UserRoundCog size={15} /> Switch account
             </button>
             <button type="button" className={item} onClick={run(chooseFolder)}>
-              <FolderSync size={15} /> Change folder
+              <FolderSync size={15} /> Change root folder
             </button>
             {creating ? (
               <div className="px-2 py-1">
@@ -286,7 +286,7 @@ function AccountMenu() {
               </div>
             ) : (
               <button type="button" className={item} onClick={() => setCreating(true)}>
-                <FolderPlus size={15} /> New notes folder
+                <FolderPlus size={15} /> New root folder
               </button>
             )}
             <button type="button" className={item} onClick={run(signOut)}>
