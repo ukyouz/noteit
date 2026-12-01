@@ -1,39 +1,21 @@
 import { useEditorState, type Editor } from '@tiptap/react'
 import {
-  Bold,
-  Code,
   Heading1,
   Heading2,
-  Italic,
-  Link,
   List,
   ListChecks,
   ListOrdered,
   Quote,
   SquareCode,
-  Strikethrough,
-  type LucideIcon,
 } from 'lucide-react'
-
-type Tool = {
-  label: string
-  icon: LucideIcon
-  isActive: (e: Editor) => boolean
-  run: (e: Editor) => void
-}
+import { inlineTools, type Tool } from './editorTools'
 
 const tools: Tool[][] = [
   [
     { label: 'Heading 1', icon: Heading1, isActive: (e) => e.isActive('heading', { level: 1 }), run: (e) => e.chain().focus().toggleHeading({ level: 1 }).run() },
     { label: 'Heading 2', icon: Heading2, isActive: (e) => e.isActive('heading', { level: 2 }), run: (e) => e.chain().focus().toggleHeading({ level: 2 }).run() },
   ],
-  [
-    { label: 'Bold', icon: Bold, isActive: (e) => e.isActive('bold'), run: (e) => e.chain().focus().toggleBold().run() },
-    { label: 'Italic', icon: Italic, isActive: (e) => e.isActive('italic'), run: (e) => e.chain().focus().toggleItalic().run() },
-    { label: 'Strikethrough', icon: Strikethrough, isActive: (e) => e.isActive('strike'), run: (e) => e.chain().focus().toggleStrike().run() },
-    { label: 'Inline code', icon: Code, isActive: (e) => e.isActive('code'), run: (e) => e.chain().focus().toggleCode().run() },
-    { label: 'Link', icon: Link, isActive: (e) => e.isActive('link'), run: toggleLink },
-  ],
+  inlineTools,
   [
     { label: 'Bullet list', icon: List, isActive: (e) => e.isActive('bulletList'), run: (e) => e.chain().focus().toggleBulletList().run() },
     { label: 'Numbered list', icon: ListOrdered, isActive: (e) => e.isActive('orderedList'), run: (e) => e.chain().focus().toggleOrderedList().run() },
@@ -44,15 +26,6 @@ const tools: Tool[][] = [
     { label: 'Code block', icon: SquareCode, isActive: (e) => e.isActive('codeBlock'), run: (e) => e.chain().focus().toggleCodeBlock().run() },
   ],
 ]
-
-function toggleLink(e: Editor) {
-  if (e.isActive('link')) {
-    e.chain().focus().unsetLink().run()
-    return
-  }
-  const href = window.prompt('Link URL', 'https://')
-  if (href) e.chain().focus().extendMarkRange('link').setLink({ href }).run()
-}
 
 export function Toolbar({ editor }: { editor: Editor }) {
   // Re-render on selection changes so active states stay current.

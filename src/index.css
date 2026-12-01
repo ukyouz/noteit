@@ -30,3 +30,9 @@ body {
 .ProseMirror ul[data-type="taskList"] li > div > p {
   @apply my-0;
 }
+
+/* Placeholder hint ("Type / for commands") on the empty line being edited */
+.ProseMirror p.is-empty::before {
+  content: attr(data-placeholder);
+  @apply pointer-events-none float-left h-0 text-neutral-400 dark:text-neutral-500;
+}

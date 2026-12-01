@@ -1,0 +1,122 @@
+import type { Editor } from '@tiptap/core'
+import DragHandle from '@tiptap/extension-drag-handle-react'
+import { TextSelection } from '@tiptap/pm/state'
+import { useEditorState } from '@tiptap/react'
+import { BubbleMenu } from '@tiptap/react/menus'
+import { GripVertical } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
+import { inlineTools } from './editorTools'
+import { closed, useSlash } from './slashCommands'
+
+/* Notion-like editing: "/" commands, a menu over selected text, and drag
+   handles to move blocks. Used when the editor style setting is "blocks". */
+
+function SlashMenu() {
+  const { items, index, rect, pick } = useSlash()
+  const list = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
+  }, [index])
+
+  if (!rect || !pick) return null
+  // Open below the "/", or above it when there's no room below.
+  const below = rect.bottom + 300 < window.innerHeight
+  const style = below
+    ? { left: rect.left, top: rect.bottom + 6 }
+    : { left: rect.left, bottom: window.innerHeight - rect.top + 6 }
+
+  return (
+    <div
+      ref={list}
+      role="listbox"
+      aria-label="Insert block"
+      style={style}
+      onMouseDown={(e) => e.preventDefault()}
+      className="fixed z-50 max-h-72 w-64 overflow-y-auto rounded-lg border border-neutral-200 bg-white p-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
+    >
+      {items.length === 0 && <p className="px-2 py-1.5 text-sm text-neutral-500">No matches</p>}
+      {items.map((c, i) => {
+        const Icon = c.icon
+        return (
+          <button
+            key={c.title}
+            type="button"
+            role="option"
+            aria-selected={i === index}
+            onMouseEnter={() => useSlash.setState({ index: i })}
+            onClick={() => pick(c)}
+            className={`flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left ${i === index ? 'bg-neutral-100 dark:bg-neutral-800' : ''}`}
+          >
+            <span className="flex size-8 shrink-0 items-center justify-center rounded border border-neutral-200 bg-white text-neutral-600 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-300">
+              <Icon size={16} />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm">{c.title}</span>
+              <span className="block truncate text-xs text-neutral-500">{c.hint}</span>
+            </span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+function SelectionMenu({ editor }: { editor: Editor }) {
+  const active = useEditorState({
+    editor,
+    selector: ({ editor }) => inlineTools.map((t) => t.isActive(editor)),
+  })
+  return (
+    <BubbleMenu
+      editor={editor}
+      // Only for selected text: a whole block stays selected after it's
+      // dragged, and the menu shouldn't float over it then.
+      shouldShow={({ editor, state }) =>
+        editor.isEditable &&
+        state.selection instanceof TextSelection &&
+        !state.selection.empty &&
+        !editor.isActive('codeBlock')
+      }
+      className="flex items-center gap-0.5 rounded-lg border border-neutral-200 bg-white p-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
+    >
+      {inlineTools.map((tool, i) => {
+        const Icon = tool.icon
+        return (
+          <button
+            key={tool.label}
+            type="button"
+            title={tool.label}
+            aria-label={tool.label}
+            aria-pressed={active[i]}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => tool.run(editor)}
+            className={`rounded-md p-1.5 ${active[i] ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800'}`}
+          >
+            <Icon size={16} />
+          </button>
+        )
+      })}
+    </BubbleMenu>
+  )
+}
+
+/** Menus for block style; render only while editing. */
+export function BlockEditorUI({ editor }: { editor: Editor }) {
+  // Close a "/" menu left open when leaving edit mode or switching styles.
+  useLayoutEffect(() => () => useSlash.setState(closed), [])
+  return (
+    <>
+      <SelectionMenu editor={editor} />
+      <SlashMenu />
+      <DragHandle editor={editor}>
+        <div
+          title="Drag to move"
+          className="mr-1 flex h-6 cursor-grab items-center rounded text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600 active:cursor-grabbing dark:hover:bg-neutral-800 dark:hover:text-neutral-300"
+        >
+          <GripVertical size={16} />
+        </div>
+      </DragHandle>
+    </>
+  )
+}

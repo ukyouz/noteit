@@ -6,7 +6,9 @@ import {
   FolderSync,
   LogOut,
   Menu,
+  LayoutList,
   Monitor,
+  PanelTop,
   Moon,
   NotebookPen,
   Search,
@@ -18,7 +20,7 @@ import {
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { Account } from '../google/account'
 import { isDemoMode } from '../google/config'
-import { useSettings } from '../settings'
+import { useSettings, type EditorStyle } from '../settings'
 import { useApp } from '../state'
 import { useTheme, type Theme } from '../theme'
 
@@ -95,7 +97,14 @@ const themes: { value: Theme; label: string; icon: LucideIcon }[] = [
   { value: 'dark', label: 'Dark', icon: Moon },
 ]
 
+const editorStyles: { value: EditorStyle; label: string; icon: LucideIcon; desc: string }[] = [
+  { value: 'toolbar', label: 'Toolbar', icon: PanelTop, desc: 'Formatting buttons above the note.' },
+  { value: 'blocks', label: 'Blocks', icon: LayoutList, desc: 'Type / for commands, select text to format, drag blocks to move them.' },
+]
+
 function SettingsMenu() {
+  const editorStyle = useSettings((s) => s.editorStyle)
+  const setEditorStyle = useSettings((s) => s.setEditorStyle)
   const theme = useTheme((s) => s.theme)
   const setTheme = useTheme((s) => s.setTheme)
   const autoSave = useSettings((s) => s.autoSave)
@@ -140,6 +149,32 @@ function SettingsMenu() {
               </button>
             ))}
           </div>
+          <p id="editor-style-label" className="mt-3 mb-2 border-t border-neutral-200 pt-3 text-xs font-medium text-neutral-500 dark:border-neutral-800">
+            Editor style
+          </p>
+          <div
+            role="radiogroup"
+            aria-labelledby="editor-style-label"
+            aria-describedby="editor-style-desc"
+            className="grid grid-cols-2 gap-1 rounded-md bg-neutral-100 p-1 dark:bg-neutral-800"
+          >
+            {editorStyles.map(({ value, label, icon: Icon }) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={editorStyle === value}
+                onClick={() => setEditorStyle(value)}
+                className={`flex flex-col items-center gap-1 rounded px-2 py-1.5 text-xs ${editorStyle === value ? 'bg-white text-neutral-900 shadow-sm dark:bg-neutral-950 dark:text-white' : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'}`}
+              >
+                <Icon size={16} />
+                {label}
+              </button>
+            ))}
+          </div>
+          <p id="editor-style-desc" className="mt-1.5 text-xs text-neutral-500">
+            {editorStyles.find((s) => s.value === editorStyle)?.desc}
+          </p>
           <div className="mt-3 flex items-start justify-between gap-3 border-t border-neutral-200 pt-3 dark:border-neutral-800">
             <div>
               <p id="autosave-label" className="text-sm font-medium">Auto save</p>

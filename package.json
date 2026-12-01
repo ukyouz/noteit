@@ -11,15 +11,23 @@
   },
   "dependencies": {
     "@tiptap/extension-code": "^3.35.1",
+    "@tiptap/extension-collaboration": "^3.35.1",
+    "@tiptap/extension-drag-handle": "^3.35.1",
+    "@tiptap/extension-drag-handle-react": "^3.35.1",
+    "@tiptap/extension-node-range": "^3.35.1",
     "@tiptap/extension-task-item": "^3.35.1",
     "@tiptap/extension-task-list": "^3.35.1",
     "@tiptap/markdown": "^3.35.1",
     "@tiptap/pm": "^3.35.1",
     "@tiptap/react": "^3.35.1",
     "@tiptap/starter-kit": "^3.35.1",
+    "@tiptap/suggestion": "^3.35.1",
+    "@tiptap/y-tiptap": "^3.3.1",
     "lucide-react": "^1.85.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "y-protocols": "^1.0.7",
+    "yjs": "^13.6.33",
     "zustand": "^5.1.0"
   },
   "devDependencies": {

@@ -2,6 +2,7 @@ import Code from '@tiptap/extension-code'
 import { Markdown } from '@tiptap/markdown'
 import TaskItem from '@tiptap/extension-task-item'
 import TaskList from '@tiptap/extension-task-list'
+import { Placeholder } from '@tiptap/extensions'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { useCallback, useEffect, useLayoutEffect, useRef, type MouseEvent } from 'react'
@@ -10,6 +11,8 @@ import { useSettings } from '../settings'
 import { isModKey } from '../shortcuts'
 import { registerEditor, useApp } from '../state'
 import type { LoadedNote } from '../storage/types'
+import { BlockEditorUI } from './BlockEditor'
+import { SlashCommands } from './slashCommands'
 import { Toolbar } from './Toolbar'
 
 const AUTOSAVE_MS = 1500
@@ -25,6 +28,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
   const editing = useApp((s) => s.editing)
   const save = useApp((s) => s.save)
   const markUnsaved = useApp((s) => s.markUnsaved)
+  const editorStyle = useSettings((s) => s.editorStyle)
   const dirty = useRef(false)
   const timer = useRef<number | undefined>(undefined)
 
@@ -35,6 +39,14 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
       TaskList,
       TaskItem.configure({ nested: true }),
       Markdown,
+      SlashCommands,
+      // Hint on the empty line under the cursor, in block style only.
+      Placeholder.configure({
+        placeholder: ({ node }) =>
+          useSettings.getState().editorStyle === 'blocks' && node.type.name === 'paragraph'
+            ? 'Type “/” for commands'
+            : '',
+      }),
     ],
     content: note.markdown,
     contentType: 'markdown',
@@ -155,7 +167,8 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {editing && editor && <Toolbar editor={editor} />}
+      {editing && editor && editorStyle === 'toolbar' && <Toolbar editor={editor} />}
+      {editing && editor && editorStyle === 'blocks' && <BlockEditorUI editor={editor} />}
       <div className={`min-h-0 flex-1 overflow-y-auto ${editing ? 'cursor-text' : ''}`} onMouseDown={focusFromBlank}>
         <div className="mx-auto max-w-3xl px-6 py-8 md:px-10">
           <EditorContent editor={editor} />
