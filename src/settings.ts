@@ -2,6 +2,20 @@ import { create } from 'zustand'
 
 const AUTO_SAVE_KEY = 'noteit.autoSave'
 const EDITOR_STYLE_KEY = 'noteit.editorStyle'
+const SIDEBAR_WIDTH_KEY = 'noteit.sidebarWidth'
+
+export const SIDEBAR_MIN_WIDTH = 180
+export const SIDEBAR_MAX_WIDTH = 520
+export const SIDEBAR_DEFAULT_WIDTH = 256
+
+export function clampSidebarWidth(width: number) {
+  return Math.round(Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, width)))
+}
+
+function loadSidebarWidth() {
+  const stored = Number(localStorage.getItem(SIDEBAR_WIDTH_KEY))
+  return stored ? clampSidebarWidth(stored) : SIDEBAR_DEFAULT_WIDTH
+}
 
 /**
  * toolbar: a fixed formatting bar above the note.
@@ -19,6 +33,9 @@ type Settings = {
   setAutoSave: (on: boolean) => void
   editorStyle: EditorStyle
   setEditorStyle: (style: EditorStyle) => void
+  /** Desktop sidebar width in px, set by dragging its edge. */
+  sidebarWidth: number
+  setSidebarWidth: (width: number) => void
 }
 
 export const useSettings = create<Settings>((set) => ({
@@ -33,5 +50,12 @@ export const useSettings = create<Settings>((set) => ({
     if (editorStyle === 'blocks') localStorage.setItem(EDITOR_STYLE_KEY, 'blocks')
     else localStorage.removeItem(EDITOR_STYLE_KEY)
     set({ editorStyle })
+  },
+  sidebarWidth: loadSidebarWidth(),
+  setSidebarWidth(width) {
+    const sidebarWidth = clampSidebarWidth(width)
+    if (sidebarWidth === SIDEBAR_DEFAULT_WIDTH) localStorage.removeItem(SIDEBAR_WIDTH_KEY)
+    else localStorage.setItem(SIDEBAR_WIDTH_KEY, String(sidebarWidth))
+    set({ sidebarWidth })
   },
 }))

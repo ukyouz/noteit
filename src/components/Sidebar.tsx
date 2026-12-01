@@ -120,6 +120,10 @@ function useDropTarget(folderId: string, expandOnHover: boolean) {
   }
 }
 
+// Button labels that would wrap in a narrow sidebar: below this width the
+// buttons show only their icons (their titles still name them).
+const narrowHidden = 'hidden whitespace-nowrap @[12.5rem]:inline'
+
 const dropHighlight = 'bg-blue-50 ring-1 ring-blue-400 dark:bg-blue-950/50'
 
 function FileRow({ item, depth }: { item: DriveItem; depth: number }) {
@@ -240,7 +244,7 @@ export function Sidebar() {
   if (!folder) return null
 
   return (
-    <nav {...root.props} className="flex h-full flex-col gap-1 overflow-y-auto p-2" aria-label="Notes">
+    <nav {...root.props} className="@container flex h-full flex-col gap-1 overflow-y-auto p-2" aria-label="Notes">
       <button
         type="button"
         onClick={() => void chooseFolder()}
@@ -257,17 +261,19 @@ export function Sidebar() {
           type="button"
           onClick={() => startCreating('note')}
           title="New note in the selected folder"
-          className="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-neutral-200 px-2 py-1 text-xs text-neutral-600 hover:bg-neutral-100 dark:border-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-900"
+          aria-label="New note"
+          className="flex h-6.5 flex-1 items-center justify-center gap-1.5 rounded-md border border-neutral-200 px-2 py-1 text-xs text-neutral-600 hover:bg-neutral-100 dark:border-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-900"
         >
-          <Plus size={14} /> New note
+          <Plus size={14} className="shrink-0" /> <span className={narrowHidden}>New note</span>
         </button>
         <button
           type="button"
           onClick={() => startCreating('folder')}
           title="New folder in the selected folder"
-          className="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-neutral-200 px-2 py-1 text-xs text-neutral-600 hover:bg-neutral-100 dark:border-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-900"
+          aria-label="New folder"
+          className="flex h-6.5 flex-1 items-center justify-center gap-1.5 rounded-md border border-neutral-200 px-2 py-1 text-xs text-neutral-600 hover:bg-neutral-100 dark:border-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-900"
         >
-          <FolderPlus size={14} /> New folder
+          <FolderPlus size={14} className="shrink-0" /> <span className={narrowHidden}>New folder</span>
         </button>
       </div>
       <div className="flex flex-col">
