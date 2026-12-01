@@ -1,4 +1,4 @@
-import { attachmentHref, isViewableInTab, newAttachmentPath, parseAttachmentHref } from './attachmentPaths'
+import { ATTACHMENTS_DIR, attachmentHref, isImageName, isViewableInTab, newAttachmentPath, parseAttachmentHref } from './attachmentPaths'
 import { useSettings } from './settings'
 import { trackUpload, useApp } from './state'
 
@@ -29,6 +29,27 @@ export function uploadAttachment(file: File): { href: string; done: Promise<void
     })
   trackUpload(done)
   return { href: attachmentHref(path), done }
+}
+
+export type Attachment = {
+  href: string
+  name: string
+  /** Subfolders inside attachments/, like "2026/12"; empty at the top. */
+  folder: string
+  isImage: boolean
+  modifiedTime?: string
+  size?: number
+}
+
+/** Everything uploaded so far, newest first. */
+export async function listAttachments(): Promise<Attachment[]> {
+  const files = await useApp.getState().store.listAttachments(rootId(), ATTACHMENTS_DIR)
+  return files
+    .map(({ path, modifiedTime, size }) => {
+      const name = path[path.length - 1]
+      return { href: attachmentHref(path), name, folder: path.slice(1, -1).join('/'), isImage: isImageName(name), modifiedTime, size }
+    })
+    .sort((a, b) => (b.modifiedTime ?? '').localeCompare(a.modifiedTime ?? '') || b.href.localeCompare(a.href))
 }
 
 /** A URL the browser can show for an attachment link, loaded from storage once. */

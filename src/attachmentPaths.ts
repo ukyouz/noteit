@@ -46,3 +46,5 @@ export function parseAttachmentHref(href: string | null | undefined): string[] |
 /** Extensions a browser tab can show; anything else is downloaded instead. */
 export const isViewableInTab = (name: string) =>
   /\.(png|jpe?g|gif|webp|svg|avif|bmp|ico|pdf|txt|md|json|csv|mp4|webm|mov|mp3|wav|ogg|m4a)$/i.test(name)
+
+export const isImageName = (name: string) => /\.(png|jpe?g|gif|webp|svg|avif|bmp|ico)$/i.test(name)

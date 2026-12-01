@@ -60,7 +60,8 @@ personal use in testing mode; a public app would need Google's verification).
 **Images and files:** paste, drop, the toolbar's paperclip or the `/` menu uploads them to
 an `attachments/` folder at the top of the notes folder (in `YYYY/MM/` subfolders unless
 *Tidy uploads by month* is off in Settings). Notes link to them with paths like
-`/attachments/2026/12/photo-3f9a1c.png`, so moving a note doesn't break its links.
+`/attachments/2026/12/photo-3f9a1c.png`, so moving a note doesn't break its links. *Insert from attachments* (toolbar, or
+`/` in block style) puts an earlier upload into the note.
 
 **Conflicts:** each save first checks the file's Drive `version`. If the file changed
 elsewhere, a dialog offers *Keep mine*, *Load theirs*, or *Save mine as a copy*.

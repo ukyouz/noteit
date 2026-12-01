@@ -11,6 +11,7 @@ import { useSettings } from '../settings'
 import { isModKey } from '../shortcuts'
 import { registerEditor, useApp } from '../state'
 import type { LoadedNote } from '../storage/types'
+import { AttachmentBrowser } from './AttachmentBrowser'
 import { AttachmentImage, Attachments } from './attachments'
 import { BlockEditorUI } from './BlockEditor'
 import { ChangeTracker, resetChanges } from './changeGutter'
@@ -178,6 +179,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
     <div className="flex min-h-0 flex-1 flex-col">
       {editing && editor && editorStyle === 'toolbar' && <Toolbar editor={editor} />}
       {editing && editor && editorStyle === 'blocks' && <BlockEditorUI editor={editor} />}
+      {editing && <AttachmentBrowser />}
       <div className={`min-h-0 flex-1 overflow-y-auto ${editing ? 'cursor-text' : ''}`} onMouseDown={focusFromBlank}>
         <div ref={content} className="relative mx-auto max-w-3xl px-6 py-8 md:px-10">
           {editing && editor && <ChangeGutter editor={editor} container={content} />}

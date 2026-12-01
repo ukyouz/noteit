@@ -17,6 +17,9 @@ export type LoadedNote = {
   modifiedTime?: string
 }
 
+/** A file in the attachments folder, by its path from the root folder. */
+export type AttachmentFile = { path: string[]; modifiedTime?: string; size?: number }
+
 export type SaveResult = { version: string; modifiedTime?: string }
 
 export type CreatedNote = { item: DriveItem; version: string }
@@ -57,6 +60,8 @@ export interface NoteStore {
   writeAttachment(rootId: string, path: string[], file: Blob): Promise<void>
   /** Read a file written by writeAttachment (or placed at that path). */
   readAttachment(rootId: string, path: string[]): Promise<Blob>
+  /** Every file under the root's `dir` folder and its subfolders; empty if there is none. */
+  listAttachments(rootId: string, dir: string): Promise<AttachmentFile[]>
 }
 
 export const isMarkdownName = (name: string) => /\.(md|markdown)$/i.test(name)

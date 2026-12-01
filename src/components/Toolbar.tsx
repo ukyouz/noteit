@@ -4,12 +4,13 @@ import {
   Heading2,
   List,
   ListChecks,
+  Images,
   ListOrdered,
   Paperclip,
   Quote,
   SquareCode,
 } from 'lucide-react'
-import { attachFromPicker } from './attachments'
+import { attachFromPicker, openAttachmentBrowser } from './attachments'
 import { inlineTools, type Tool } from './editorTools'
 
 const tools: Tool[][] = [
@@ -27,7 +28,10 @@ const tools: Tool[][] = [
     { label: 'Quote', icon: Quote, isActive: (e) => e.isActive('blockquote'), run: (e) => e.chain().focus().toggleBlockquote().run() },
     { label: 'Code block', icon: SquareCode, isActive: (e) => e.isActive('codeBlock'), run: (e) => e.chain().focus().toggleCodeBlock().run() },
   ],
-  [{ label: 'Attach image or file', icon: Paperclip, isActive: () => false, run: attachFromPicker }],
+  [
+    { label: 'Upload image or file', icon: Paperclip, isActive: () => false, run: attachFromPicker },
+    { label: 'Insert from attachments', icon: Images, isActive: () => false, run: openAttachmentBrowser },
+  ],
 ]
 
 export function Toolbar({ editor }: { editor: Editor }) {

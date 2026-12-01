@@ -1,6 +1,7 @@
 import {
   ConflictError,
   isMarkdownName,
+  type AttachmentFile,
   type DriveItem,
   type LoadedNote,
   type NoteStore,
@@ -16,6 +17,7 @@ type DriveFile = {
   name: string
   mimeType: string
   modifiedTime?: string
+  size?: string
   headRevisionId?: string
   md5Checksum?: string
 }
@@ -181,6 +183,44 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
       const id = await findChild(parent, path[path.length - 1], false)
       if (!id) throw missing()
       return (await request(`${API}/files/${id}?alt=media`)).blob()
+    },
+
+    async listAttachments(rootId, dir) {
+      const top = await resolveFolder(rootId, [dir], false)
+      if (!top) return []
+      const files: AttachmentFile[] = []
+      // Walk the folder and its subfolders (the YYYY/MM ones), level by level.
+      let level: Array<{ id: string; path: string[] }> = [{ id: top, path: [dir] }]
+      while (level.length) {
+        const next: typeof level = []
+        await Promise.all(
+          level.map(async (folder) => {
+            let pageToken: string | undefined
+            do {
+              const params = new URLSearchParams({
+                q: `'${folder.id}' in parents and trashed = false`,
+                fields: 'nextPageToken, files(id, name, mimeType, modifiedTime, size)',
+                pageSize: '1000',
+              })
+              if (pageToken) params.set('pageToken', pageToken)
+              const res = await request(`${API}/files?${params}`)
+              const data: { files: DriveFile[]; nextPageToken?: string } = await res.json()
+              for (const f of data.files) {
+                const path = [...folder.path, f.name]
+                if (f.mimeType === FOLDER_MIME) {
+                  folderIds.set([rootId, ...path].join('/'), f.id)
+                  next.push({ id: f.id, path })
+                } else {
+                  files.push({ path, modifiedTime: f.modifiedTime, size: f.size ? Number(f.size) : undefined })
+                }
+              }
+              pageToken = data.nextPageToken
+            } while (pageToken)
+          }),
+        )
+        level = next
+      }
+      return files
     },
 
     async moveItem(id, fromFolderId, toFolderId) {

@@ -1,4 +1,4 @@
-import { ConflictError, type DriveItem, type NoteStore } from './types'
+import { ConflictError, type AttachmentFile, type DriveItem, type NoteStore } from './types'
 
 // In-memory store used when no Google client ID is configured, so the UI can be
 // developed and tried without Google credentials. Changes are lost on reload.
@@ -65,7 +65,7 @@ export function createDemoStore(): NoteStore {
   const entries = new Map<string, Entry>(
     seed.map((e) => [e.id, { ...e, version: 1, modifiedTime: new Date().toISOString() }]),
   )
-  const attachments = new Map<string, Blob>()
+  const attachments = new Map<string, { file: Blob; modifiedTime: string }>()
   const delay = () => new Promise((r) => setTimeout(r, 120))
   const toItem = ({ id, name, isFolder, modifiedTime }: Entry): DriveItem => ({
     id,
@@ -125,13 +125,22 @@ export function createDemoStore(): NoteStore {
     },
     async writeAttachment(rootId, path, file) {
       await delay()
-      attachments.set([rootId, ...path].join('/'), file)
+      attachments.set([rootId, ...path].join('/'), { file, modifiedTime: new Date().toISOString() })
     },
     async readAttachment(rootId, path) {
       await delay()
-      const file = attachments.get([rootId, ...path].join('/'))
-      if (!file) throw new Error(`Attachment not found: ${path.join('/')}`)
-      return file
+      const entry = attachments.get([rootId, ...path].join('/'))
+      if (!entry) throw new Error(`Attachment not found: ${path.join('/')}`)
+      return entry.file
+    },
+    async listAttachments(rootId, dir) {
+      await delay()
+      const prefix = `${rootId}/${dir}/`
+      const files: AttachmentFile[] = []
+      for (const [key, { file, modifiedTime }] of attachments) {
+        if (key.startsWith(prefix)) files.push({ path: key.slice(rootId.length + 1).split('/'), modifiedTime, size: file.size })
+      }
+      return files
     },
     async createNote(folderId, name, markdown) {
       await delay()

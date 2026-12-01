@@ -6,6 +6,7 @@ import {
   Heading3,
   List,
   ListChecks,
+  Images,
   ListOrdered,
   Minus,
   Paperclip,
@@ -16,7 +17,7 @@ import {
 } from 'lucide-react'
 import { create } from 'zustand'
 import { useSettings } from '../settings'
-import { attachFromPicker } from './attachments'
+import { attachFromPicker, openAttachmentBrowser } from './attachments'
 
 /* The "/" command menu's commands and plugin. SlashMenu in BlockEditor draws it. */
 
@@ -41,6 +42,7 @@ const commands: Command[] = [
   { title: 'Quote', hint: 'Quoted text', icon: Quote, keywords: 'blockquote', run: (e, r) => chain(e, r).setBlockquote().run() },
   { title: 'Code block', hint: 'Code snippet', icon: SquareCode, keywords: 'pre', run: (e, r) => chain(e, r).setCodeBlock().run() },
   { title: 'Image or file', hint: 'Upload from your device', icon: Paperclip, keywords: 'image picture photo file attachment upload', run: (e, r) => { chain(e, r).run(); attachFromPicker(e) } },
+  { title: 'From attachments', hint: 'Reuse an uploaded file', icon: Images, keywords: 'image picture photo file attachment existing browse library', run: (e, r) => { chain(e, r).run(); openAttachmentBrowser(e) } },
   { title: 'Divider', hint: 'Horizontal line', icon: Minus, keywords: 'hr rule separator', run: (e, r) => chain(e, r).setHorizontalRule().run() },
 ]
 

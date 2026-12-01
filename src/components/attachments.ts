@@ -1,6 +1,7 @@
 import { Extension, type Editor } from '@tiptap/core'
 import Image from '@tiptap/extension-image'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
+import { create } from 'zustand'
 import { parseAttachmentHref } from '../attachmentPaths'
 import { attachmentUrl, openAttachment, uploadAttachment } from '../attachments'
 
@@ -94,20 +95,31 @@ export const Attachments = Extension.create({
   },
 })
 
-/** Upload files and put them in the note: images inline, other files as links. */
+type Insertable = { href: string; name: string; isImage: boolean }
+
+/** Upload files and put them in the note. */
 export function insertFiles(editor: Editor, files: File[], pos?: number) {
-  const items = files.flatMap((file, i) => {
+  const items = files.map((file) => {
     const { href, done } = uploadAttachment(file)
     done.catch(() => removeReferences(editor, href))
-    const node = file.type.startsWith('image/')
-      ? { type: 'image', attrs: { src: href, alt: file.name } }
-      : { type: 'text', text: file.name, marks: [{ type: 'link', attrs: { href } }] }
+    return { href, name: file.name, isImage: file.type.startsWith('image/') }
+  })
+  insertAttachments(editor, items, pos)
+}
+
+/** Put attachments in the note: images inline, other files as links. */
+export function insertAttachments(editor: Editor, items: Insertable[], pos?: number) {
+  if (!items.length) return
+  const nodes = items.flatMap(({ href, name, isImage }, i) => {
+    const node = isImage
+      ? { type: 'image', attrs: { src: href, alt: name } }
+      : { type: 'text', text: name, marks: [{ type: 'link', attrs: { href } }] }
     return i ? [{ type: 'text', text: ' ' }, node] : [node]
   })
   // Images get a line of their own; file links go in where the cursor is.
-  const content = files.some((f) => f.type.startsWith('image/'))
-    ? [{ type: 'paragraph', content: items }]
-    : [...items, { type: 'text', text: ' ' }]
+  const content = items.some((f) => f.isImage)
+    ? [{ type: 'paragraph', content: nodes }]
+    : [...nodes, { type: 'text', text: ' ' }]
   const chain = editor.chain().focus()
   ;(pos === undefined ? chain.insertContent(content) : chain.insertContentAt(pos, content)).run()
 }
@@ -140,3 +152,8 @@ export function pickFiles(): Promise<File[]> {
 
 export const attachFromPicker = (editor: Editor) =>
   void pickFiles().then((files) => files.length && insertFiles(editor, files))
+
+/** Which editor the "Insert from attachments" dialog is open for, if any. */
+export const useAttachmentBrowser = create<{ editor: Editor | null }>(() => ({ editor: null }))
+
+export const openAttachmentBrowser = (editor: Editor) => useAttachmentBrowser.setState({ editor })
