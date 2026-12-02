@@ -1,4 +1,5 @@
 import {
+  ChevronRight,
   FileText,
   Folder,
   FolderOpen,
@@ -39,6 +40,8 @@ const useSidebarUi = create<{
 const DRAG_TYPE = 'application/x-noteit-item'
 const EXPAND_ON_HOVER_MS = 600
 const indent = (depth: number) => ({ paddingLeft: 8 + depth * 14 })
+/** Under the icons: past the arrow slot (16px) and its gap (6px). */
+const indentText = (depth: number) => ({ paddingLeft: indent(depth).paddingLeft + 22 })
 const rowClass = 'flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-left text-sm'
 
 /**
@@ -142,6 +145,8 @@ function FileRow({ item, depth }: { item: DriveItem; depth: number }) {
       style={indent(depth)}
       className={`${rowClass} ${dragging ? 'opacity-40' : ''} ${selected ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-800 dark:text-white' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-900'}`}
     >
+      {/* Lines the icon up with folders', which have an arrow here. */}
+      <span className="w-4 shrink-0" />
       <FileText size={15} className="shrink-0" />
       <span className="truncate">{item.name.replace(/\.(md|markdown)$/i, '')}</span>
     </button>
@@ -156,21 +161,39 @@ function FolderRow({ item, depth }: { item: DriveItem; depth: number }) {
   const { isOver, props } = useDropTarget(item.id, true)
   return (
     <div {...props} className={`rounded-md ${isOver ? dropHighlight : ''}`}>
-      <button
-        type="button"
+      <div
         {...dragSource(item.id)}
-        // First click selects the folder; clicking it again opens or closes it.
-        onClick={() => {
-          if (useSidebarUi.getState().activeFolderId === item.id) toggle(item.id)
-          else useSidebarUi.getState().setActiveFolder(item.id)
-        }}
-        style={indent(depth)}
-        className={`${rowClass} ${dragging ? 'opacity-40' : ''} ${active ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-800 dark:text-white' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-900'}`}
-        aria-expanded={open}
+        // The row's hover shade comes from the name only: over the arrow, just the arrow changes.
+        className={`flex items-center gap-1.5 rounded-md pr-2 ${dragging ? 'opacity-40' : ''} ${active ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-800 dark:text-white' : 'text-neutral-600 has-[[data-folder-name]:hover]:bg-neutral-100 dark:text-neutral-400 dark:has-[[data-folder-name]:hover]:bg-neutral-900'}`}
       >
-        {open ? <FolderOpen size={15} className="shrink-0" /> : <Folder size={15} className="shrink-0" />}
-        <span className="truncate">{item.name}</span>
-      </button>
+        {/* The arrow opens and closes the folder; clicking the name selects it,
+            and double-clicking it opens or closes it too. The arrow's button
+            reaches back over the indent to the row's left edge, so the whole
+            space left of the folder icon is a target. */}
+        <button
+          type="button"
+          onClick={() => toggle(item.id)}
+          aria-label={open ? `Close ${item.name}` : `Open ${item.name}`}
+          aria-expanded={open}
+          style={{ paddingLeft: indent(depth).paddingLeft }}
+          // Hovering darkens the arrow only, no background.
+          className="flex shrink-0 items-center self-stretch text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200"
+        >
+          <span className="flex h-6 w-4 items-center justify-center">
+            <ChevronRight size={14} className={`transition-transform ${open ? 'rotate-90' : ''}`} />
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => useSidebarUi.getState().setActiveFolder(item.id)}
+          onDoubleClick={() => toggle(item.id)}
+          data-folder-name
+          className="flex min-w-0 flex-1 items-center gap-1.5 py-1 text-left text-sm"
+        >
+          {open ? <FolderOpen size={15} className="shrink-0" /> : <Folder size={15} className="shrink-0" />}
+          <span className="truncate">{item.name}</span>
+        </button>
+      </div>
       {open && <Tree folderId={item.id} depth={depth + 1} />}
     </div>
   )
@@ -184,11 +207,11 @@ function Tree({ folderId, depth }: { folderId: string; depth: number }) {
     return (
       <>
         {form}
-        <p className="px-2 py-1 text-xs text-neutral-400" style={indent(depth)}>Loading…</p>
+        <p className="px-2 py-1 text-xs text-neutral-400" style={indentText(depth)}>Loading…</p>
       </>
     )
   }
-  if (items.length === 0 && !form) return <p className="px-2 py-1 text-xs text-neutral-400" style={indent(depth)}>Empty</p>
+  if (items.length === 0 && !form) return <p className="px-2 py-1 text-xs text-neutral-400" style={indentText(depth)}>Empty</p>
   return (
     <>
       {form}
@@ -220,6 +243,7 @@ function NameForm({ creating, depth }: { creating: Creating; depth: number }) {
   const Icon = isFolder ? Folder : FileText
   return (
     <form onSubmit={submit} className="flex items-center gap-1.5 py-0.5 pr-1" style={indent(depth)}>
+      <span className="w-4 shrink-0" />
       <Icon size={15} className="shrink-0 text-neutral-400" />
       <input
         autoFocus
