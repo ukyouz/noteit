@@ -2,10 +2,10 @@ import { FolderOpen, FolderPlus, Loader2, NotebookPen } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useApp } from '../state'
 
-function Screen({ children }: { children: ReactNode }) {
+function Screen({ children, iconClassName }: { children: ReactNode; iconClassName?: string }) {
   return (
     <div className="flex min-h-full flex-col items-center justify-center gap-4 p-8 text-center">
-      <NotebookPen size={36} strokeWidth={1.5} />
+      <NotebookPen size={36} strokeWidth={1.5} className={iconClassName} />
       {children}
     </div>
   )
@@ -64,7 +64,7 @@ export function LoadingScreen() {
 export function SignInScreen() {
   const signIn = useApp((s) => s.signIn)
   return (
-    <Screen>
+    <Screen iconClassName="text-teal-700 dark:text-teal-400">
       <div>
         <h1 className="text-2xl font-semibold text-teal-700 dark:text-teal-400">noteit</h1>
         <p className="mt-1 text-neutral-500">Markdown notes, kept in your Google Drive.</p>
