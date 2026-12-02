@@ -22,7 +22,9 @@ npm run dev
 ```
 
 Without Google settings the app runs in **demo mode** with sample notes kept in
-memory (changes are lost on reload).
+memory (changes are lost on reload). The notes start from the `.md` files in
+`demo-notes/`, read the same way as files from Drive, so copying a Drive note there
+reproduces how it behaves.
 
 ## Connect Google Drive
 
@@ -52,7 +54,7 @@ personal use in testing mode; a public app would need Google's verification).
 |---|---|
 | `src/storage/types.ts` | `NoteStore` interface the whole app uses |
 | `src/storage/driveStore.ts` | Google Drive implementation (list, read, save with conflict check, create) |
-| `src/storage/demoStore.ts` | In-memory implementation for demo mode |
+| `src/storage/demoStore.ts` | In-memory implementation for demo mode, seeded from the `.md` files in `demo-notes/` |
 | `src/google/` | Sign-in (token renewal), folder picker, config |
 | `src/state.ts` | App state and actions (Zustand) |
 | `src/components/NoteEditor.tsx` | One Tiptap editor for both modes; autosaves 1.5 s after typing stops |

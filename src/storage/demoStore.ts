@@ -1,70 +1,50 @@
 import { ConflictError, type AttachmentFile, type DriveItem, type NoteStore } from './types'
 
 // In-memory store used when no Google client ID is configured, so the UI can be
-// developed and tried without Google credentials. Changes are lost on reload.
+// developed and tried without Google credentials. Notes start from the .md
+// files in demo-notes/ (read as plain text, the same way Drive files are), so
+// a note copied there behaves as it does from Drive. Changes are lost on reload.
 
 type Entry = DriveItem & { parent: string; markdown?: string; version: number }
 
 export const DEMO_ROOT = { id: 'demo-root', name: 'Demo notes' }
 
-const seed: Array<Omit<Entry, 'version'>> = [
-  { id: 'projects', name: 'projects', isFolder: true, parent: DEMO_ROOT.id },
-  { id: 'journal', name: 'journal', isFolder: true, parent: DEMO_ROOT.id },
-  {
-    id: 'plan',
-    name: 'noteit-plan.md',
-    isFolder: false,
-    parent: 'projects',
-    markdown: `# Noteit plan
+const files = import.meta.glob('../../demo-notes/**/*.md', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>
 
-A **markdown-first** notes app with files stored in your *Google Drive*.
-
-## Goals
-
-- Read mode by default
-- Same rendered look while editing
-- Plain \`.md\` files that other tools can open
-
-## Tasks
-
-- [x] Scaffold the app
-- [ ] Connect Google Drive
-- [ ] Add search across folders
-
-> Tip: click **Edit** to change this note, then **Save** when you're finished.
-
-\`\`\`ts
-const answer = 42
-\`\`\`
-`,
-  },
-  {
-    id: 'ideas',
-    name: 'ideas.md',
-    isFolder: false,
-    parent: 'projects',
-    markdown: '# Ideas\n\n1. Tags stored in Firebase\n2. Backlinks between notes\n3. Offline cache\n',
-  },
-  {
-    id: 'today',
-    name: '2026-12-01.md',
-    isFolder: false,
-    parent: 'journal',
-    markdown: '# Monday\n\nStarted building *noteit*.\n',
-  },
-  {
-    id: 'inbox',
-    name: 'inbox.md',
-    isFolder: false,
-    parent: DEMO_ROOT.id,
-    markdown: '# Inbox\n\nQuick thoughts go here.\n',
-  },
-]
+/** Folders and notes from demo-notes/, keyed by their path inside it. */
+function seed(): Entry[] {
+  const now = new Date().toISOString()
+  const entries = new Map<string, Entry>()
+  const folderId = (dirs: string[]): string => {
+    if (!dirs.length) return DEMO_ROOT.id
+    const id = `demo:${dirs.join('/')}`
+    if (!entries.has(id)) {
+      entries.set(id, {
+        id,
+        name: dirs[dirs.length - 1],
+        isFolder: true,
+        parent: folderId(dirs.slice(0, -1)),
+        version: 1,
+        modifiedTime: now,
+      })
+    }
+    return id
+  }
+  for (const [file, markdown] of Object.entries(files)) {
+    const parts = file.slice(file.indexOf('demo-notes/') + 'demo-notes/'.length).split('/')
+    const id = `demo:${parts.join('/')}`
+    const parent = folderId(parts.slice(0, -1))
+    entries.set(id, { id, name: parts[parts.length - 1], isFolder: false, parent, markdown, version: 1, modifiedTime: now })
+  }
+  return [...entries.values()]
+}
 
 export function createDemoStore(): NoteStore {
-  const entries = new Map<string, Entry>(
-    seed.map((e) => [e.id, { ...e, version: 1, modifiedTime: new Date().toISOString() }]),
-  )
+  const entries = new Map<string, Entry>(seed().map((e) => [e.id, e]))
   const attachments = new Map<string, { file: Blob; modifiedTime: string }>()
   const delay = () => new Promise((r) => setTimeout(r, 120))
   const toItem = ({ id, name, isFolder, modifiedTime }: Entry): DriveItem => ({
