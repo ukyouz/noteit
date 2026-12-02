@@ -23,6 +23,7 @@ import { ChangeTracker, resetChanges } from './changeGutter'
 import { ChangeGutter } from './ChangeGutterUI'
 import { SlashCommands } from './slashCommands'
 import { LinkMenu } from './LinkMenu'
+import { PasteLinkOnSelection } from './pasteLink'
 import { TableMenu } from './TableMenu'
 import { TabKeys } from './tabKeys'
 import { Toolbar } from './Toolbar'
@@ -85,6 +86,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
       TableKit.configure({ table: { resizable: false } }),
       AttachmentImage,
       Attachments,
+      PasteLinkOnSelection,
       Markdown,
       SlashCommands,
       TabKeys,
