@@ -1,4 +1,5 @@
 import Code from '@tiptap/extension-code'
+import Link from '@tiptap/extension-link'
 import { TableKit } from '@tiptap/extension-table'
 import { Markdown } from '@tiptap/markdown'
 import TaskItem from '@tiptap/extension-task-item'
@@ -8,6 +9,7 @@ import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from 'react'
 import { Selection } from '@tiptap/pm/state'
+import { linkFileType } from '../attachmentPaths'
 import { useSettings } from '../settings'
 import { isModKey } from '../shortcuts'
 import { registerEditor, useApp } from '../state'
@@ -19,6 +21,7 @@ import { CodeBlockWithLanguage } from './codeBlock'
 import { ChangeTracker, resetChanges } from './changeGutter'
 import { ChangeGutter } from './ChangeGutterUI'
 import { SlashCommands } from './slashCommands'
+import { LinkMenu } from './LinkMenu'
 import { TableMenu } from './TableMenu'
 import { TabKeys } from './tabKeys'
 import { Toolbar } from './Toolbar'
@@ -27,6 +30,24 @@ const AUTOSAVE_MS = 1500
 
 // Inline code without its Mod-e shortcut: Cmd/Ctrl+E switches edit mode instead.
 const InlineCode = Code.extend({ addKeyboardShortcuts: () => ({}) })
+
+// Links to files carry their kind (data-file-type) for an icon in front; see index.css.
+const FileLink = Link.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      fileType: {
+        default: null,
+        parseHTML: () => null,
+        // Worked out from the address each time, so it follows edits to it.
+        renderHTML: (attrs) => {
+          const type = linkFileType(attrs.href)
+          return type ? { 'data-file-type': type } : {}
+        },
+      },
+    }
+  },
+})
 
 /**
  * One Tiptap editor for both modes: view mode is the same rendered document
@@ -49,7 +70,10 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
 
   const editor = useEditor({
     extensions: [
-      StarterKit.configure({ code: false, codeBlock: false, link: { openOnClick: true, autolink: true } }),
+      StarterKit.configure({ code: false, codeBlock: false, link: false }),
+      // Links open on click in view mode only (the browser follows them); in
+      // edit mode a click puts the cursor in the link and LinkMenu shows.
+      FileLink.configure({ openOnClick: false, autolink: true }),
       InlineCode,
       CodeBlockWithLanguage,
       TaskList,
@@ -121,7 +145,11 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
       // after clicking Edit or pressing Cmd/Ctrl+E isn't lost.
       editor.view.dispatch(editor.state.tr.setSelection(Selection.atEnd(editor.state.doc)))
       editor.view.focus()
-    } else flushRef.current()
+    } else {
+      // The table and link menus only re-check on edits or cursor moves, so close them here.
+      editor.view.dispatch(editor.state.tr.setMeta('tableMenu', 'hide').setMeta('linkMenu', 'hide'))
+      flushRef.current()
+    }
   }, [editor, editing])
 
   // Switching to markdown mode shows the text as saved when nothing changed yet,
@@ -238,7 +266,11 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
       {editing && editor && editorStyle === 'toolbar' && <Toolbar editor={editor} />}
       {editing && !raw && editor && editorStyle === 'blocks' && <BlockEditorUI editor={editor} />}
       {editing && !raw && <AttachmentBrowser />}
-      {editing && !raw && editor && <TableMenu editor={editor} />}
+      {/* Always mounted (they show only while editing): a bubble menu mounted with
+          the cursor already in a table or link is shown, then detached by Tiptap's
+          cleanup of the previous mount, and stays hidden until the cursor leaves. */}
+      {editor && <TableMenu editor={editor} />}
+      {editor && <LinkMenu editor={editor} />}
       <div className={`min-h-0 flex-1 overflow-y-auto ${editing ? 'cursor-text' : ''}`} onMouseDown={raw ? undefined : focusFromBlank}>
         <div ref={content} className="relative mx-auto max-w-3xl py-8 pr-6 pl-10 md:px-10">
           {/* In block style the bars sit left of the drag handles (4–20px from the text). */}

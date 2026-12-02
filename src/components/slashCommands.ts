@@ -6,6 +6,7 @@ import {
   Heading3,
   List,
   ListChecks,
+  ImagePlus,
   Images,
   ListOrdered,
   Minus,
@@ -18,7 +19,7 @@ import {
 } from 'lucide-react'
 import { create } from 'zustand'
 import { useSettings } from '../settings'
-import { attachFromPicker, openAttachmentBrowser } from './attachments'
+import { attachFromPicker, insertImageFromUrl, openAttachmentBrowser } from './attachments'
 import { insertTable, toggleList } from './editorTools'
 
 /* The "/" command menu's commands and plugin. SlashMenu in BlockEditor draws it. */
@@ -45,6 +46,7 @@ const commands: Command[] = [
   { title: 'Code block', hint: 'Code snippet', icon: SquareCode, keywords: 'pre', run: (e, r) => chain(e, r).setCodeBlock().run() },
   { title: 'Image or file', hint: 'Upload from your device', icon: Paperclip, keywords: 'image picture photo file attachment upload', run: (e, r) => { chain(e, r).run(); attachFromPicker(e) } },
   { title: 'From attachments', hint: 'Reuse an uploaded file', icon: Images, keywords: 'image picture photo file attachment existing browse library', run: (e, r) => { chain(e, r).run(); openAttachmentBrowser(e) } },
+  { title: 'Image from URL', hint: 'Show an image from the web', icon: ImagePlus, keywords: 'image picture photo url link web address', run: (e, r) => { chain(e, r).run(); insertImageFromUrl(e) } },
   { title: 'Table', hint: 'Rows and columns', icon: Table, keywords: 'grid rows columns', run: (e, r) => { chain(e, r).run(); insertTable(e) } },
   { title: 'Divider', hint: 'Horizontal line', icon: Minus, keywords: 'hr rule separator', run: (e, r) => chain(e, r).setHorizontalRule().run() },
 ]

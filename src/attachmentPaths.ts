@@ -48,3 +48,34 @@ export const isViewableInTab = (name: string) =>
   /\.(png|jpe?g|gif|webp|svg|avif|bmp|ico|pdf|txt|md|json|csv|mp4|webm|mov|mp3|wav|ogg|m4a)$/i.test(name)
 
 export const isImageName = (name: string) => /\.(png|jpe?g|gif|webp|svg|avif|bmp|ico)$/i.test(name)
+
+const FILE_TYPES: Array<[type: string, extensions: RegExp]> = [
+  ['image', /^(png|jpe?g|gif|webp|svg|avif|bmp|ico|heic|tiff?)$/],
+  ['video', /^(mp4|webm|mov|mkv|avi|m4v)$/],
+  ['audio', /^(mp3|wav|ogg|m4a|flac|aac)$/],
+  ['archive', /^(zip|rar|7z|tar|gz|tgz|bz2|xz)$/],
+  ['sheet', /^(xlsx?|csv|tsv|ods|numbers)$/],
+  ['code', /^(json|xml|ya?ml|toml|js|ts|py|sh|c|cpp|h|java|go|rs|rb)$/],
+  ['text', /^(pdf|txt|md|docx?|rtf|odt|pages|pptx?|key|odp|epub)$/],
+]
+
+/**
+ * What kind of file a link points to, for its icon: any attachment, or a web
+ * address whose path ends in a known file extension. Null for other links.
+ */
+export function linkFileType(href: string | null | undefined): string | null {
+  if (!href) return null
+  const attachment = parseAttachmentHref(href)
+  let name = attachment?.at(-1)
+  if (!name) {
+    try {
+      name = new URL(href).pathname.split('/').at(-1)
+    } catch {
+      return null
+    }
+  }
+  const dot = name?.lastIndexOf('.') ?? -1
+  const ext = dot > 0 ? name!.slice(dot + 1).toLowerCase() : ''
+  const known = FILE_TYPES.find(([, re]) => re.test(ext))?.[0]
+  return known ?? (attachment ? 'file' : null)
+}

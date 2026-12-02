@@ -55,7 +55,7 @@ const linkHref = (target: EventTarget | null) => {
   return href && parseAttachmentHref(href) ? href : null
 }
 
-/** Paste or drop files to attach them, and open attachment links from storage. */
+/** Paste or drop files to attach them, and open attachment links from storage in view mode. */
 export const Attachments = Extension.create({
   name: 'attachments',
   // Ahead of Link, whose click handler would open the path as a web address.
@@ -79,10 +79,11 @@ export const Attachments = Extension.create({
             insertFiles(editor, files, at?.pos)
             return true
           },
-          handleClick: (_view, _pos, event) => linkHref(event.target) !== null,
+          // In edit mode the click goes on to place the cursor, and LinkMenu offers to open it.
+          handleClick: (view, _pos, event) => !view.editable && linkHref(event.target) !== null,
           handleDOMEvents: {
-            click: (_view, event) => {
-              const href = event.button === 0 ? linkHref(event.target) : null
+            click: (view, event) => {
+              const href = event.button === 0 && !view.editable ? linkHref(event.target) : null
               if (!href) return false
               event.preventDefault()
               openAttachment(href)
@@ -152,6 +153,20 @@ export function pickFiles(): Promise<File[]> {
 
 export const attachFromPicker = (editor: Editor) =>
   void pickFiles().then((files) => files.length && insertFiles(editor, files))
+
+/** Ask for an image's web address and put the image in the note. */
+export function insertImageFromUrl(editor: Editor) {
+  const href = window.prompt('Image URL', 'https://')?.trim()
+  if (!href || href === 'https://') return
+  // Alt text: the file name from the address, without its extension.
+  let name = ''
+  try {
+    name = decodeURIComponent(new URL(href, location.href).pathname.split('/').at(-1) ?? '')
+  } catch {
+    // Leave it empty.
+  }
+  insertAttachments(editor, [{ href, name: name.replace(/\.[^.]+$/, ''), isImage: true }])
+}
 
 /** Which editor the "Insert from attachments" dialog is open for, if any. */
 export const useAttachmentBrowser = create<{ editor: Editor | null }>(() => ({ editor: null }))

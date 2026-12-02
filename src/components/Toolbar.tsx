@@ -4,6 +4,7 @@ import {
   Heading1,
   Heading2,
   ListChecks,
+  ImagePlus,
   Images,
   Paperclip,
   Quote,
@@ -11,7 +12,7 @@ import {
   Table,
 } from 'lucide-react'
 import { useApp } from '../state'
-import { attachFromPicker, openAttachmentBrowser } from './attachments'
+import { attachFromPicker, insertImageFromUrl, openAttachmentBrowser } from './attachments'
 import { inlineTools, insertTable, listTools, toggleList, type Tool } from './editorTools'
 
 const tools: Tool[][] = [
@@ -33,6 +34,7 @@ const tools: Tool[][] = [
   [
     { label: 'Upload image or file', icon: Paperclip, isActive: () => false, run: attachFromPicker },
     { label: 'Insert from attachments', icon: Images, isActive: () => false, run: openAttachmentBrowser },
+    { label: 'Image from URL', icon: ImagePlus, isActive: () => false, run: insertImageFromUrl },
   ],
 ]
 
