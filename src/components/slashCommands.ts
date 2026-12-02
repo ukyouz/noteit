@@ -19,7 +19,7 @@ import {
 import { create } from 'zustand'
 import { useSettings } from '../settings'
 import { attachFromPicker, openAttachmentBrowser } from './attachments'
-import { insertTable } from './editorTools'
+import { insertTable, toggleList } from './editorTools'
 
 /* The "/" command menu's commands and plugin. SlashMenu in BlockEditor draws it. */
 
@@ -38,9 +38,9 @@ const commands: Command[] = [
   { title: 'Heading 1', hint: 'Big section heading', icon: Heading1, keywords: 'h1 title', run: (e, r) => chain(e, r).setHeading({ level: 1 }).run() },
   { title: 'Heading 2', hint: 'Medium heading', icon: Heading2, keywords: 'h2 subtitle', run: (e, r) => chain(e, r).setHeading({ level: 2 }).run() },
   { title: 'Heading 3', hint: 'Small heading', icon: Heading3, keywords: 'h3', run: (e, r) => chain(e, r).setHeading({ level: 3 }).run() },
-  { title: 'Bullet list', hint: 'Simple list', icon: List, keywords: 'ul unordered', run: (e, r) => chain(e, r).toggleBulletList().run() },
-  { title: 'Numbered list', hint: 'List with numbers', icon: ListOrdered, keywords: 'ol ordered', run: (e, r) => chain(e, r).toggleOrderedList().run() },
-  { title: 'To-do list', hint: 'Track tasks', icon: ListChecks, keywords: 'task todo checkbox', run: (e, r) => chain(e, r).toggleTaskList().run() },
+  { title: 'Bullet list', hint: 'Simple list', icon: List, keywords: 'ul unordered', run: (e, r) => { chain(e, r).run(); toggleList(e, 'bulletList') } },
+  { title: 'Numbered list', hint: 'List with numbers', icon: ListOrdered, keywords: 'ol ordered', run: (e, r) => { chain(e, r).run(); toggleList(e, 'orderedList') } },
+  { title: 'To-do list', hint: 'Track tasks', icon: ListChecks, keywords: 'task todo checkbox', run: (e, r) => { chain(e, r).run(); toggleList(e, 'taskList') } },
   { title: 'Quote', hint: 'Quoted text', icon: Quote, keywords: 'blockquote', run: (e, r) => chain(e, r).setBlockquote().run() },
   { title: 'Code block', hint: 'Code snippet', icon: SquareCode, keywords: 'pre', run: (e, r) => chain(e, r).setCodeBlock().run() },
   { title: 'Image or file', hint: 'Upload from your device', icon: Paperclip, keywords: 'image picture photo file attachment upload', run: (e, r) => { chain(e, r).run(); attachFromPicker(e) } },

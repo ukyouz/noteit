@@ -1,3 +1,6 @@
+import type { ResolvedPos } from '@tiptap/pm/model'
+import { liftListItem } from '@tiptap/pm/schema-list'
+import { TextSelection } from '@tiptap/pm/state'
 import type { Editor } from '@tiptap/react'
 import {
   Bold,
@@ -33,10 +36,69 @@ export const inlineTools: Tool[] = [
 /** The list item type around the cursor: to-do items nest like list items. */
 const itemType = (e: Editor) => (e.isActive('taskItem') ? 'taskItem' : 'listItem')
 
+const LISTS = ['bulletList', 'orderedList', 'taskList']
+const ITEMS = ['listItem', 'taskItem']
+
+/** The nearest list or list item around a position. */
+function closest($pos: ResolvedPos, names: string[]) {
+  for (let d = $pos.depth; d > 0; d--) {
+    const name = $pos.node(d).type.name
+    if (names.includes(name)) return name
+  }
+  return null
+}
+
+/**
+ * Take every selected line out of its lists entirely, however deeply nested.
+ * (Tiptap's toggle only lifts one level, and wraps any non-list line in the
+ * selection in a new list instead.)
+ */
+function removeLists(e: Editor) {
+  const { from, to } = e.state.selection
+  const lines: number[] = []
+  e.state.doc.nodesBetween(from, to, (node, pos) => {
+    if (!node.isTextblock) return true
+    if (closest(e.state.doc.resolve(pos + 1), ITEMS)) lines.push(pos + 1)
+    return false
+  })
+  if (!lines.length) return false
+  // Lift one level at a time on a working state, collecting the steps into a
+  // single transaction so it's one undo step.
+  const tr = e.state.tr
+  let state = e.state
+  for (const line of lines.reverse()) {
+    state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, tr.mapping.map(line))))
+    for (let level = 0; level < 20; level++) {
+      const item = closest(state.selection.$from, ITEMS)
+      if (!item) break
+      let lifted = false
+      liftListItem(state.schema.nodes[item])(state, (step) => {
+        step.steps.forEach((s) => tr.step(s))
+        state = state.apply(step)
+        lifted = true
+      })
+      if (!lifted) break
+    }
+  }
+  tr.setSelection(TextSelection.create(tr.doc, tr.mapping.map(from), tr.mapping.map(to)))
+  e.view.dispatch(tr.scrollIntoView())
+  e.view.focus()
+  return true
+}
+
+/** A list button: in that kind of list it removes the list, otherwise it makes or converts one. */
+export function toggleList(e: Editor, list: 'bulletList' | 'orderedList' | 'taskList') {
+  if (closest(e.state.selection.$from, LISTS) === list) return removeLists(e)
+  const chain = e.chain().focus()
+  if (list === 'bulletList') return chain.toggleBulletList().run()
+  if (list === 'orderedList') return chain.toggleOrderedList().run()
+  return chain.toggleTaskList().run()
+}
+
 /** Lists and indenting, shared by the toolbar and the block editor's selection menu. */
 export const listTools: Tool[] = [
-  { label: 'Bullet list', icon: List, isActive: (e) => e.isActive('bulletList'), run: (e) => e.chain().focus().toggleBulletList().run() },
-  { label: 'Numbered list', icon: ListOrdered, isActive: (e) => e.isActive('orderedList'), run: (e) => e.chain().focus().toggleOrderedList().run() },
+  { label: 'Bullet list', icon: List, isActive: (e) => e.isActive('bulletList'), run: (e) => toggleList(e, 'bulletList') },
+  { label: 'Numbered list', icon: ListOrdered, isActive: (e) => e.isActive('orderedList'), run: (e) => toggleList(e, 'orderedList') },
   {
     label: 'Outdent (Shift+Tab)',
     icon: ListIndentDecrease,

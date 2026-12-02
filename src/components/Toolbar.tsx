@@ -10,7 +10,7 @@ import {
   Table,
 } from 'lucide-react'
 import { attachFromPicker, openAttachmentBrowser } from './attachments'
-import { inlineTools, insertTable, listTools, type Tool } from './editorTools'
+import { inlineTools, insertTable, listTools, toggleList, type Tool } from './editorTools'
 
 const tools: Tool[][] = [
   [
@@ -20,7 +20,7 @@ const tools: Tool[][] = [
   inlineTools,
   [
     ...listTools.slice(0, 2),
-    { label: 'Task list', icon: ListChecks, isActive: (e) => e.isActive('taskList'), run: (e) => e.chain().focus().toggleTaskList().run() },
+    { label: 'Task list', icon: ListChecks, isActive: (e) => e.isActive('taskList'), run: (e) => toggleList(e, 'taskList') },
     ...listTools.slice(2),
   ],
   [
