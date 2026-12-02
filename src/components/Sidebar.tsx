@@ -6,8 +6,9 @@ import {
   FolderPlus,
   HardDrive,
   Plus,
+  Trash2,
 } from 'lucide-react'
-import { useState, type DragEvent, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type DragEvent, type FormEvent, type RefObject } from 'react'
 import { create } from 'zustand'
 import { useApp } from '../state'
 import type { DriveItem } from '../storage/types'
@@ -63,6 +64,53 @@ function startCreating(kind: Creating['kind']) {
   const app = useApp.getState()
   if (parentId !== app.folder?.id && !app.expanded[parentId]) app.toggleFolder(parentId)
   useSidebarUi.getState().setCreating({ parentId, kind })
+}
+
+/** The selected row: the active folder, else the open note. */
+function selectedItemId(): string | null {
+  const app = useApp.getState()
+  const { activeFolderId } = useSidebarUi.getState()
+  if (activeFolderId && app.parentOf[activeFolderId]) return activeFolderId
+  if (app.selectedId && app.parentOf[app.selectedId]) return app.selectedId
+  return null
+}
+
+async function deleteSelected() {
+  const id = selectedItemId()
+  if (!id) return
+  const deleted = await useApp.getState().deleteItem(id)
+  const ui = useSidebarUi.getState()
+  if (deleted && ui.activeFolderId === id) ui.setActiveFolder(null)
+}
+
+/**
+ * Delete (or Backspace, the Mac "delete" key) deletes the selected row while
+ * the sidebar was the last thing clicked or has focus. Safari doesn't focus
+ * buttons on click, so clicks are tracked too.
+ */
+function useDeleteKey(nav: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    let inSidebar = false
+    const onPointer = (e: PointerEvent) => {
+      inSidebar = !!nav.current?.contains(e.target as Node)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Delete' && e.key !== 'Backspace') return
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.shiftKey) return
+      const target = e.target as HTMLElement
+      if (target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="alertdialog"]')) return
+      if (!inSidebar && !nav.current?.contains(target)) return
+      if (useApp.getState().deletePrompt) return
+      e.preventDefault()
+      void deleteSelected()
+    }
+    window.addEventListener('pointerdown', onPointer, true)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('pointerdown', onPointer, true)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [nav])
 }
 
 /** Drag source props for a note or folder row. */
@@ -262,10 +310,17 @@ function NameForm({ creating, depth }: { creating: Creating; depth: number }) {
 export function Sidebar() {
   const folder = useApp((s) => s.folder)
   const root = useDropTarget(folder?.id ?? '', false)
+  const nav = useRef<HTMLElement>(null)
+  useDeleteKey(nav)
+  const activeFolderId = useSidebarUi((s) => s.activeFolderId)
+  const hasSelection = useApp((s) => {
+    if (activeFolderId && s.parentOf[activeFolderId]) return true
+    return !!(s.selectedId && s.parentOf[s.selectedId])
+  })
   if (!folder) return null
 
   return (
-    <nav {...root.props} className="@container flex h-full flex-col gap-1 overflow-y-auto p-2" aria-label="Notes">
+    <nav ref={nav} {...root.props} className="@container flex h-full flex-col gap-1 overflow-y-auto p-2" aria-label="Notes">
       <div
         title={folder.name}
         className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-neutral-500 ${root.isOver ? dropHighlight : ''}`}
@@ -291,6 +346,17 @@ export function Sidebar() {
           className="flex h-6.5 flex-1 items-center justify-center gap-1.5 rounded-md border border-neutral-200 px-2 py-1 text-xs text-neutral-600 hover:bg-neutral-100 dark:border-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-900"
         >
           <FolderPlus size={14} className="shrink-0" /> <span className={narrowHidden}>New folder</span>
+        </button>
+        {/* Delete the selected row (the Delete key does too, but phones have none). */}
+        <button
+          type="button"
+          onClick={() => void deleteSelected()}
+          disabled={!hasSelection}
+          title="Delete the selected note or folder"
+          aria-label="Delete"
+          className="flex h-6.5 shrink-0 items-center justify-center rounded-md border border-red-300 px-2 py-1 text-red-600 hover:bg-red-50 disabled:opacity-40 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/50"
+        >
+          <Trash2 size={14} />
         </button>
       </div>
       <div className="flex flex-col">

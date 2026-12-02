@@ -1,4 +1,4 @@
-import { FileCode, FileText, Loader2, Pencil, Save, Trash2, X } from 'lucide-react'
+import { FileCode, FileText, Loader2, Pencil, Save, X } from 'lucide-react'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { isModKey, modLabel } from '../shortcuts'
@@ -101,26 +101,12 @@ export function NotePane() {
           type="button"
           onClick={() => setEditing(!editing)}
           title={editing ? `Save (${modLabel}S)` : `Edit (${modLabel}E)`}
-          // Teal: the main action (Edit, then Save). Delete beside it is red.
+          // Teal: the main action (Edit, then Save).
           className="flex shrink-0 items-center gap-1.5 rounded-md border border-teal-600 bg-teal-600 px-3 py-1 text-sm text-white hover:border-teal-700 hover:bg-teal-700 dark:border-teal-600 dark:bg-teal-600 dark:hover:border-teal-500 dark:hover:bg-teal-500"
         >
           {editing ? <Save size={15} /> : <Pencil size={15} />}
           {editing ? 'Save' : 'Edit'}
         </button>
-        {!editing && (
-          <button
-            type="button"
-            onClick={() => void useApp.getState().deleteNote()}
-            title="Delete note"
-            aria-label="Delete note"
-            // An icon in a red button as tall as Edit beside it (a 20px line, like its text).
-            className="flex shrink-0 items-center rounded-md border border-red-300 px-2 py-1 text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/50"
-          >
-            <span className="flex h-5 items-center">
-              <Trash2 size={15} />
-            </span>
-          </button>
-        )}
         {noteLoading && <Loader2 size={14} className="animate-spin text-neutral-400" />}
       </div>
       {/* Keyed by load, not id: a new note's temporary id becomes its real id

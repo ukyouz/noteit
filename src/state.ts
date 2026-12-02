@@ -52,7 +52,7 @@ type State = {
   unsavedPrompt: { name: string } | null
   /** Asking whether to throw away unsaved edits when cancelling edit mode. */
   discardPrompt: { name: string } | null
-  /** Asking whether to delete the open note. */
+  /** Asking whether to delete a note or folder. */
   deletePrompt: { name: string } | null
 
   boot: () => Promise<void>
@@ -81,8 +81,11 @@ type State = {
    */
   cancelEditing: () => Promise<void>
   answerDiscardPrompt: (discard: boolean) => void
-  /** Delete the open note, after asking: to Drive's trash, or gone in the demo. */
-  deleteNote: () => Promise<void>
+  /**
+   * Delete a note or folder (with everything in it), after asking: to Drive's
+   * trash, or gone in the demo. Resolves true once it is deleted.
+   */
+  deleteItem: (id: string) => Promise<boolean>
   answerDeletePrompt: (confirm: boolean) => void
   /**
    * Rename the open note, keeping its extension (".md" is added when `name`
@@ -480,32 +483,42 @@ export const useApp = create<State>((set, get) => ({
 
   answerDiscardPrompt: (discard) => answerDiscard?.(discard),
 
-  async deleteNote() {
-    const { note, selectedId } = get()
-    if (!note || !selectedId) return
+  async deleteItem(itemId) {
+    const { parentOf, children } = get()
+    const parent = parentOf[itemId]
+    const item = parent ? children[parent]?.find((i) => i.id === itemId) : undefined
+    if (!item) return false
     const confirmed = await new Promise<boolean>((resolve) => {
       answerDelete?.(false)
       answerDelete = resolve
-      set({ deletePrompt: { name: note.name } })
+      set({ deletePrompt: { name: item.name.replace(/\.(md|markdown)$/i, '') } })
     })
     answerDelete = null
     set({ deletePrompt: null })
-    if (!confirmed || get().selectedId !== selectedId) return
+    if (!confirmed || !get().parentOf[itemId]) return false
+    /** Whether the open note is this item or inside it. */
+    const holdsOpenNote = () => {
+      for (let id = get().selectedId; id; id = get().parentOf[id]) if (id === itemId) return true
+      return false
+    }
     // Edits not saved yet go with it.
-    activeEditor?.discard()
+    if (holdsOpenNote()) activeEditor?.discard()
     try {
-      const id = await resolveId(selectedId)
+      const id = await resolveId(itemId)
       await get().store.trashItem(id)
       noteCache.delete(id)
       versions.delete(id)
+      const closeNote = holdsOpenNote()
       set((s) => ({
-        ...removeFromTree(s, selectedId),
-        ...(s.selectedId === selectedId
+        ...removeFromTree(s, itemId),
+        ...(closeNote
           ? { selectedId: null, note: null, editing: false, rawMode: false, saveStatus: 'idle' as SaveStatus, conflict: null }
           : {}),
       }))
+      return true
     } catch (e) {
       set({ error: message(e) })
+      return false
     }
   },
   answerDeletePrompt: (confirm) => answerDelete?.(confirm),

@@ -99,7 +99,19 @@ export function createDemoStore(): NoteStore {
     },
     async trashItem(id) {
       await delay()
-      if (!entries.delete(id)) throw new Error('Item not found')
+      if (!entries.has(id)) throw new Error('Item not found')
+      // A folder takes everything in it along.
+      const gone = new Set([id])
+      for (let grew = true; grew; ) {
+        grew = false
+        for (const e of entries.values()) {
+          if (!gone.has(e.id) && gone.has(e.parent)) {
+            gone.add(e.id)
+            grew = true
+          }
+        }
+      }
+      for (const g of gone) entries.delete(g)
     },
     async renameItem(id, name) {
       await delay()
