@@ -24,6 +24,7 @@ import { ChangeGutter } from './ChangeGutterUI'
 import { SlashCommands } from './slashCommands'
 import { LinkMenu } from './LinkMenu'
 import { PasteLinkOnSelection } from './pasteLink'
+import { repairDocument } from './repairDocument'
 import { TableMenu } from './TableMenu'
 import { TabKeys } from './tabKeys'
 import { Toolbar } from './Toolbar'
@@ -108,10 +109,13 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
           'prose prose-neutral dark:prose-invert max-w-none focus:outline-none prose-headings:font-semibold prose-code:before:content-none prose-code:after:content-none prose-code:rounded prose-code:bg-neutral-100 prose-code:px-1 prose-code:py-0.5 prose-code:font-normal dark:prose-code:bg-neutral-800 prose-blockquote:font-normal prose-blockquote:not-italic prose-blockquote:text-neutral-600 dark:prose-blockquote:text-neutral-400 [&_blockquote_p]:before:content-none [&_blockquote_p]:after:content-none prose-li:my-0.5 [&_li>p]:my-0 [&_td>p]:my-0 [&_th>p]:my-0 prose-pre:bg-neutral-100 prose-pre:text-neutral-800 [&_pre_code]:bg-transparent [&_pre_code]:p-0 dark:prose-pre:bg-neutral-800 dark:prose-pre:text-neutral-100',
       },
     },
-    // Let plugins that normalize the document (like the empty paragraph added
-    // after a trailing code block) run now, while read-only, so their change
-    // doesn't count as an edit later.
-    onCreate: ({ editor }) => editor.view.dispatch(editor.state.tr),
+    // Fit the loaded markdown to the schema, and let plugins that normalize
+    // the document (like the empty paragraph added after a trailing code
+    // block) run now, while read-only, so neither counts as an edit later.
+    onCreate: ({ editor }) => {
+      repairDocument(editor)
+      editor.view.dispatch(editor.state.tr)
+    },
     onUpdate: ({ editor }) => {
       // Only user edits count; loading content or toggling modes doesn't.
       if (!editor.isEditable) return
@@ -172,6 +176,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
         const edited = rawEdits.current
         if (edited !== null && edited !== rawStart.current) {
           editor.commands.setContent(edited, { contentType: 'markdown', emitUpdate: false })
+          repairDocument(editor)
         }
       }
     }
