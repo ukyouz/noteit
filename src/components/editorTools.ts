@@ -16,6 +16,20 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 
+/**
+ * Whether a command can run now. ProseMirror's checks throw, instead of saying
+ * no, when the document around the cursor doesn't fit the schema; these
+ * checks run on every update, so a throw there would take down the page.
+ */
+export function canRun(check: () => boolean): boolean {
+  try {
+    return check()
+  } catch (error) {
+    console.warn('Editor command check failed', error)
+    return false
+  }
+}
+
 export type Tool = {
   label: string
   icon: LucideIcon
@@ -105,14 +119,14 @@ export const listTools: Tool[] = [
     label: 'Outdent (Shift+Tab)',
     icon: ListIndentDecrease,
     isActive: () => false,
-    can: (e) => e.can().liftListItem(itemType(e)),
+    can: (e) => canRun(() => e.can().liftListItem(itemType(e))),
     run: (e) => e.chain().focus().liftListItem(itemType(e)).run(),
   },
   {
     label: 'Indent (Tab)',
     icon: ListIndentIncrease,
     isActive: () => false,
-    can: (e) => e.can().sinkListItem(itemType(e)),
+    can: (e) => canRun(() => e.can().sinkListItem(itemType(e))),
     run: (e) => e.chain().focus().sinkListItem(itemType(e)).run(),
   },
 ]

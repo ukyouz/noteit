@@ -11,7 +11,7 @@ import {
 } from 'lucide-react'
 import { useApp } from '../state'
 import { attachFromPicker, insertImageFromUrl, openAttachmentBrowser } from './attachments'
-import { inlineTools, insertTable, listTools, toggleList, type Tool } from './editorTools'
+import { canRun, inlineTools, insertTable, listTools, toggleList, type Tool } from './editorTools'
 
 const tools: Tool[][] = [
   inlineTools,
@@ -45,7 +45,7 @@ function HeadingSelect({ editor, disabled }: { editor: Editor; disabled: boolean
     },
   })
   // Only text blocks can become headings (not code blocks, say).
-  const usable = useEditorState({ editor, selector: ({ editor }) => editor.can().setHeading({ level: 1 }) || editor.isActive('heading') })
+  const usable = useEditorState({ editor, selector: ({ editor }) => canRun(() => editor.can().setHeading({ level: 1 })) || editor.isActive('heading') })
   return (
     <select
       aria-label="Text style"
