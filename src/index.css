@@ -37,6 +37,12 @@ body {
   @apply pointer-events-none float-left h-0 text-neutral-400 dark:text-neutral-500;
 }
 
+/* Images sit inside paragraphs, which already space them; drop prose's extra 2em above and below. */
+.ProseMirror p img {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
 /* An attachment image that couldn't be loaded: show its alt text in a box. */
 .ProseMirror img.attachment-missing {
   display: inline-block;
