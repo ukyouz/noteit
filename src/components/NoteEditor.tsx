@@ -10,7 +10,7 @@ import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from 'react'
 import { Selection } from '@tiptap/pm/state'
-import { linkFileType } from '../attachmentPaths'
+import { linkIconType } from '../attachmentPaths'
 import { useSettings } from '../settings'
 import { isModKey } from '../shortcuts'
 import { registerEditor, useApp } from '../state'
@@ -32,8 +32,8 @@ const AUTOSAVE_MS = 1500
 // Inline code without its Mod-e shortcut: Cmd/Ctrl+E switches edit mode instead.
 const InlineCode = Code.extend({ addKeyboardShortcuts: () => ({}) })
 
-// Links to files carry their kind (data-file-type) for an icon in front; see index.css.
-const FileLink = Link.extend({
+// Links carry their kind (data-link-type: a kind of file, or a web page) for an icon in front; see index.css.
+const IconLink = Link.extend({
   addAttributes() {
     return {
       ...this.parent?.(),
@@ -42,8 +42,8 @@ const FileLink = Link.extend({
         parseHTML: () => null,
         // Worked out from the address each time, so it follows edits to it.
         renderHTML: (attrs) => {
-          const type = linkFileType(attrs.href)
-          return type ? { 'data-file-type': type } : {}
+          const type = linkIconType(attrs.href)
+          return type ? { 'data-link-type': type } : {}
         },
       },
     }
@@ -74,7 +74,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
       StarterKit.configure({ code: false, codeBlock: false, link: false }),
       // Links open on click in view mode only (the browser follows them); in
       // edit mode a click puts the cursor in the link and LinkMenu shows.
-      FileLink.configure({ openOnClick: false, autolink: true }),
+      IconLink.configure({ openOnClick: false, autolink: true }),
       InlineCode,
       // ==text== in markdown.
       Highlight,

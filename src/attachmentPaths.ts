@@ -60,16 +60,22 @@ const FILE_TYPES: Array<[type: string, extensions: RegExp]> = [
 ]
 
 /**
- * What kind of file a link points to, for its icon: any attachment, or a web
- * address whose path ends in a known file extension. Null for other links.
+ * Which icon a link gets in front: the kind of file for an attachment, or a
+ * web address whose path ends in a known file extension; "link" for other web
+ * addresses. Null for anything else.
  */
-export function linkFileType(href: string | null | undefined): string | null {
+export function linkIconType(href: string | null | undefined): string | null {
   if (!href) return null
   const attachment = parseAttachmentHref(href)
   let name = attachment?.at(-1)
+  let web = false
   if (!name) {
     try {
-      name = new URL(href).pathname.split('/').at(-1)
+      const url = new URL(href)
+      web = url.protocol === 'http:' || url.protocol === 'https:'
+      // Not mailto: and the like, whose "a@b.c" isn't a file name.
+      if (!web) return null
+      name = url.pathname.split('/').at(-1)
     } catch {
       return null
     }
@@ -77,5 +83,5 @@ export function linkFileType(href: string | null | undefined): string | null {
   const dot = name?.lastIndexOf('.') ?? -1
   const ext = dot > 0 ? name!.slice(dot + 1).toLowerCase() : ''
   const known = FILE_TYPES.find(([, re]) => re.test(ext))?.[0]
-  return known ?? (attachment ? 'file' : null)
+  return known ?? (web ? 'link' : 'file')
 }
