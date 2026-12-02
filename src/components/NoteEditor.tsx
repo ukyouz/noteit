@@ -1,4 +1,5 @@
 import Code from '@tiptap/extension-code'
+import Highlight from '@tiptap/extension-highlight'
 import Link from '@tiptap/extension-link'
 import { TableKit } from '@tiptap/extension-table'
 import { Markdown } from '@tiptap/markdown'
@@ -75,6 +76,8 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
       // edit mode a click puts the cursor in the link and LinkMenu shows.
       FileLink.configure({ openOnClick: false, autolink: true }),
       InlineCode,
+      // ==text== in markdown.
+      Highlight,
       CodeBlockWithLanguage,
       TaskList,
       TaskItem.configure({ nested: true }),
@@ -272,10 +275,13 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
       {editor && <TableMenu editor={editor} />}
       {editor && <LinkMenu editor={editor} />}
       <div className={`min-h-0 flex-1 overflow-y-auto ${editing ? 'cursor-text' : ''}`} onMouseDown={raw ? undefined : focusFromBlank}>
-        <div ref={content} className="relative mx-auto max-w-3xl py-8 pr-6 pl-10 md:px-10">
-          {/* In block style the bars sit left of the drag handles (4–20px from the text). */}
+        <div ref={content} className="relative mx-auto max-w-3xl py-8 pr-6 pl-14 md:pr-10">
+          {/* The bars (3px wide, 44–47px left of the text) sit as far left of block
+              style's drag grip dots (19–25px) as the dots sit from the text, and
+              at the same spot in toolbar style so switching styles doesn't move
+              them. The 56px left padding leaves room for both. */}
           {editing && !raw && editor && (
-            <ChangeGutter editor={editor} container={content} offset={editorStyle === 'blocks' ? 28 : 12} />
+            <ChangeGutter editor={editor} container={content} offset={47} />
           )}
           {raw && (
             <textarea

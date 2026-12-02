@@ -4,7 +4,7 @@ import { TextSelection } from '@tiptap/pm/state'
 import { useEditorState } from '@tiptap/react'
 import { BubbleMenu } from '@tiptap/react/menus'
 import { GripVertical } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { inlineTools, listTools } from './editorTools'
 import { closed, useSlash } from './slashCommands'
 
@@ -109,6 +109,67 @@ function SelectionMenu({ editor }: { editor: Editor }) {
   )
 }
 
+const HANDLE_HEIGHT = 24
+
+/**
+ * How far down from the top of a block its first line's middle is, so the
+ * handle lines up with the text: headings and paragraphs have different line
+ * heights, and lists and quotes start with padding.
+ */
+function firstLineMiddle(block: HTMLElement): number {
+  const top = block.getBoundingClientRect().top
+  const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT)
+  for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+    if (!text.textContent?.trim()) continue
+    const range = document.createRange()
+    range.selectNodeContents(text)
+    // Skips text that isn't laid out, like a code block's language menu options.
+    const line = range.getClientRects()[0]
+    if (line) return line.top + line.height / 2 - top
+  }
+  // No text (an empty line, an image, a divider): the middle of the first line box.
+  const style = getComputedStyle(block)
+  const lineHeight = parseFloat(style.lineHeight) || HANDLE_HEIGHT
+  return parseFloat(style.paddingTop) + Math.min(lineHeight, block.offsetHeight) / 2
+}
+
+const handleButton =
+  'flex h-6 w-5 items-center justify-center rounded text-neutral-400 transition-colors hover:bg-neutral-200 hover:text-neutral-700 dark:text-neutral-500 dark:hover:bg-neutral-700 dark:hover:text-neutral-200'
+
+/** The drag grip beside the block under the mouse, on its first line. */
+function BlockHandle({ editor }: { editor: Editor }) {
+  const [shift, setShift] = useState(0)
+  const pos = useRef(-1)
+  // Glide between blocks only while already showing: appearing after being
+  // hidden, the handle goes straight to its block instead of sliding there.
+  const [glide, setGlide] = useState(false)
+
+  return (
+    <DragHandle
+      editor={editor}
+      className={glide ? 'drag-handle drag-handle-glide' : 'drag-handle'}
+      onNodeChange={({ pos: at }) => {
+        const appearing = pos.current < 0 && at >= 0
+        pos.current = at
+        if (at < 0) setGlide(false)
+        // After it has been placed (positioning is async, and done by the next frame).
+        else if (appearing) requestAnimationFrame(() => requestAnimationFrame(() => setGlide(pos.current >= 0)))
+        const dom = at >= 0 ? editor.view.nodeDOM(at) : null
+        if (dom instanceof HTMLElement) setShift(Math.round(firstLineMiddle(dom) - HANDLE_HEIGHT / 2))
+      }}
+    >
+      {/* The grip sits 12px left of the text, but the space between is part of
+          the handle, so moving the mouse left from the text onto it never
+          crosses a gap that hides it. */}
+      <div className="flex items-start pr-3" style={{ transform: `translateY(${shift}px)` }}>
+        <div title="Drag to move" className={`${handleButton} cursor-grab active:cursor-grabbing`}>
+          <GripVertical size={16} />
+        </div>
+      </div>
+    </DragHandle>
+  )
+}
+
 /** Menus for block style; render only while editing. */
 export function BlockEditorUI({ editor }: { editor: Editor }) {
   // Close a "/" menu left open when leaving edit mode or switching styles.
@@ -117,14 +178,7 @@ export function BlockEditorUI({ editor }: { editor: Editor }) {
     <>
       <SelectionMenu editor={editor} />
       <SlashMenu />
-      <DragHandle editor={editor}>
-        <div
-          title="Drag to move"
-          className="mr-1 flex h-6 cursor-grab items-center rounded text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600 active:cursor-grabbing dark:hover:bg-neutral-800 dark:hover:text-neutral-300"
-        >
-          <GripVertical size={16} />
-        </div>
-      </DragHandle>
+      <BlockHandle editor={editor} />
     </>
   )
 }

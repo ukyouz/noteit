@@ -5,6 +5,7 @@ import type { Editor } from '@tiptap/react'
 import {
   Bold,
   Code,
+  Highlighter,
   Italic,
   Link,
   List,
@@ -29,6 +30,7 @@ export const inlineTools: Tool[] = [
   { label: 'Bold', icon: Bold, isActive: (e) => e.isActive('bold'), run: (e) => e.chain().focus().toggleBold().run() },
   { label: 'Italic', icon: Italic, isActive: (e) => e.isActive('italic'), run: (e) => e.chain().focus().toggleItalic().run() },
   { label: 'Strikethrough', icon: Strikethrough, isActive: (e) => e.isActive('strike'), run: (e) => e.chain().focus().toggleStrike().run() },
+  { label: 'Highlight', icon: Highlighter, isActive: (e) => e.isActive('highlight'), run: (e) => e.chain().focus().toggleHighlight().run() },
   { label: 'Inline code', icon: Code, isActive: (e) => e.isActive('code'), run: (e) => e.chain().focus().toggleCode().run() },
   { label: 'Link', icon: Link, isActive: (e) => e.isActive('link'), run: toggleLink },
 ]

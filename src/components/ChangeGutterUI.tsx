@@ -18,7 +18,7 @@ const COLORS: Record<ChangeKind, string> = {
 export function ChangeGutter({
   editor,
   container,
-  offset = 12,
+  offset = 47,
 }: {
   editor: Editor
   container: RefObject<HTMLElement | null>
