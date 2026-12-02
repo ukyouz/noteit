@@ -1,7 +1,8 @@
-import { FileText, Loader2, Pencil, Save, X } from 'lucide-react'
+import { FileCode, FileText, Loader2, Pencil, Save, X } from 'lucide-react'
 import { useEffect } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { isModKey, modLabel } from '../shortcuts'
+import { useSettings } from '../settings'
 import { pathOf, useApp } from '../state'
 import { NoteEditor } from './NoteEditor'
 import { useSlash } from './slashCommands'
@@ -14,6 +15,10 @@ export function NotePane() {
   const editing = useApp((s) => s.editing)
   const setEditing = useApp((s) => s.setEditing)
   const cancelEditing = useApp((s) => s.cancelEditing)
+  const rawMode = useApp((s) => s.rawMode)
+  const setRawMode = useApp((s) => s.setRawMode)
+  // The toolbar has its own Markdown switch; block style has no toolbar, so it goes here.
+  const headerRawSwitch = useSettings((s) => s.editorStyle === 'blocks')
   const path = useApp(useShallow((s) => (s.note ? pathOf(s.note.id, s) : [])))
   const hasNote = !!note
 
@@ -37,7 +42,7 @@ export function NotePane() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.isComposing || e.keyCode === 229) return
       const target = e.target instanceof Element ? e.target : null
-      if (target?.closest('input, textarea, select, [role="dialog"], [role="alertdialog"]')) return
+      if (target?.closest('input, textarea:not([data-raw-markdown]), select, [role="dialog"], [role="alertdialog"]')) return
       if (document.querySelector('[aria-modal="true"]') || useSlash.getState().rect) return
       e.preventDefault()
       e.stopPropagation()
@@ -66,12 +71,24 @@ export function NotePane() {
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <div className="flex items-center gap-3 border-b border-neutral-200 px-4 py-2 dark:border-neutral-800">
-        <h2 className="min-w-0 truncate text-xs" title={[...path, note.name].join('/')}>
+        <h2 className="mr-auto min-w-0 truncate text-xs" title={[...path, note.name].join('/')}>
           {path.length > 0 && <span className="text-neutral-400">{path.join('/')}/</span>}
           <span className="text-neutral-900 dark:text-neutral-100">{note.name}</span>
         </h2>
         {/* Edit switches to edit mode; Save saves and switches back to view mode;
             Cancel switches back without saving. */}
+        {editing && headerRawSwitch && (
+          <button
+            type="button"
+            onClick={() => setRawMode(!rawMode)}
+            aria-pressed={rawMode}
+            title={rawMode ? 'Back to the formatted editor' : 'Edit the markdown text'}
+            className={`flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1 text-sm ${rawMode ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'}`}
+          >
+            <FileCode size={15} />
+            Edit plaintext
+          </button>
+        )}
         {editing && (
           <button
             type="button"

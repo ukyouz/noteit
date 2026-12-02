@@ -1,5 +1,6 @@
 import { useEditorState, type Editor } from '@tiptap/react'
 import {
+  FileCode,
   Heading1,
   Heading2,
   ListChecks,
@@ -9,6 +10,7 @@ import {
   SquareCode,
   Table,
 } from 'lucide-react'
+import { useApp } from '../state'
 import { attachFromPicker, openAttachmentBrowser } from './attachments'
 import { inlineTools, insertTable, listTools, toggleList, type Tool } from './editorTools'
 
@@ -45,6 +47,10 @@ export function Toolbar({ editor }: { editor: Editor }) {
     selector: ({ editor }) => tools.flat().map((t) => t.can?.(editor) ?? true),
   })
 
+  // In markdown mode the formatting buttons don't apply; only the switch back does.
+  const raw = useApp((s) => s.rawMode)
+  const setRawMode = useApp((s) => s.setRawMode)
+
   const flat = tools.flat()
   return (
     <div className="flex items-center gap-1 overflow-x-auto border-b border-neutral-200 px-3 py-1 dark:border-neutral-800">
@@ -61,10 +67,10 @@ export function Toolbar({ editor }: { editor: Editor }) {
                 title={tool.label}
                 aria-label={tool.label}
                 aria-pressed={on}
-                disabled={!enabled}
+                disabled={raw || !enabled}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => tool.run(editor)}
-                className={`rounded-md p-1.5 disabled:opacity-30 disabled:hover:bg-transparent ${on ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800'}`}
+                className={`rounded-md p-1.5 disabled:opacity-30 disabled:hover:bg-transparent ${on && !raw ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800'}`}
               >
                 <Icon size={16} />
               </button>
@@ -72,6 +78,17 @@ export function Toolbar({ editor }: { editor: Editor }) {
           })}
         </div>
       ))}
+      <button
+        type="button"
+        title={raw ? 'Back to the formatted editor' : 'Edit the markdown text'}
+        aria-pressed={raw}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => setRawMode(!raw)}
+        className={`ml-auto flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs ${raw ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800'}`}
+      >
+        <FileCode size={16} />
+        Edit plaintext
+      </button>
     </div>
   )
 }

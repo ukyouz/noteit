@@ -41,6 +41,8 @@ type State = {
   loadKey: number
   noteLoading: boolean
   editing: boolean
+  /** While editing: show the note's markdown as plain text instead of the rich editor. */
+  rawMode: boolean
   saveStatus: SaveStatus
   /** Saves and note creations still in flight, including for notes no longer open. */
   pendingWrites: number
@@ -70,6 +72,7 @@ type State = {
   setSidebarOpen: (open: boolean) => void
   openNote: (item: DriveItem) => Promise<void>
   setEditing: (editing: boolean) => void
+  setRawMode: (raw: boolean) => void
   /**
    * Leave edit mode without saving: unsaved edits are dropped (after asking)
    * and the note goes back to how it was last saved.
@@ -250,6 +253,7 @@ export const useApp = create<State>((set, get) => ({
   loadKey: 0,
   noteLoading: false,
   editing: false,
+  rawMode: false,
   saveStatus: 'idle',
   pendingWrites: 0,
   conflict: null,
@@ -428,7 +432,9 @@ export const useApp = create<State>((set, get) => ({
     }
   },
 
-  setEditing: (editing) => set({ editing }),
+  // Edit mode always starts in the rich editor.
+  setEditing: (editing) => set({ editing, rawMode: false }),
+  setRawMode: (rawMode) => set({ rawMode }),
 
   async cancelEditing() {
     const { note, editing } = get()

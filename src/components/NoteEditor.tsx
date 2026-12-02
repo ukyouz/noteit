@@ -6,7 +6,7 @@ import TaskList from '@tiptap/extension-task-list'
 import { Placeholder } from '@tiptap/extensions'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import { useCallback, useEffect, useLayoutEffect, useRef, type MouseEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from 'react'
 import { Selection } from '@tiptap/pm/state'
 import { useSettings } from '../settings'
 import { isModKey } from '../shortcuts'
@@ -37,6 +37,12 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
   const save = useApp((s) => s.save)
   const markUnsaved = useApp((s) => s.markUnsaved)
   const editorStyle = useSettings((s) => s.editorStyle)
+  // Markdown mode: the note's text in a plain text box, saved exactly as typed.
+  const raw = useApp((s) => s.editing && s.rawMode)
+  const [rawText, setRawText] = useState('')
+  const rawStart = useRef('')
+  /** The text of the latest edits made in markdown mode, until rich edits replace them. */
+  const rawEdits = useRef<string | null>(null)
   const dirty = useRef(false)
   const timer = useRef<number | undefined>(undefined)
   const content = useRef<HTMLDivElement>(null)
@@ -80,6 +86,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
     onUpdate: ({ editor }) => {
       // Only user edits count; loading content or toggling modes doesn't.
       if (!editor.isEditable) return
+      rawEdits.current = null
       dirty.current = true
       markUnsaved()
       window.clearTimeout(timer.current)
@@ -93,7 +100,10 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
     window.clearTimeout(timer.current)
     if (!dirty.current || !editor) return
     dirty.current = false
-    void save(note.id, editor.getMarkdown())
+    // Edits made as markdown text save exactly as typed, not as the editor would rewrite them.
+    const markdown = rawEdits.current ?? editor.getMarkdown()
+    rawEdits.current = null
+    void save(note.id, markdown)
   }, [editor, note.id, save])
   const flushRef = useRef(flush)
   useLayoutEffect(() => {
@@ -114,6 +124,45 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
     } else flushRef.current()
   }, [editor, editing])
 
+  // Switching to markdown mode shows the text as saved when nothing changed yet,
+  // so the file's own formatting is kept; switching back loads any text edits
+  // into the rich editor.
+  useEffect(() => {
+    if (!editor) return
+    if (raw) {
+      const saved = useApp.getState().note
+      const text =
+        rawEdits.current ?? (dirty.current ? editor.getMarkdown() : saved?.id === note.id ? saved.markdown : note.markdown)
+      rawStart.current = text
+      setRawText(text)
+      return () => {
+        const edited = rawEdits.current
+        if (edited !== null && edited !== rawStart.current) {
+          editor.commands.setContent(edited, { contentType: 'markdown', emitUpdate: false })
+        }
+      }
+    }
+  }, [editor, raw, note])
+
+  const onRawChange = (text: string) => {
+    setRawText(text)
+    rawEdits.current = text
+    dirty.current = true
+    markUnsaved()
+    window.clearTimeout(timer.current)
+    if (useSettings.getState().autoSave) {
+      timer.current = window.setTimeout(() => flushRef.current(), AUTOSAVE_MS)
+    }
+  }
+
+  // Tab indents by two spaces (a nested list level) instead of leaving the box.
+  const onRawKey = (e: ReactKeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key !== 'Tab' || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return
+    e.preventDefault()
+    // insertText keeps the browser's own undo working.
+    document.execCommand('insertText', false, '  ')
+  }
+
   // Save pending edits when switching notes or closing the editor, and let the
   // app flush them before it changes account or folder.
   useEffect(() => {
@@ -122,6 +171,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
       flush: () => flushRef.current(),
       discard: () => {
         window.clearTimeout(timer.current)
+        rawEdits.current = null
         dirty.current = false
       },
     })
@@ -186,13 +236,31 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {editing && editor && editorStyle === 'toolbar' && <Toolbar editor={editor} />}
-      {editing && editor && editorStyle === 'blocks' && <BlockEditorUI editor={editor} />}
-      {editing && <AttachmentBrowser />}
-      {editing && editor && <TableMenu editor={editor} />}
-      <div className={`min-h-0 flex-1 overflow-y-auto ${editing ? 'cursor-text' : ''}`} onMouseDown={focusFromBlank}>
-        <div ref={content} className="relative mx-auto max-w-3xl px-6 py-8 md:px-10">
-          {editing && editor && <ChangeGutter editor={editor} container={content} />}
-          <EditorContent editor={editor} />
+      {editing && !raw && editor && editorStyle === 'blocks' && <BlockEditorUI editor={editor} />}
+      {editing && !raw && <AttachmentBrowser />}
+      {editing && !raw && editor && <TableMenu editor={editor} />}
+      <div className={`min-h-0 flex-1 overflow-y-auto ${editing ? 'cursor-text' : ''}`} onMouseDown={raw ? undefined : focusFromBlank}>
+        <div ref={content} className="relative mx-auto max-w-3xl py-8 pr-6 pl-10 md:px-10">
+          {/* In block style the bars sit left of the drag handles (4–20px from the text). */}
+          {editing && !raw && editor && (
+            <ChangeGutter editor={editor} container={content} offset={editorStyle === 'blocks' ? 28 : 12} />
+          )}
+          {raw && (
+            <textarea
+              autoFocus
+              data-raw-markdown
+              aria-label="Markdown text"
+              spellCheck={false}
+              value={rawText}
+              onChange={(e) => onRawChange(e.target.value)}
+              onKeyDown={onRawKey}
+              style={{ fieldSizing: 'content' } as CSSProperties}
+              className="block min-h-[60vh] w-full resize-none bg-transparent font-mono text-sm leading-6 text-neutral-800 outline-none dark:text-neutral-200"
+            />
+          )}
+          <div hidden={raw}>
+            <EditorContent editor={editor} />
+          </div>
         </div>
       </div>
     </div>

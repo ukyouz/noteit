@@ -15,7 +15,16 @@ const COLORS: Record<ChangeKind, string> = {
  * blue modified, red where lines were removed). Positioned over `container`,
  * which must be `position: relative` and hold the editor.
  */
-export function ChangeGutter({ editor, container }: { editor: Editor; container: RefObject<HTMLElement | null> }) {
+export function ChangeGutter({
+  editor,
+  container,
+  offset = 12,
+}: {
+  editor: Editor
+  container: RefObject<HTMLElement | null>
+  /** How far left of the text the bars sit, in px; clear of anything else there, like drag handles. */
+  offset?: number
+}) {
   const [bars, setBars] = useState<Bar[]>([])
   const [left, setLeft] = useState(0)
 
@@ -39,7 +48,7 @@ export function ChangeGutter({ editor, container }: { editor: Editor; container:
           next.push({ kind: c.kind, top: r.top - origin.top, height: Math.max(r.height, 4) })
         }
       }
-      setLeft(domRect.left - origin.left - 12)
+      setLeft(domRect.left - origin.left - offset)
       setBars(next)
     }
     editor.on('transaction', measure)
@@ -49,7 +58,7 @@ export function ChangeGutter({ editor, container }: { editor: Editor; container:
       editor.off('transaction', measure)
       ro.disconnect()
     }
-  }, [editor, container])
+  }, [editor, container, offset])
 
   return (
     <div aria-hidden className="pointer-events-none absolute inset-y-0" style={{ left }}>
