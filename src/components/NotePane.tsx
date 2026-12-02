@@ -1,4 +1,4 @@
-import { FileCode, FileText, Loader2, Pencil, Save, X } from 'lucide-react'
+import { FileCode, FileText, Loader2, Pencil, Save, Trash2, X } from 'lucide-react'
 import { useEffect } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { isModKey, modLabel } from '../shortcuts'
@@ -109,6 +109,17 @@ export function NotePane() {
           {editing ? <Save size={15} /> : <Pencil size={15} />}
           {editing ? 'Save' : 'Edit'}
         </button>
+        {!editing && (
+          <button
+            type="button"
+            onClick={() => void useApp.getState().deleteNote()}
+            title="Delete note"
+            aria-label="Delete note"
+            className="flex shrink-0 items-center rounded-md p-1.5 text-neutral-500 hover:bg-red-50 hover:text-red-600 dark:text-neutral-400 dark:hover:bg-red-950/50 dark:hover:text-red-400"
+          >
+            <Trash2 size={15} />
+          </button>
+        )}
         {noteLoading && <Loader2 size={14} className="animate-spin text-neutral-400" />}
       </div>
       {/* Keyed by load, not id: a new note's temporary id becomes its real id

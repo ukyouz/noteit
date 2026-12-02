@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { useEffect } from 'react'
+import { isDemoMode } from '../google/config'
 import { useSettings } from '../settings'
 import { useApp } from '../state'
 
@@ -138,6 +139,60 @@ export function DiscardChangesDialog() {
             onClick={() => answer(true)}
           >
             Discard
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function DeleteNoteDialog() {
+  const prompt = useApp((s) => s.deletePrompt)
+  const answer = useApp((s) => s.answerDeletePrompt)
+
+  useEffect(() => {
+    if (!prompt) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      e.preventDefault()
+      answer(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [prompt, answer])
+
+  if (!prompt) return null
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="delete-title"
+      aria-describedby="delete-desc"
+      onMouseDown={(e) => e.target === e.currentTarget && answer(false)}
+    >
+      <div className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl dark:bg-neutral-900">
+        <h2 id="delete-title" className="text-base font-semibold">Delete “{prompt.name}”?</h2>
+        <p id="delete-desc" className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">
+          {isDemoMode
+            ? 'Demo notes can’t be brought back once deleted.'
+            : 'It moves to the trash in Google Drive, where you can restore it.'}
+        </p>
+        <div className="mt-5 flex flex-wrap justify-end gap-2">
+          <button
+            type="button"
+            autoFocus
+            className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800"
+            onClick={() => answer(false)}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="rounded-md bg-red-600 px-3 py-1.5 text-sm text-white hover:bg-red-700"
+            onClick={() => answer(true)}
+          >
+            Delete
           </button>
         </div>
       </div>

@@ -52,6 +52,8 @@ type State = {
   unsavedPrompt: { name: string } | null
   /** Asking whether to throw away unsaved edits when cancelling edit mode. */
   discardPrompt: { name: string } | null
+  /** Asking whether to delete the open note. */
+  deletePrompt: { name: string } | null
 
   boot: () => Promise<void>
   signIn: () => Promise<void>
@@ -79,6 +81,9 @@ type State = {
    */
   cancelEditing: () => Promise<void>
   answerDiscardPrompt: (discard: boolean) => void
+  /** Delete the open note, after asking: to Drive's trash, or gone in the demo. */
+  deleteNote: () => Promise<void>
+  answerDeletePrompt: (confirm: boolean) => void
   markUnsaved: () => void
   /** Queue a save of `markdown` to note `id` (which may no longer be open). */
   save: (id: string, markdown: string, force?: boolean) => Promise<void>
@@ -141,6 +146,7 @@ export function registerEditor(handle: EditorHandle | null) {
 
 let answerPrompt: ((choice: LeaveChoice) => void) | null = null
 let answerDiscard: ((discard: boolean) => void) | null = null
+let answerDelete: ((confirm: boolean) => void) | null = null
 
 /**
  * Before leaving the open note: with unsaved edits, save them (auto save on)
@@ -259,6 +265,7 @@ export const useApp = create<State>((set, get) => ({
   conflict: null,
   unsavedPrompt: null,
   discardPrompt: null,
+  deletePrompt: null,
 
   async boot() {
     if (isDemoMode) {
@@ -466,6 +473,36 @@ export const useApp = create<State>((set, get) => ({
   },
 
   answerDiscardPrompt: (discard) => answerDiscard?.(discard),
+
+  async deleteNote() {
+    const { note, selectedId } = get()
+    if (!note || !selectedId) return
+    const confirmed = await new Promise<boolean>((resolve) => {
+      answerDelete?.(false)
+      answerDelete = resolve
+      set({ deletePrompt: { name: note.name } })
+    })
+    answerDelete = null
+    set({ deletePrompt: null })
+    if (!confirmed || get().selectedId !== selectedId) return
+    // Edits not saved yet go with it.
+    activeEditor?.discard()
+    try {
+      const id = await resolveId(selectedId)
+      await get().store.trashItem(id)
+      noteCache.delete(id)
+      versions.delete(id)
+      set((s) => ({
+        ...removeFromTree(s, selectedId),
+        ...(s.selectedId === selectedId
+          ? { selectedId: null, note: null, editing: false, rawMode: false, saveStatus: 'idle' as SaveStatus, conflict: null }
+          : {}),
+      }))
+    } catch (e) {
+      set({ error: message(e) })
+    }
+  },
+  answerDeletePrompt: (confirm) => answerDelete?.(confirm),
   markUnsaved: () => set({ saveStatus: 'unsaved' }),
 
   save(saveId, markdown, force = false) {

@@ -223,6 +223,14 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
       return files
     },
 
+    async trashItem(id) {
+      await request(`${API}/files/${id}?fields=id`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json; charset=UTF-8' },
+        body: JSON.stringify({ trashed: true }),
+      })
+    },
+
     async moveItem(id, fromFolderId, toFolderId) {
       const params = new URLSearchParams({ addParents: toFolderId, removeParents: fromFolderId, fields: 'id' })
       await request(`${API}/files/${id}?${params}`, {
