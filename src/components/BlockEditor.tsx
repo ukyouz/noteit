@@ -72,6 +72,7 @@ function SelectionMenu({ editor }: { editor: Editor }) {
   return (
     <BubbleMenu
       editor={editor}
+      pluginKey="selectionMenu"
       // Only for selected text: a whole block stays selected after it's
       // dragged, and the menu shouldn't float over it then.
       shouldShow={({ editor, state }) =>

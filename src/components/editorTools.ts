@@ -15,6 +15,7 @@ import {
   Strikethrough,
   type LucideIcon,
 } from 'lucide-react'
+import { openLinkMenu } from './linkRequest'
 
 /**
  * Whether a command can run now. ProseMirror's checks throw, instead of saying
@@ -46,7 +47,7 @@ export const inlineTools: Tool[] = [
   { label: 'Strikethrough', icon: Strikethrough, isActive: (e) => e.isActive('strike'), run: (e) => e.chain().focus().toggleStrike().run() },
   { label: 'Highlight', icon: Highlighter, isActive: (e) => e.isActive('highlight'), run: (e) => e.chain().focus().toggleHighlight().run() },
   { label: 'Inline code', icon: Code, isActive: (e) => e.isActive('code'), run: (e) => e.chain().focus().toggleCode().run() },
-  { label: 'Link', icon: Link, isActive: (e) => e.isActive('link'), run: toggleLink },
+  { label: 'Link', icon: Link, isActive: (e) => e.isActive('link'), run: openLinkMenu },
 ]
 
 /** The list item type around the cursor: to-do items nest like list items. */
@@ -131,14 +132,6 @@ export const listTools: Tool[] = [
   },
 ]
 
-function toggleLink(e: Editor) {
-  if (e.isActive('link')) {
-    e.chain().focus().unsetLink().run()
-    return
-  }
-  const href = window.prompt('Link URL', 'https://')
-  if (href) e.chain().focus().extendMarkRange('link').setLink({ href }).run()
-}
 
 
 /**

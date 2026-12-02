@@ -2,12 +2,15 @@ import type { Editor } from '@tiptap/core'
 import { useEditorState } from '@tiptap/react'
 import { BubbleMenu } from '@tiptap/react/menus'
 import { ExternalLink, Unlink } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { parseAttachmentHref } from '../attachmentPaths'
 import { openAttachment } from '../attachments'
+import { closeLinkRequest, useLinkRequest } from './linkRequest'
 
 /* In edit mode a click on a link only puts the cursor in it; this popup shows
-   its address to change in place, with buttons to open or remove it. */
+   its address to change in place, with buttons to open or remove it. The Link
+   button opens the same popup to add a link to the selected text, or to put
+   an address in at the cursor. */
 
 /** The DOM element of the link around the cursor, to place the popup under it. */
 function linkAt(editor: Editor): HTMLElement | null {
@@ -22,33 +25,99 @@ function openLink(href: string) {
 }
 
 const button =
-  'shrink-0 rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800'
+  'shrink-0 rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 disabled:opacity-30 disabled:hover:bg-transparent dark:hover:bg-neutral-800'
 
 export function LinkMenu({ editor }: { editor: Editor }) {
-  const href = useEditorState({
+  const cursorHref = useEditorState({
     editor,
     selector: ({ editor }) => (editor.isActive('link') ? ((editor.getAttributes('link').href as string) ?? '') : null),
   })
+  const request = useLinkRequest((s) => (s.request?.editor === editor ? s.request : null))
+  const href = request ? request.href : cursorHref
   // The URL being typed, and the link it is for: moving to another link (or
   // out of one) drops an unfinished edit.
-  const [edit, setEdit] = useState<{ of: string; text: string } | null>(null)
+  const [edit, setEdit] = useState<{ of: string | null; text: string } | null>(null)
   const draft = edit && edit.of === href ? edit.text : null
   const setDraft = (text: string | null) => setEdit(text === null || href === null ? null : { of: href, text })
+  const input = useRef<HTMLInputElement>(null)
+
+  // Opened from the Link button: type the address straight away.
+  useEffect(() => {
+    if (!request) return
+    input.current?.focus()
+    input.current?.select()
+  }, [request])
+
+  // Back in the note (a click in it, say) without applying: drop the request.
+  useEffect(() => {
+    const onFocus = () => {
+      if (useLinkRequest.getState().request?.editor === editor) closeLinkRequest()
+    }
+    editor.on('focus', onFocus)
+    return () => {
+      editor.off('focus', onFocus)
+    }
+  }, [editor])
+
+  const close = () => {
+    setDraft(null)
+    const wasRequest = !!useLinkRequest.getState().request
+    closeLinkRequest()
+    if (wasRequest) editor.view.dispatch(editor.state.tr.setMeta('linkMenu', 'hide'))
+  }
 
   const apply = () => {
-    const value = draft?.trim()
-    setDraft(null)
-    if (value) editor.chain().focus().extendMarkRange('link').setLink({ href: value }).run()
-    else editor.commands.focus()
+    const value = (draft ?? href ?? '').trim()
+    const req = useLinkRequest.getState().request
+    close()
+    if (!value) {
+      editor.commands.focus()
+      return
+    }
+    if (!req) {
+      editor.chain().focus().extendMarkRange('link').setLink({ href: value }).run()
+    } else if (req.from === req.to) {
+      // Nothing selected: the address goes in as its own link text.
+      editor
+        .chain()
+        .focus()
+        .insertContentAt(req.from, { type: 'text', text: value, marks: [{ type: 'link', attrs: { href: value } }] })
+        .run()
+    } else {
+      editor.chain().focus().setTextSelection({ from: req.from, to: req.to }).setLink({ href: value }).run()
+    }
+  }
+
+  const remove = () => {
+    const req = useLinkRequest.getState().request
+    close()
+    const chain = editor.chain().focus()
+    if (req) chain.setTextSelection({ from: req.from, to: req.to })
+    chain.extendMarkRange('link').unsetLink().run()
   }
 
   return (
     <BubbleMenu
       editor={editor}
       pluginKey="linkMenu"
-      // Only with the cursor in a link: a selection gets the formatting menu.
-      shouldShow={({ editor, state }) => editor.isEditable && state.selection.empty && editor.isActive('link')}
+      // With the cursor in a link (a selection gets the formatting menu), or
+      // when opened from the Link button.
+      shouldShow={({ editor, state }) =>
+        editor.isEditable &&
+        (useLinkRequest.getState().request?.editor === editor || (state.selection.empty && editor.isActive('link')))
+      }
       getReferencedVirtualElement={() => {
+        const req = useLinkRequest.getState().request
+        if (req?.editor === editor) {
+          // Under the text being linked.
+          const view = editor.view
+          const start = view.coordsAtPos(req.from)
+          const end = view.coordsAtPos(req.to, -1)
+          // Text across lines: from its start to the end of its last line.
+          const right = end.top === start.top ? end.right : start.right
+          const rect = new DOMRect(start.left, start.top, Math.max(right - start.left, 1), end.bottom - start.top)
+          return { getBoundingClientRect: () => rect }
+        }
         const a = linkAt(editor)
         return a ? { getBoundingClientRect: () => a.getBoundingClientRect() } : null
       }}
@@ -64,28 +133,41 @@ export function LinkMenu({ editor }: { editor: Editor }) {
         }}
       >
         <input
+          ref={input}
           aria-label="Link URL"
-          title={href ?? undefined}
+          placeholder="Paste or type a link"
+          title={href || undefined}
           value={draft ?? href ?? ''}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             if (e.key !== 'Escape') return
             e.preventDefault()
-            setDraft(null)
+            // Keep Esc from also cancelling edit mode.
+            e.stopPropagation()
+            close()
             editor.commands.focus()
           }}
-          className="w-64 rounded-md bg-neutral-100 px-2 py-1 text-neutral-800 outline-none focus:ring-1 focus:ring-neutral-300 dark:bg-neutral-800 dark:text-neutral-100 dark:focus:ring-neutral-600"
+          className="w-64 rounded-md bg-neutral-100 px-2 py-1 text-neutral-800 outline-none placeholder:text-neutral-400 focus:ring-1 focus:ring-neutral-300 dark:bg-neutral-800 dark:text-neutral-100 dark:focus:ring-neutral-600"
         />
       </form>
-      <button type="button" title="Open link" aria-label="Open link" onMouseDown={(e) => e.preventDefault()} onClick={() => href && openLink(href)} className={button}>
+      <button
+        type="button"
+        title="Open link"
+        aria-label="Open link"
+        disabled={!href}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => href && openLink(href)}
+        className={button}
+      >
         <ExternalLink size={16} />
       </button>
       <button
         type="button"
         title="Remove link"
         aria-label="Remove link"
+        disabled={!href}
         onMouseDown={(e) => e.preventDefault()}
-        onClick={() => editor.chain().focus().extendMarkRange('link').unsetLink().run()}
+        onClick={remove}
         className={button}
       >
         <Unlink size={16} />
