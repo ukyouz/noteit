@@ -84,6 +84,12 @@ type State = {
   /** Delete the open note, after asking: to Drive's trash, or gone in the demo. */
   deleteNote: () => Promise<void>
   answerDeletePrompt: (confirm: boolean) => void
+  /**
+   * Rename the open note, keeping its extension (".md" is added when `name`
+   * has none). Shown at once, done in the background; false (with an error
+   * shown) when the name can't be used.
+   */
+  renameNote: (name: string) => boolean
   markUnsaved: () => void
   /** Queue a save of `markdown` to note `id` (which may no longer be open). */
   save: (id: string, markdown: string, force?: boolean) => Promise<void>
@@ -503,6 +509,53 @@ export const useApp = create<State>((set, get) => ({
     }
   },
   answerDeletePrompt: (confirm) => answerDelete?.(confirm),
+
+  renameNote(name) {
+    const { note, selectedId, parentOf, children } = get()
+    if (!note || !selectedId) return false
+    const ext = note.name.match(/\.(md|markdown)$/i)?.[0] ?? '.md'
+    const base = name.trim().replace(/\.(md|markdown)$/i, '').trim()
+    const fileName = `${base}${ext}`
+    if (fileName === note.name) return true
+    if (!base || /[/\\]/.test(base)) {
+      set({ error: 'A note name can’t be empty or contain “/” or “\\”.' })
+      return false
+    }
+    const folderId = parentOf[selectedId]
+    const siblings = folderId ? (children[folderId] ?? []) : []
+    // Addresses find notes by name, so two notes in a folder can't share one.
+    if (siblings.some((i) => i.id !== selectedId && !i.isFolder && i.name.toLowerCase() === fileName.toLowerCase())) {
+      set({ error: `There’s already a note called “${fileName}” here.` })
+      return false
+    }
+    const oldName = note.name
+    const show = (id: string, newName: string) =>
+      set((s) => {
+        const parent = s.parentOf[id]
+        const item = parent ? s.children[parent]?.find((i) => i.id === id) : undefined
+        const tree = item ? replaceInTree(s, id, { ...item, name: newName }) : s
+        if (item && parent) tree.children[parent] = [...tree.children[parent]].sort(byFolderThenName)
+        const cached = noteCache.get(id)
+        if (cached) noteCache.set(id, { ...cached, name: newName })
+        return { ...tree, note: s.note?.id === id ? { ...s.note, name: newName } : s.note }
+      })
+
+    // 1. Show the new name right away.
+    show(selectedId, fileName)
+    set((s) => ({ pendingWrites: s.pendingWrites + 1 }))
+
+    // 2. Rename it in storage (it may still be being created).
+    void resolveId(selectedId)
+      .then((id) => get().store.renameItem(id, fileName))
+      .catch(async (e: unknown) => {
+        // Put the old name back, under whichever id the note has by now.
+        const id = await resolveId(selectedId).catch(() => selectedId)
+        show(get().parentOf[id] ? id : selectedId, oldName)
+        set({ error: `Couldn't rename “${oldName}”: ${message(e)}` })
+      })
+      .finally(() => set((s) => ({ pendingWrites: s.pendingWrites - 1 })))
+    return true
+  },
   markUnsaved: () => set({ saveStatus: 'unsaved' }),
 
   save(saveId, markdown, force = false) {

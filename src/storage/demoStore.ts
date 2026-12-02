@@ -101,6 +101,12 @@ export function createDemoStore(): NoteStore {
       await delay()
       if (!entries.delete(id)) throw new Error('Item not found')
     },
+    async renameItem(id, name) {
+      await delay()
+      const e = entries.get(id)
+      if (!e) throw new Error('Item not found')
+      e.name = name
+    },
     async moveItem(id, _from, toFolderId) {
       await delay()
       const e = entries.get(id)

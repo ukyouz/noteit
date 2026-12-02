@@ -1,5 +1,5 @@
 import { FileCode, FileText, Loader2, Pencil, Save, Trash2, X } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { isModKey, modLabel } from '../shortcuts'
 import { useSettings } from '../settings'
@@ -71,10 +71,7 @@ export function NotePane() {
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <div className="flex items-center gap-3 border-b border-neutral-200 px-4 py-2 dark:border-neutral-800">
-        <h2 className="mr-auto min-w-0 truncate text-xs" title={[...path, note.name].join('/')}>
-          {path.length > 0 && <span className="text-neutral-400">{path.join('/')}/</span>}
-          <span className="text-neutral-900 dark:text-neutral-100">{note.name}</span>
-        </h2>
+        <NoteTitle key={note.id} path={path} name={note.name} />
         {/* Edit switches to edit mode; Save saves and switches back to view mode;
             Cancel switches back without saving. */}
         {editing && headerRawSwitch && (
@@ -129,6 +126,69 @@ export function NotePane() {
       {/* Keyed by load, not id: a new note's temporary id becomes its real id
           without remounting the editor (which would drop what was typed). */}
       <NoteEditor key={loadKey} note={note} />
+    </div>
+  )
+}
+
+const NOTE_EXT = /\.(md|markdown)$/i
+
+/** The note's folder path and file name, with a pencil button to rename it in place. */
+function NoteTitle({ path, name }: { path: string[]; name: string }) {
+  // The name being typed (without its extension), while renaming.
+  const [draft, setDraft] = useState<string | null>(null)
+  const ext = name.match(NOTE_EXT)?.[0] ?? ''
+
+  const commit = () => {
+    if (draft === null) return
+    // A name that can't be used keeps the box open to fix it (the error says why).
+    if (useApp.getState().renameNote(draft)) setDraft(null)
+  }
+
+  return (
+    <div className="mr-auto flex min-w-0 items-center gap-1">
+      <h2 className="flex min-w-0 items-center text-xs" title={[...path, name].join('/')}>
+        {path.length > 0 && <span className="shrink-0 text-neutral-400">{path.join('/')}/</span>}
+        {draft === null ? (
+          <span className="truncate text-neutral-900 dark:text-neutral-100">{name}</span>
+        ) : (
+          <span className="flex min-w-0 items-center text-neutral-900 dark:text-neutral-100">
+            <input
+              autoFocus
+              aria-label="Note name"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onFocus={(e) => e.currentTarget.select()}
+              onBlur={commit}
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing) return
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  commit()
+                } else if (e.key === 'Escape') {
+                  // Keep Esc from also cancelling edit mode.
+                  e.preventDefault()
+                  e.stopPropagation()
+                  setDraft(null)
+                }
+              }}
+              style={{ fieldSizing: 'content' } as CSSProperties}
+              className="max-w-80 min-w-16 rounded bg-neutral-100 px-1 py-0.5 outline-none focus:ring-1 focus:ring-teal-600 dark:bg-neutral-800"
+            />
+            <span className="text-neutral-400">{ext}</span>
+          </span>
+        )}
+      </h2>
+      {draft === null && (
+        <button
+          type="button"
+          onClick={() => setDraft(name.replace(NOTE_EXT, ''))}
+          title="Rename note"
+          aria-label="Rename note"
+          className="shrink-0 rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-200"
+        >
+          <Pencil size={12} />
+        </button>
+      )}
     </div>
   )
 }

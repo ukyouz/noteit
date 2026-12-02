@@ -47,6 +47,8 @@ export interface NoteStore {
   createFolder(parentId: string, name: string): Promise<DriveItem>
   /** Move a note to the trash (Drive's, where it can be restored; the demo just drops it). */
   trashItem(id: string): Promise<void>
+  /** Give a note or folder a new name, in the same folder. */
+  renameItem(id: string, name: string): Promise<void>
   /** Move a note or folder from one folder to another. */
   moveItem(id: string, fromFolderId: string, toFolderId: string): Promise<void>
   /**
