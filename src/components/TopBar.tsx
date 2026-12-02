@@ -54,7 +54,7 @@ type Sync = 'saved' | 'unsaved' | 'saving' | 'error'
 const syncLook: Record<Sync, { icon: LucideIcon; label: string; title: string; className: string }> = {
   saved: { icon: CloudCheck, label: 'Saved', title: 'All changes saved', className: 'text-neutral-500' },
   unsaved: { icon: Cloud, label: 'Unsaved changes', title: 'Your latest edits aren’t saved yet', className: 'text-amber-600 dark:text-amber-400' },
-  saving: { icon: CloudUpload, label: 'Saving…', title: 'Saving your changes', className: 'text-blue-600 dark:text-blue-400 animate-pulse' },
+  saving: { icon: CloudUpload, label: 'Saving…', title: 'Saving your changes', className: 'text-teal-700 dark:text-teal-400 animate-pulse' },
   error: { icon: CloudAlert, label: 'Not saved', title: 'Your latest changes couldn’t be saved', className: 'text-red-600 dark:text-red-400' },
 }
 
@@ -223,7 +223,7 @@ function SettingSwitch(props: { id: string; label: string; desc: string; on: boo
         aria-labelledby={`${id}-label`}
         aria-describedby={`${id}-desc`}
         onClick={() => onChange(!on)}
-        className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors ${on ? 'bg-blue-600' : 'bg-neutral-300 dark:bg-neutral-700'}`}
+        className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors ${on ? 'bg-teal-600' : 'bg-neutral-300 dark:bg-neutral-700'}`}
       >
         <span
           className={`absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-4' : ''}`}
@@ -251,7 +251,7 @@ export function Avatar({ account, size = 28 }: { account: Account | null; size?:
   return (
     <span
       style={{ width: size, height: size }}
-      className="flex items-center justify-center rounded-full bg-blue-100 text-xs font-medium text-blue-700 dark:bg-blue-950 dark:text-blue-300"
+      className="flex items-center justify-center rounded-full bg-teal-100 text-xs font-medium text-teal-700 dark:bg-teal-950 dark:text-teal-300"
     >
       {initial}
     </span>
@@ -340,7 +340,8 @@ export function TopBar() {
       >
         <Menu size={18} />
       </button>
-      <div className="flex items-center gap-2 font-semibold">
+      {/* The brand, in the accent color (teal), like the tab icon. */}
+      <div className="flex items-center gap-2 font-semibold text-teal-700 dark:text-teal-400">
         <NotebookPen size={18} />
         <span>noteit</span>
       </div>

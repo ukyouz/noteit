@@ -21,7 +21,7 @@ export function ConflictDialog() {
           <button type="button" className={btn} onClick={() => void resolve('copy')}>Save mine as a copy</button>
           <button
             type="button"
-            className="rounded-md bg-neutral-900 px-3 py-1.5 text-sm text-white hover:bg-neutral-700 dark:bg-neutral-100 dark:text-neutral-900"
+            className="rounded-md bg-teal-600 px-3 py-1.5 text-sm text-white hover:bg-teal-700 dark:bg-teal-600 dark:hover:bg-teal-500"
             onClick={() => void resolve('mine')}
           >
             Keep mine
@@ -79,7 +79,7 @@ export function UnsavedChangesDialog() {
           <button
             type="button"
             autoFocus
-            className="rounded-md bg-neutral-900 px-3 py-1.5 text-sm text-white hover:bg-neutral-700 dark:bg-neutral-100 dark:text-neutral-900"
+            className="rounded-md bg-teal-600 px-3 py-1.5 text-sm text-white hover:bg-teal-700 dark:bg-teal-600 dark:hover:bg-teal-500"
             onClick={() => answer('save')}
           >
             Save

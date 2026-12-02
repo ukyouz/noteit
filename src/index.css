@@ -54,7 +54,7 @@ body {
   color: var(--color-neutral-500);
 }
 .ProseMirror img.ProseMirror-selectednode {
-  outline: 2px solid var(--color-blue-500);
+  outline: 2px solid var(--color-teal-500);
 }
 
 /* Tables: even cell padding (prose drops it on the outer columns), cell
@@ -79,7 +79,7 @@ body {
   content: '';
   position: absolute;
   inset: 0;
-  background: color-mix(in srgb, var(--color-blue-500) 15%, transparent);
+  background: color-mix(in srgb, var(--color-teal-500) 15%, transparent);
   pointer-events: none;
 }
 .ProseMirror .tableWrapper {

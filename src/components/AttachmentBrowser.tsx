@@ -85,7 +85,7 @@ function BrowserDialog({ editor }: { editor: Editor }) {
           </button>
         </div>
         <div className="px-4 pt-3">
-          <label className="flex items-center gap-2 rounded-md border border-neutral-300 px-2.5 py-1.5 focus-within:border-blue-500 dark:border-neutral-700">
+          <label className="flex items-center gap-2 rounded-md border border-neutral-300 px-2.5 py-1.5 focus-within:border-teal-500 dark:border-neutral-700">
             <Search size={15} className="shrink-0 text-neutral-400" />
             <input
               autoFocus
@@ -141,7 +141,7 @@ function BrowserDialog({ editor }: { editor: Editor }) {
               type="button"
               disabled={!picked.length}
               onClick={() => insert(picked)}
-              className="rounded-md bg-neutral-900 px-3 py-1.5 text-sm text-white hover:bg-neutral-700 disabled:opacity-40 dark:bg-neutral-100 dark:text-neutral-900"
+              className="rounded-md bg-teal-600 px-3 py-1.5 text-sm text-white hover:bg-teal-700 disabled:opacity-40 dark:bg-teal-600 dark:hover:bg-teal-500"
             >
               Insert{picked.length > 1 ? ` ${picked.length}` : ''}
             </button>
@@ -162,7 +162,7 @@ function Tile(props: { item: Attachment; picked: boolean; onToggle: () => void; 
         title={`${item.folder ? `${item.folder}/` : ''}${item.name}`}
         onClick={onToggle}
         onDoubleClick={onInsert}
-        className={`relative flex w-full flex-col overflow-hidden rounded-lg border text-left ${picked ? 'border-blue-500 ring-2 ring-blue-500/40' : 'border-neutral-200 hover:border-neutral-400 dark:border-neutral-700 dark:hover:border-neutral-500'}`}
+        className={`relative flex w-full flex-col overflow-hidden rounded-lg border text-left ${picked ? 'border-teal-500 ring-2 ring-teal-500/40' : 'border-neutral-200 hover:border-neutral-400 dark:border-neutral-700 dark:hover:border-neutral-500'}`}
       >
         <span className="flex aspect-[4/3] items-center justify-center bg-neutral-100 dark:bg-neutral-800">
           {item.isImage ? <Thumb href={item.href} /> : <FileIcon size={28} className="text-neutral-400" />}
@@ -174,7 +174,7 @@ function Tile(props: { item: Attachment; picked: boolean; onToggle: () => void; 
           </span>
         </span>
         {picked && (
-          <span className="absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded-full bg-blue-600 text-white">
+          <span className="absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded-full bg-teal-600 text-white">
             <Check size={13} />
           </span>
         )}

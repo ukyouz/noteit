@@ -11,7 +11,7 @@ function Screen({ children }: { children: ReactNode }) {
   )
 }
 
-const primary = 'rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-700 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-300'
+const primary = 'rounded-md bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700 dark:bg-teal-600 dark:hover:bg-teal-500'
 
 /** A name field and button that create a new notes folder in My Drive and open it. */
 export function NewNotesFolderForm({ onDone, autoFocus }: { onDone?: () => void; autoFocus?: boolean }) {
@@ -40,7 +40,7 @@ export function NewNotesFolderForm({ onDone, autoFocus }: { onDone?: () => void;
         autoFocus={autoFocus}
         aria-label="New root folder name"
         placeholder="Folder name"
-        className="min-w-0 flex-1 rounded-md border border-neutral-300 bg-transparent px-2 py-1.5 text-sm outline-none focus:border-blue-500 dark:border-neutral-700"
+        className="min-w-0 flex-1 rounded-md border border-neutral-300 bg-transparent px-2 py-1.5 text-sm outline-none focus:border-teal-500 dark:border-neutral-700"
       />
       <button
         type="submit"
@@ -66,7 +66,7 @@ export function SignInScreen() {
   return (
     <Screen>
       <div>
-        <h1 className="text-2xl font-semibold">noteit</h1>
+        <h1 className="text-2xl font-semibold text-teal-700 dark:text-teal-400">noteit</h1>
         <p className="mt-1 text-neutral-500">Markdown notes, kept in your Google Drive.</p>
       </div>
       <button type="button" className={primary} onClick={() => void signIn()}>
@@ -98,7 +98,7 @@ export function ChooseFolderScreen() {
       {account && (
         <p className="text-sm text-neutral-500">
           Signed in as {account.email}.{' '}
-          <button type="button" className="text-blue-600 hover:underline dark:text-blue-400" onClick={() => void switchAccount()}>
+          <button type="button" className="text-teal-700 hover:underline dark:text-teal-400" onClick={() => void switchAccount()}>
             Use another account
           </button>
         </p>

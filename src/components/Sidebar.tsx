@@ -125,7 +125,7 @@ function useDropTarget(folderId: string, expandOnHover: boolean) {
 // buttons show only their icons (their titles still name them).
 const narrowHidden = 'hidden whitespace-nowrap @[12.5rem]:inline'
 
-const dropHighlight = 'bg-blue-50 ring-1 ring-blue-400 dark:bg-blue-950/50'
+const dropHighlight = 'bg-teal-50 ring-1 ring-teal-400 dark:bg-teal-950/50'
 
 function FileRow({ item, depth }: { item: DriveItem; depth: number }) {
   // A clicked folder takes the highlight from the open note, so only one row shows as selected.
@@ -253,7 +253,7 @@ function NameForm({ creating, depth }: { creating: Creating; depth: number }) {
         onKeyDown={(e) => e.key === 'Escape' && close()}
         placeholder={isFolder ? 'Folder name' : 'Note name'}
         aria-label={isFolder ? 'New folder name' : 'New note name'}
-        className="min-w-0 flex-1 rounded-md border border-neutral-300 bg-transparent px-2 py-0.5 text-sm outline-none focus:border-blue-500 dark:border-neutral-700"
+        className="min-w-0 flex-1 rounded-md border border-neutral-300 bg-transparent px-2 py-0.5 text-sm outline-none focus:border-teal-500 dark:border-neutral-700"
       />
     </form>
   )
