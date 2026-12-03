@@ -65,7 +65,7 @@ export const DetailsMd = Details.extend({
   renderToggleButton: ({ element, isOpen }) => {
     if (!element.firstChild) {
       element.innerHTML =
-        '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 4v16l13-8z"/></svg>'
+        '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5.5 4v16l13-8z"/></svg>'
     }
     element.setAttribute('aria-label', isOpen ? 'Collapse section' : 'Expand section')
   },
