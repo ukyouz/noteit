@@ -5,7 +5,7 @@ import { Sidebar } from './components/Sidebar'
 import { SidebarResizeHandle } from './components/SidebarResizeHandle'
 import { useSettings } from './settings'
 import { TopBar } from './components/TopBar'
-import { ChooseFolderScreen, LoadingScreen, SignInScreen } from './components/Welcome'
+import { ChooseFolderScreen, LoadingScreen, ReconnectScreen, SignInScreen } from './components/Welcome'
 import { isModKey } from './shortcuts'
 import { startNoteLinks } from './noteLinking'
 import { startTags } from './tagIndex'
@@ -67,6 +67,7 @@ export default function App() {
       {mode === 'loading' && <LoadingScreen />}
       {mode === 'signedOut' && <SignInScreen />}
       {mode === 'needsFolder' && <ChooseFolderScreen />}
+      {mode === 'reconnect' && <ReconnectScreen />}
       {mode === 'ready' && <MainLayout />}
       <ConflictDialog />
       <UnsavedChangesDialog />

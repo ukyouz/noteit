@@ -6,6 +6,7 @@ import {
   CloudUpload,
   FolderPlus,
   FolderSync,
+  HardDrive,
   LogOut,
   Menu,
   LayoutList,
@@ -21,6 +22,7 @@ import {
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { Account } from '../google/account'
 import { isDemoMode } from '../google/config'
+import { supportsLocalFolders } from '../localFolder'
 import { useSettings, type EditorStyle } from '../settings'
 import { NewNotesFolderForm } from './Welcome'
 import { useApp } from '../state'
@@ -70,7 +72,8 @@ function SyncStatus() {
   })
   const autoSave = useSettings((s) => s.autoSave)
   const { icon: Icon, label, className } = syncLook[sync]
-  const where = isDemoMode ? 'in this demo' : 'to Google Drive'
+  const source = useApp((s) => s.source)
+  const where = source === 'demo' ? 'in this demo' : source === 'local' ? 'to this computer' : 'to Google Drive'
   let title = syncLook[sync].title
   if (sync === 'saved') title = `${title} ${where}`
   else if (sync === 'unsaved') title = autoSave ? `${title}. They’ll save in a moment.` : `${title}. Press ${saveKey} or click Save.`
@@ -119,6 +122,7 @@ function SettingsMenu() {
   const fullWidth = useSettings((s) => s.fullWidth)
   const setFullWidth = useSettings((s) => s.setFullWidth)
   const trashDays = useSettings((s) => s.trashDays)
+  const source = useApp((s) => s.source)
   const setTrashDays = useSettings((s) => s.setTrashDays)
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -219,7 +223,9 @@ function SettingsMenu() {
             <div>
               <label htmlFor="trash-days" className="text-sm font-medium">Keep deleted notes</label>
               <p id="trash-days-desc" className="mt-0.5 text-xs text-neutral-500">
-                In the workspace's .trash folder, then to Google Drive's trash. Checked when the workspace opens.
+                {source === 'local'
+                  ? "In the workspace's .trash folder, then deleted for good. Checked when the workspace opens."
+                  : "In the workspace's .trash folder, then to Google Drive's trash. Checked when the workspace opens."}
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-1 text-sm">
@@ -297,6 +303,10 @@ export function Avatar({ account, size = 28 }: { account: Account | null; size?:
 }
 
 function AccountMenu() {
+  const source = useApp((s) => s.source)
+  const folder = useApp((s) => s.folder)
+  const openLocalFolder = useApp((s) => s.openLocalFolder)
+  const closeLocalFolder = useApp((s) => s.closeLocalFolder)
   const account = useApp((s) => s.account)
   const chooseFolder = useApp((s) => s.chooseFolder)
   const switchAccount = useApp((s) => s.switchAccount)
@@ -321,13 +331,41 @@ function AccountMenu() {
           setCreating(false)
         }}
         className="flex rounded-full"
-        aria-label="Account menu"
+        aria-label={source === 'drive' ? 'Account menu' : 'Workspace menu'}
         aria-expanded={open}
-        title={account?.email}
+        title={source === 'local' ? folder?.name : account?.email}
       >
-        <Avatar account={account} />
+        {source === 'drive' ? (
+          <Avatar account={account} />
+        ) : (
+          <span className="flex size-7 items-center justify-center rounded-full bg-teal-100 text-teal-700 dark:bg-teal-950 dark:text-teal-300">
+            <HardDrive size={15} />
+          </span>
+        )}
       </button>
-      {open && (
+      {open && source !== 'drive' && (
+        <div className={`${popup} w-64`}>
+          {source === 'local' && (
+            <div className="border-b border-neutral-200 px-2 pt-1.5 pb-2.5 dark:border-neutral-800">
+              <p className="truncate font-medium">{folder?.name}</p>
+              <p className="text-xs text-neutral-500">Folder on this computer</p>
+            </div>
+          )}
+          <div className="pt-1">
+            {supportsLocalFolders && (
+              <button type="button" className={item} onClick={run(openLocalFolder)}>
+                <FolderSync size={15} /> {source === 'local' ? 'Open another folder' : 'Open a folder on this computer'}
+              </button>
+            )}
+            {source === 'local' && (
+              <button type="button" className={item} onClick={run(closeLocalFolder)}>
+                <LogOut size={15} /> {isDemoMode ? 'Back to the demo' : 'Use Google Drive'}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+      {open && source === 'drive' && (
         <div className={`${popup} w-64`}>
           {account && (
             <div className="flex items-center gap-2.5 border-b border-neutral-200 px-2 pt-1.5 pb-2.5 dark:border-neutral-800">
@@ -354,6 +392,11 @@ function AccountMenu() {
                 <FolderPlus size={15} /> New workspace
               </button>
             )}
+            {supportsLocalFolders && (
+              <button type="button" className={item} onClick={run(openLocalFolder)}>
+                <HardDrive size={15} /> Open a folder on this computer
+              </button>
+            )}
             <button type="button" className={item} onClick={run(signOut)}>
               <LogOut size={15} /> Sign out
             </button>
@@ -365,6 +408,7 @@ function AccountMenu() {
 }
 
 export function TopBar() {
+  const source = useApp((s) => s.source)
   const sidebarOpen = useApp((s) => s.sidebarOpen)
   const setSidebarOpen = useApp((s) => s.setSidebarOpen)
 
@@ -385,13 +429,13 @@ export function TopBar() {
       </div>
       <SearchBox />
       <div className="ml-auto flex items-center gap-2">
-        {isDemoMode && (
+        {source === 'demo' && (
           <span className="rounded-md bg-amber-50 px-2 py-0.5 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-300">
             Demo mode
           </span>
         )}
         <SyncStatus />
-        {!isDemoMode && <AccountMenu />}
+        {(source !== 'demo' || supportsLocalFolders) && <AccountMenu />}
         <SettingsMenu />
       </div>
     </header>

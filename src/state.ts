@@ -13,6 +13,8 @@ import { pickFolder, type PickedFolder } from './google/picker'
 import { useSettings } from './settings'
 import { createDemoStore, DEMO_ROOT } from './storage/demoStore'
 import { createDriveStore } from './storage/driveStore'
+import { openLocalStore } from './storage/localStore'
+import { hasPermission, pickLocalFolder } from './localFolder'
 import { ATTACHMENTS_DIR } from './attachmentPaths'
 import { ConflictError, isMarkdownName, type DriveItem, type LoadedNote, type NoteStore, type SaveResult, type TrashedItem } from './storage/types'
 import { rewriteLinks, type LinkMap } from './noteLinks'
@@ -23,7 +25,10 @@ import { isOffline } from './offline'
 const FOLDER_KEY = 'noteit.folder'
 const folderKey = (email: string) => `${FOLDER_KEY}:${email}`
 
-export type Mode = 'loading' | 'signedOut' | 'needsFolder' | 'ready'
+/** 'reconnect': a folder on this computer was open last time, and the browser wants a click to allow it again. */
+export type Mode = 'loading' | 'signedOut' | 'needsFolder' | 'reconnect' | 'ready'
+/** Where the workspace lives: Google Drive, a folder on this computer, or the in-memory demo. */
+export type Source = 'drive' | 'local' | 'demo'
 /** 'offline': the latest save is kept on this device until it can reach storage. */
 export type SaveStatus = 'idle' | 'unsaved' | 'saving' | 'saved' | 'offline' | 'error'
 
@@ -33,6 +38,9 @@ type State = {
   /** Something the user should know that isn't an error, such as a name changed to avoid a clash. */
   notice: string | null
   store: NoteStore
+  source: Source
+  /** The folder on this computer waiting to be allowed again (mode 'reconnect'). */
+  reconnectName: string | null
   /** Signed-in Google account; null in demo mode or when signed out. */
   account: Account | null
   folder: PickedFolder | null
@@ -74,6 +82,12 @@ type State = {
   chooseFolder: () => Promise<void>
   /** Create a new folder at the top of My Drive and use it as the notes folder. */
   createNotesFolder: (name: string) => Promise<void>
+  /** Pick a folder on this computer and open it as the workspace. */
+  openLocalFolder: () => Promise<void>
+  /** Allow the folder from last time again (mode 'reconnect') and open it. */
+  reopenLocalFolder: () => Promise<void>
+  /** Leave the folder on this computer for Google Drive (or the demo). */
+  closeLocalFolder: () => Promise<void>
   /** Switch the workspace to `folder` and remember it for this account. */
   openWorkspace: (folder: PickedFolder) => Promise<void>
   loadFolder: (id: string) => Promise<void>
@@ -326,11 +340,48 @@ const byFolderThenName = (a: DriveItem, b: DriveItem) =>
   Number(b.isFolder) - Number(a.isFolder) ||
   a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
 
+/** The Drive store, or the demo's when no Google client ID is configured. */
+const remoteStore = isDemoMode ? createDemoStore() : createDriveStore(getToken)
+
+/** Open `handle` as the workspace, after what's pending in the current one is saved. */
+async function enterLocalFolder(handle: FileSystemDirectoryHandle) {
+  await settlePendingSaves()
+  const { store, rootId } = await openLocalStore(handle)
+  await offline.keepLocalFolder({ handle })
+  useApp.setState({ store, source: 'local', account: null, reconnectName: null })
+  await useApp.getState().openWorkspace({ id: rootId, name: handle.name })
+}
+
+// In development, open any directory handle (such as the browser's private
+// storage) without the folder picker, which tests can't drive.
+if (import.meta.env.DEV) (window as unknown as { __openLocal: typeof enterLocalFolder }).__openLocal = enterLocalFolder
+
+/** Start with Google Drive (or the demo), as when no local folder is open. */
+async function bootRemote() {
+  const { setState, getState } = useApp
+  setState({ ...emptyWorkspace, store: remoteStore, source: isDemoMode ? 'demo' : 'drive', reconnectName: null, mode: 'loading' })
+  if (isDemoMode) {
+    setState({ folder: DEMO_ROOT, mode: 'ready' })
+    await getState().loadFolder(DEMO_ROOT.id)
+    return
+  }
+  try {
+    await initAuth()
+  } catch (e) {
+    setState({ mode: 'signedOut', error: message(e) })
+    return
+  }
+  if (!hasValidToken()) setState({ mode: 'signedOut' })
+  else await enterAccount()
+}
+
 export const useApp = create<State>((set, get) => ({
   mode: 'loading',
   error: null,
   notice: null,
-  store: isDemoMode ? createDemoStore() : createDriveStore(getToken),
+  store: remoteStore,
+  source: isDemoMode ? 'demo' : 'drive',
+  reconnectName: null,
   account: null,
   folder: null,
   children: {},
@@ -353,19 +404,46 @@ export const useApp = create<State>((set, get) => ({
   discardPrompt: null,
 
   async boot() {
-    if (isDemoMode) {
-      set({ folder: DEMO_ROOT, mode: 'ready' })
-      await get().loadFolder(DEMO_ROOT.id)
-      return
+    const kept = await offline.keptLocalFolder()
+    if (kept) {
+      try {
+        if (await hasPermission(kept.handle, false)) return await enterLocalFolder(kept.handle)
+        set({ mode: 'reconnect', reconnectName: kept.handle.name })
+        return
+      } catch (e) {
+        set({ error: message(e) })
+        await offline.forgetLocalFolder()
+      }
     }
+    await bootRemote()
+  },
+
+  async openLocalFolder() {
+    if (!(await confirmLeave())) return
     try {
-      await initAuth()
+      const handle = await pickLocalFolder()
+      if (handle) await enterLocalFolder(handle)
     } catch (e) {
-      set({ mode: 'signedOut', error: message(e) })
-      return
+      set({ error: message(e) })
     }
-    if (!hasValidToken()) set({ mode: 'signedOut' })
-    else await enterAccount()
+  },
+
+  async reopenLocalFolder() {
+    const kept = await offline.keptLocalFolder()
+    if (!kept) return bootRemote()
+    try {
+      if (await hasPermission(kept.handle, true)) await enterLocalFolder(kept.handle)
+    } catch (e) {
+      set({ error: message(e) })
+    }
+  },
+
+  async closeLocalFolder() {
+    if (get().source === 'local' && !(await confirmLeave())) return
+    await settlePendingSaves()
+    await offline.forgetLocalFolder()
+    forgetNotes()
+    await bootRemote()
   },
 
   async signIn() {
@@ -378,14 +456,14 @@ export const useApp = create<State>((set, get) => ({
   },
 
   async signOut() {
-    if (isDemoMode || !(await confirmLeave())) return
+    if (get().source !== 'drive' || !(await confirmLeave())) return
     await settlePendingSaves()
     gisSignOut()
     set({ ...emptyWorkspace, account: null, mode: 'signedOut' })
   },
 
   async switchAccount() {
-    if (isDemoMode || !(await confirmLeave())) return
+    if (get().source !== 'drive' || !(await confirmLeave())) return
     await settlePendingSaves()
     try {
       await requestToken('select_account')
@@ -398,7 +476,7 @@ export const useApp = create<State>((set, get) => ({
   },
 
   async chooseFolder() {
-    if (isDemoMode || !(await confirmLeave())) return
+    if (get().source !== 'drive' || !(await confirmLeave())) return
     try {
       const folder = await pickFolder(await getToken())
       if (folder) await get().openWorkspace(folder)
@@ -408,7 +486,7 @@ export const useApp = create<State>((set, get) => ({
   },
 
   async createNotesFolder(name) {
-    if (isDemoMode || !(await confirmLeave())) return
+    if (get().source !== 'drive' || !(await confirmLeave())) return
     try {
       const created = await get().store.createFolder('root', name)
       await get().openWorkspace({ id: created.id, name: created.name })

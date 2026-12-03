@@ -1,5 +1,5 @@
-// The app talks to storage only through this interface. Google Drive implements
-// it today; a Firebase-backed metadata layer can wrap it later.
+// The app talks to storage only through this interface. Google Drive and a
+// folder on this computer implement it; a Firebase-backed metadata layer can wrap it later.
 
 export type DriveItem = {
   id: string
@@ -37,6 +37,14 @@ export class ConflictError extends Error {
   }
 }
 
+/** An error from a folder on this computer: never caused by being offline. */
+export class LocalFileError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'LocalFileError'
+  }
+}
+
 export interface NoteStore {
   /** Folders and markdown files directly inside a folder. */
   listChildren(folderId: string): Promise<DriveItem[]>
@@ -63,7 +71,7 @@ export interface NoteStore {
   restoreItem(rootId: string, item: TrashedItem): Promise<string>
   /**
    * Delete for good what went into .trash before `before` (an ISO time): to
-   * Drive's own trash, or gone in the demo. Resolves to how many went.
+   * Drive's own trash, or gone in the demo and a local folder. Resolves to how many went.
    */
   purgeTrash(rootId: string, before: string): Promise<number>
   /** Give a note or folder a new name, in the same folder. */

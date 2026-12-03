@@ -1,5 +1,6 @@
-import { FolderOpen, FolderPlus, Loader2, NotebookPen } from 'lucide-react'
+import { FolderOpen, FolderPlus, HardDrive, Loader2, NotebookPen } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
+import { supportsLocalFolders } from '../localFolder'
 import { useApp } from '../state'
 
 function Screen({ children, iconClassName }: { children: ReactNode; iconClassName?: string }) {
@@ -53,6 +54,45 @@ export function NewNotesFolderForm({ onDone, autoFocus }: { onDone?: () => void;
   )
 }
 
+const link = 'text-sm text-teal-700 hover:underline dark:text-teal-400'
+
+/** A link that opens a folder on this computer as the workspace; nothing where the browser can't. */
+export function LocalFolderLink() {
+  const openLocalFolder = useApp((s) => s.openLocalFolder)
+  if (!supportsLocalFolders) return null
+  return (
+    <button type="button" className={`${link} flex items-center gap-1.5`} onClick={() => void openLocalFolder()}>
+      <HardDrive size={15} /> Open a folder on this computer
+    </button>
+  )
+}
+
+export function ReconnectScreen() {
+  const name = useApp((s) => s.reconnectName)
+  const reopen = useApp((s) => s.reopenLocalFolder)
+  const openLocalFolder = useApp((s) => s.openLocalFolder)
+  const close = useApp((s) => s.closeLocalFolder)
+  return (
+    <Screen iconClassName="text-teal-700 dark:text-teal-400">
+      <div>
+        <h1 className="text-xl font-semibold">Open “{name}” again?</h1>
+        <p className="mt-1 max-w-sm text-neutral-500">Your browser asks before noteit can use a folder on this computer again.</p>
+      </div>
+      <button type="button" className={`${primary} flex items-center gap-2`} onClick={() => void reopen()}>
+        <HardDrive size={16} /> Open “{name}”
+      </button>
+      <div className="flex gap-4">
+        <button type="button" className={link} onClick={() => void openLocalFolder()}>
+          Choose another folder
+        </button>
+        <button type="button" className={link} onClick={() => void close()}>
+          Use Google Drive instead
+        </button>
+      </div>
+    </Screen>
+  )
+}
+
 export function LoadingScreen() {
   return (
     <div className="flex min-h-full items-center justify-center">
@@ -72,6 +112,7 @@ export function SignInScreen() {
       <button type="button" className={primary} onClick={() => void signIn()}>
         Sign in with Google
       </button>
+      <LocalFolderLink />
     </Screen>
   )
 }
@@ -95,6 +136,7 @@ export function ChooseFolderScreen() {
         <p className="mb-2 text-sm text-neutral-500">or start a new folder in My Drive</p>
         <NewNotesFolderForm />
       </div>
+      <LocalFolderLink />
       {account && (
         <p className="text-sm text-neutral-500">
           Signed in as {account.email}.{' '}

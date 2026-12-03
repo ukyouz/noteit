@@ -2,7 +2,7 @@
 // notes and folder lists last seen, and an outbox of saves that couldn't
 // reach storage yet. One small IndexedDB key-value store.
 
-import type { DriveItem, LoadedNote } from './storage/types'
+import { ConflictError, LocalFileError, type DriveItem, type LoadedNote } from './storage/types'
 
 const DB = 'noteit'
 const STORE = 'kv'
@@ -48,4 +48,11 @@ export const outbox = (root: string) => allWith<OutboxEntry>(`outbox:${root}:`)
 export const fromOutbox = (root: string, id: string) => del(`outbox:${root}:${id}`)
 
 /** A request that failed because there's no connection (rather than an answer from storage). */
-export const isOffline = (e: unknown) => !navigator.onLine || e instanceof TypeError
+export const isOffline = (e: unknown) =>
+  !(e instanceof ConflictError || e instanceof LocalFileError) && (!navigator.onLine || e instanceof TypeError)
+
+/** A folder on this computer opened as the workspace, kept so it opens again next time. */
+export type KeptLocalFolder = { handle: FileSystemDirectoryHandle }
+export const keepLocalFolder = (f: KeptLocalFolder) => put('localFolder', f)
+export const keptLocalFolder = () => get<KeptLocalFolder>('localFolder')
+export const forgetLocalFolder = () => del('localFolder')

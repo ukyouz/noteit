@@ -55,6 +55,15 @@ sidebar hides. Each remembers the folder it came from and when it was deleted (a
 `appProperties`). When a workspace opens, anything older than the *Keep deleted notes*
 setting (30 days by default) goes on to Google Drive's own trash.
 
+## Local folders
+
+In Chrome, Edge and other Chromium browsers, **Open a folder on this computer** (on the sign-in screen, or in the account menu) uses a folder on disk as the workspace instead of Drive. Notes are read and saved in place; deleted ones go to the folder's `.trash`, then are deleted for good.
+
+- Safari and Firefox can't write to a folder from a web page, so the option is hidden there.
+- The folder opens again next time; the browser may ask for a click to allow it.
+- Files have no ids of their own, so noteit keeps them in `.noteit/ids.json`. Renames and moves made in noteit keep pins and tags; a note renamed outside noteit counts as a new note.
+- In development, `window.__openLocal(handle)` opens any directory handle, such as `await navigator.storage.getDirectory()`, without the picker.
+
 ## How it works
 
 | Path | What it does |

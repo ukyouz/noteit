@@ -93,7 +93,7 @@ type Settings = {
   setPanelFloating: (open: boolean) => void
   /**
    * Days a deleted note stays in the workspace's .trash folder before it goes
-   * to Drive's own trash, checked when the workspace opens. 30 by default.
+   * to Drive's own trash (deleted for good in a local folder), checked when the workspace opens. 30 by default.
    */
   trashDays: number
   setTrashDays: (days: number) => void

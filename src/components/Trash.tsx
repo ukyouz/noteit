@@ -1,7 +1,6 @@
 import { FileText, Folder, RotateCcw, Trash } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { isDemoMode } from '../google/config'
 import { useSettings } from '../settings'
 import { useApp } from '../state'
 import type { TrashedItem } from '../storage/types'
@@ -70,6 +69,7 @@ function TrashDialog({ onClose }: { onClose: () => void }) {
   const restoreItem = useApp((s) => s.restoreItem)
   const rootId = useApp((s) => s.folder?.id)
   const trashDays = useSettings((s) => s.trashDays)
+  const source = useApp((s) => s.source)
   const origin = useOrigin()
   const [items, setItems] = useState<TrashedItem[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -127,9 +127,11 @@ function TrashDialog({ onClose }: { onClose: () => void }) {
           <Trash size={16} /> Trash
         </h2>
         <p className="mt-1 text-xs text-neutral-500">
-          {isDemoMode
+          {source === 'demo'
             ? 'Deleted demo notes stay here until the page reloads.'
-            : `Kept in the workspace's .trash folder for ${trashDays} ${trashDays === 1 ? 'day' : 'days'}, then moved to Google Drive's trash.`}
+            : source === 'local'
+              ? `Kept in the workspace's .trash folder for ${trashDays} ${trashDays === 1 ? 'day' : 'days'}, then deleted for good.`
+              : `Kept in the workspace's .trash folder for ${trashDays} ${trashDays === 1 ? 'day' : 'days'}, then moved to Google Drive's trash.`}
         </p>
         <div className="mt-3 min-h-16 overflow-y-auto">
           {error ? (
