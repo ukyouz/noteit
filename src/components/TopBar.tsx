@@ -2,6 +2,7 @@ import {
   Cloud,
   CloudAlert,
   CloudCheck,
+  CloudOff,
   CloudUpload,
   FolderPlus,
   FolderSync,
@@ -49,12 +50,13 @@ function useDismiss(ref: RefObject<HTMLElement | null>, open: boolean, close: ()
 const popup =
   'absolute right-0 z-20 mt-2 rounded-lg border border-neutral-200 bg-white p-1 text-sm shadow-lg dark:border-neutral-800 dark:bg-neutral-900'
 
-type Sync = 'saved' | 'unsaved' | 'saving' | 'error'
+type Sync = 'saved' | 'unsaved' | 'saving' | 'offline' | 'error'
 
 const syncLook: Record<Sync, { icon: LucideIcon; label: string; title: string; className: string }> = {
   saved: { icon: CloudCheck, label: 'Saved', title: 'All changes saved', className: 'text-neutral-500' },
   unsaved: { icon: Cloud, label: 'Unsaved changes', title: 'Your latest edits aren’t saved yet', className: 'text-amber-600 dark:text-amber-400' },
   saving: { icon: CloudUpload, label: 'Saving…', title: 'Saving your changes', className: 'text-teal-700 dark:text-teal-400 animate-pulse' },
+  offline: { icon: CloudOff, label: 'Saved on this device', title: 'You’re offline. Your changes are kept on this device and upload when you’re back online', className: 'text-amber-600 dark:text-amber-400' },
   error: { icon: CloudAlert, label: 'Not saved', title: 'Your latest changes couldn’t be saved', className: 'text-red-600 dark:text-red-400' },
 }
 
@@ -63,6 +65,7 @@ function SyncStatus() {
     if (s.saveStatus === 'error' || s.conflict) return 'error'
     if (s.pendingWrites > 0 || s.saveStatus === 'saving') return 'saving'
     if (s.saveStatus === 'unsaved') return 'unsaved'
+    if (s.saveStatus === 'offline' || s.offlineWrites > 0) return 'offline'
     return 'saved'
   })
   const autoSave = useSettings((s) => s.autoSave)

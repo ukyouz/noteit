@@ -1,3 +1,7 @@
+---
+tags: [project/noteit]
+---
+
 # Noteit plan
 
 A **markdown-first** notes app with files stored in your *Google Drive*.

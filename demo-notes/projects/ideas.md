@@ -1,3 +1,8 @@
+---
+tags: [project]
+status: active
+---
+
 # Ideas
 
 1. Tags stored in Firebase

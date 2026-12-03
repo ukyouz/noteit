@@ -1,5 +1,8 @@
 import { useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import {
+  PANEL_DEFAULT_WIDTH,
+  PANEL_MAX_WIDTH,
+  PANEL_MIN_WIDTH,
   SIDEBAR_DEFAULT_WIDTH,
   SIDEBAR_MAX_WIDTH,
   SIDEBAR_MIN_WIDTH,
@@ -8,14 +11,26 @@ import {
 
 const KEY_STEP = 16
 
+type Props = {
+  label: string
+  width: number
+  /** The live width: repeated keys can arrive before a re-render. */
+  read: () => number
+  setWidth: (width: number) => void
+  min: number
+  max: number
+  defaultWidth: number
+  /** The edge it sits on: the right one grows rightwards, the left one leftwards. */
+  edge: 'left' | 'right'
+}
+
 /**
- * Drag handle on the sidebar's right edge (desktop only). Drag to resize,
- * double-click to reset, or focus it and use the arrow keys.
+ * Drag handle on a panel's edge (desktop only). Drag to resize, double-click
+ * to reset, or focus it and use the arrow keys.
  */
-export function SidebarResizeHandle() {
-  const width = useSettings((s) => s.sidebarWidth)
-  const setWidth = useSettings((s) => s.setSidebarWidth)
+function ResizeHandle({ label, width, read, setWidth, min, max, defaultWidth, edge }: Props) {
   const drag = useRef<{ startX: number; startWidth: number } | null>(null)
+  const dir = edge === 'right' ? 1 : -1
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return
@@ -29,7 +44,7 @@ export function SidebarResizeHandle() {
 
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     if (!drag.current) return
-    setWidth(drag.current.startWidth + e.clientX - drag.current.startX)
+    setWidth(drag.current.startWidth + dir * (e.clientX - drag.current.startX))
   }
 
   const endDrag = () => {
@@ -40,12 +55,11 @@ export function SidebarResizeHandle() {
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    // Read the live value: repeated keys can arrive before a re-render.
-    const width = useSettings.getState().sidebarWidth
-    if (e.key === 'ArrowLeft') setWidth(width - KEY_STEP)
-    else if (e.key === 'ArrowRight') setWidth(width + KEY_STEP)
-    else if (e.key === 'Home') setWidth(SIDEBAR_MIN_WIDTH)
-    else if (e.key === 'End') setWidth(SIDEBAR_MAX_WIDTH)
+    const width = read()
+    if (e.key === 'ArrowLeft') setWidth(width - dir * KEY_STEP)
+    else if (e.key === 'ArrowRight') setWidth(width + dir * KEY_STEP)
+    else if (e.key === 'Home') setWidth(min)
+    else if (e.key === 'End') setWidth(max)
     else return
     e.preventDefault()
   }
@@ -54,10 +68,10 @@ export function SidebarResizeHandle() {
     <div
       role="separator"
       aria-orientation="vertical"
-      aria-label="Resize sidebar"
+      aria-label={label}
       aria-valuenow={width}
-      aria-valuemin={SIDEBAR_MIN_WIDTH}
-      aria-valuemax={SIDEBAR_MAX_WIDTH}
+      aria-valuemin={min}
+      aria-valuemax={max}
       tabIndex={0}
       title="Drag to resize · double-click to reset"
       onPointerDown={onPointerDown}
@@ -65,11 +79,47 @@ export function SidebarResizeHandle() {
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
       onLostPointerCapture={endDrag}
-      onDoubleClick={() => setWidth(SIDEBAR_DEFAULT_WIDTH)}
+      onDoubleClick={() => setWidth(defaultWidth)}
       onKeyDown={onKeyDown}
-      className="group absolute inset-y-0 -right-1.5 z-30 hidden w-3 cursor-col-resize touch-none outline-none md:block"
+      className={`group absolute inset-y-0 ${edge === 'right' ? '-right-1.5' : '-left-1.5'} z-30 hidden w-3 cursor-col-resize touch-none outline-none md:block`}
     >
       <div className="mx-auto h-full w-0.5 bg-transparent transition-colors group-hover:bg-sky-500/60 group-focus-visible:bg-sky-500 group-active:bg-sky-500" />
     </div>
+  )
+}
+
+/** On the sidebar's right edge. */
+export function SidebarResizeHandle() {
+  const width = useSettings((s) => s.sidebarWidth)
+  const setWidth = useSettings((s) => s.setSidebarWidth)
+  return (
+    <ResizeHandle
+      label="Resize sidebar"
+      width={width}
+      read={() => useSettings.getState().sidebarWidth}
+      setWidth={setWidth}
+      min={SIDEBAR_MIN_WIDTH}
+      max={SIDEBAR_MAX_WIDTH}
+      defaultWidth={SIDEBAR_DEFAULT_WIDTH}
+      edge="right"
+    />
+  )
+}
+
+/** On the left edge of the tags and attributes panel beside the note. */
+export function PanelResizeHandle() {
+  const width = useSettings((s) => s.panelWidth)
+  const setWidth = useSettings((s) => s.setPanelWidth)
+  return (
+    <ResizeHandle
+      label="Resize tags panel"
+      width={width}
+      read={() => useSettings.getState().panelWidth}
+      setWidth={setWidth}
+      min={PANEL_MIN_WIDTH}
+      max={PANEL_MAX_WIDTH}
+      defaultWidth={PANEL_DEFAULT_WIDTH}
+      edge="left"
+    />
   )
 }

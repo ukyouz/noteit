@@ -5,6 +5,14 @@ const EDITOR_STYLE_KEY = 'noteit.editorStyle'
 const SIDEBAR_WIDTH_KEY = 'noteit.sidebarWidth'
 const ATTACHMENTS_BY_MONTH_KEY = 'noteit.attachmentsByMonth'
 const FULL_WIDTH_KEY = 'noteit.fullWidth'
+const PANEL_WIDTH_KEY = 'noteit.panelWidth'
+const PANEL_OPEN_KEY = 'noteit.panelOpen'
+
+export const PANEL_MIN_WIDTH = 200
+export const PANEL_MAX_WIDTH = 560
+export const PANEL_DEFAULT_WIDTH = 288
+
+const clampPanelWidth = (width: number) => Math.round(Math.min(PANEL_MAX_WIDTH, Math.max(PANEL_MIN_WIDTH, width)))
 
 export const SIDEBAR_MIN_WIDTH = 180
 export const SIDEBAR_MAX_WIDTH = 520
@@ -44,6 +52,12 @@ type Settings = {
   /** Show notes across all the room beside the sidebar, not in a column sized for reading. Off by default. */
   fullWidth: boolean
   setFullWidth: (on: boolean) => void
+  /** Show the panel of tags and attributes beside (or above) the note. On by default. */
+  panelOpen: boolean
+  setPanelOpen: (open: boolean) => void
+  /** Width in px of that panel beside the note, set by dragging its edge. */
+  panelWidth: number
+  setPanelWidth: (width: number) => void
 }
 
 export const useSettings = create<Settings>((set) => ({
@@ -77,5 +91,18 @@ export const useSettings = create<Settings>((set) => ({
     if (fullWidth) localStorage.setItem(FULL_WIDTH_KEY, 'on')
     else localStorage.removeItem(FULL_WIDTH_KEY)
     set({ fullWidth })
+  },
+  panelOpen: localStorage.getItem(PANEL_OPEN_KEY) !== 'off',
+  setPanelOpen(panelOpen) {
+    if (panelOpen) localStorage.removeItem(PANEL_OPEN_KEY)
+    else localStorage.setItem(PANEL_OPEN_KEY, 'off')
+    set({ panelOpen })
+  },
+  panelWidth: clampPanelWidth(Number(localStorage.getItem(PANEL_WIDTH_KEY)) || PANEL_DEFAULT_WIDTH),
+  setPanelWidth(width) {
+    const panelWidth = clampPanelWidth(width)
+    if (panelWidth === PANEL_DEFAULT_WIDTH) localStorage.removeItem(PANEL_WIDTH_KEY)
+    else localStorage.setItem(PANEL_WIDTH_KEY, String(panelWidth))
+    set({ panelWidth })
   },
 }))

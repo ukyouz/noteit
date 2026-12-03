@@ -14,14 +14,18 @@ import { useSettings } from './settings'
 import { createDemoStore, DEMO_ROOT } from './storage/demoStore'
 import { createDriveStore } from './storage/driveStore'
 import { ATTACHMENTS_DIR } from './attachmentPaths'
-import { ConflictError, type DriveItem, type LoadedNote, type NoteStore } from './storage/types'
+import { ConflictError, isMarkdownName, type DriveItem, type LoadedNote, type NoteStore, type SaveResult } from './storage/types'
 import { rewriteLinks, type LinkMap } from './noteLinks'
+import { readNoteIds, sameTag, setEntries, splitFrontmatter, withFront } from './frontmatter'
+import * as offline from './offline'
+import { isOffline } from './offline'
 
 const FOLDER_KEY = 'noteit.folder'
 const folderKey = (email: string) => `${FOLDER_KEY}:${email}`
 
 export type Mode = 'loading' | 'signedOut' | 'needsFolder' | 'ready'
-export type SaveStatus = 'idle' | 'unsaved' | 'saving' | 'saved' | 'error'
+/** 'offline': the latest save is kept on this device until it can reach storage. */
+export type SaveStatus = 'idle' | 'unsaved' | 'saving' | 'saved' | 'offline' | 'error'
 
 type State = {
   mode: Mode
@@ -47,6 +51,8 @@ type State = {
   saveStatus: SaveStatus
   /** Saves and note creations still in flight, including for notes no longer open. */
   pendingWrites: number
+  /** Saves kept on this device (in the outbox) until they can reach storage. */
+  offlineWrites: number
   /** Set when a save hit a newer remote version; holds the local text. */
   conflict: { markdown: string } | null
   /** Asking whether to save edits before leaving the note (auto save off). */
@@ -131,7 +137,7 @@ function savedFolder(email: string): PickedFolder | null {
   }
 }
 
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
+const message = (e: unknown) => (isOffline(e) ? 'You’re offline. Try again once you’re back online.' : e instanceof Error ? e.message : String(e))
 
 const emptyWorkspace = {
   folder: null,
@@ -154,6 +160,8 @@ type EditorHandle = {
   discard: () => void
   /** Pass every link in the editor through `map` (an edit, when editing). */
   relink: (map: LinkMap) => void
+  /** Change the frontmatter the editor holds, after it was changed in storage (not an edit). */
+  patchFront: (change: (front: string) => string) => void
 }
 let activeEditor: EditorHandle | null = null
 export function registerEditor(handle: EditorHandle | null) {
@@ -222,10 +230,22 @@ const snapshot = ({ folder, children, parentOf }: TreeSnapshot): TreeSnapshot =>
 
 // Told when a note or folder has a new name or place in storage, with the tree
 // as it was before, so links to and from the notes involved can follow.
-let pathsChanged: ((before: TreeSnapshot, id: string) => void) | null = null
-export function onPathsChanged(handler: typeof pathsChanged) {
-  pathsChanged = handler
+type PathsHandler = (before: TreeSnapshot, id: string) => void
+const pathHandlers = new Set<PathsHandler>()
+export function onPathsChanged(handler: PathsHandler) {
+  pathHandlers.add(handler)
 }
+const pathsChanged = (before: TreeSnapshot, id: string) => pathHandlers.forEach((h) => h(before, id))
+
+/** How tags (src/tagIndex.ts) follow what happens to notes. */
+export const tagHooks: {
+  /** Note `id` is about to be saved with `after` (it held `before`). */
+  saving?: (id: string, before: string | undefined, after: string) => void
+  /** Why `id` (a note or folder) can't be deleted, or null when it can. */
+  blockDelete?: (id: string) => Promise<string | null>
+  /** Note `id` went to the trash; `markdown` is its text when known. */
+  trashed?: (id: string, markdown: string | undefined) => void
+} = {}
 
 // A walk over all folders already running, shared by concurrent callers.
 let loadingAll: Promise<void> | null = null
@@ -289,6 +309,7 @@ export const useApp = create<State>((set, get) => ({
   rawMode: false,
   saveStatus: 'idle',
   pendingWrites: 0,
+  offlineWrites: 0,
   conflict: null,
   unsavedPrompt: null,
   discardPrompt: null,
@@ -370,7 +391,18 @@ export const useApp = create<State>((set, get) => ({
 
   async loadFolder(id) {
     try {
-      let items = await get().store.listChildren(id)
+      let items: DriveItem[]
+      try {
+        items = await get().store.listChildren(id)
+        void offline.keepFolder(id, items)
+      } catch (e) {
+        // Offline: the list as last seen on this device.
+        const kept = isOffline(e) ? await offline.keptFolder(id) : undefined
+        if (!kept) throw e
+        items = kept
+      }
+      // Folders starting with "." (like .noteit) hold the app's own files.
+      items = items.filter((i) => !(i.isFolder && i.name.startsWith('.')))
       // The root's attachments folder holds uploads, not notes.
       if (id === get().folder?.id) items = items.filter((i) => !(i.isFolder && i.name === ATTACHMENTS_DIR))
       set((s) => ({
@@ -449,7 +481,7 @@ export const useApp = create<State>((set, get) => ({
       realId = await resolveId(item.id)
       // A save in flight means the cached copy is the newest there is.
       if (cached && savingIds.has(realId)) return
-      const note = await get().store.readNote({ ...item, id: realId })
+      const note = await readStored({ ...item, id: realId })
       if (!isCurrent(realId)) return
       const shown = get().note
       if (shown?.id === note.id && shown.version === note.version) return // Cache was current.
@@ -506,6 +538,11 @@ export const useApp = create<State>((set, get) => ({
     const parent = parentOf[itemId]
     const item = parent ? children[parent]?.find((i) => i.id === itemId) : undefined
     if (!item) return false
+    const blocked = await tagHooks.blockDelete?.(itemId).catch((e: unknown) => message(e))
+    if (blocked) {
+      set({ error: blocked })
+      return false
+    }
     const confirmed = await new Promise<boolean>((resolve) => {
       answerDelete?.(false)
       answerDelete = resolve
@@ -524,6 +561,7 @@ export const useApp = create<State>((set, get) => ({
     try {
       const id = await resolveId(itemId)
       await get().store.trashItem(id)
+      if (!item.isFolder) tagHooks.trashed?.(id, noteCache.get(id)?.markdown)
       noteCache.delete(id)
       versions.delete(id)
       const closeNote = holdsOpenNote()
@@ -594,6 +632,8 @@ export const useApp = create<State>((set, get) => ({
   markUnsaved: () => set({ saveStatus: 'unsaved' }),
 
   save(saveId, markdown, force = false) {
+    // What the note held before, for the tags that changed.
+    const before = noteCache.get(saveId)?.markdown ?? (get().note?.id === saveId ? get().note?.markdown : undefined)
     const run = async () => {
       let id: string
       try {
@@ -605,22 +645,59 @@ export const useApp = create<State>((set, get) => ({
       if (base === undefined) return
       const isOpen = () => get().note?.id === id
       if (isOpen()) set({ saveStatus: 'saving' })
+      tagHooks.saving?.(id, before, markdown)
+      let text = markdown
       try {
-        const res = await get().store.saveNote(id, markdown, base, force)
+        let res: SaveResult
+        try {
+          res = await get().store.saveNote(id, text, base, force)
+        } catch (e) {
+          // Only the app writes a tag note's list of notes, so a conflict on
+          // one is merged here: these edits, with the list as stored.
+          if (!(e instanceof ConflictError) || tagOfItem(id, get()) === null) throw e
+          const remote = await get().store.readNote({ id, name: '', isFolder: false })
+          const notes = readNoteIds(splitFrontmatter(remote.markdown).front)
+          const merge = (front: string) => setEntries(front, { notes })
+          text = withFront(text, merge)
+          if (isOpen()) activeEditor?.patchFront(merge)
+          res = await get().store.saveNote(id, text, remote.version)
+        }
         versions.set(id, res.version)
+        const root = get().folder?.id
+        if (root) void offline.fromOutbox(root, id).then(countOffline)
         const cachedNote = noteCache.get(id)
-        if (cachedNote) noteCache.set(id, { ...cachedNote, markdown, version: res.version, modifiedTime: res.modifiedTime })
+        if (cachedNote) {
+          const kept = { ...cachedNote, markdown: text, version: res.version, modifiedTime: res.modifiedTime }
+          noteCache.set(id, kept)
+          void offline.keepNote(kept)
+        }
         const note = get().note
         if (!note || note.id !== id) return
         set({
-          note: { ...note, markdown, version: res.version, modifiedTime: res.modifiedTime },
+          note: { ...note, markdown: text, version: res.version, modifiedTime: res.modifiedTime },
           // Typing during the save leaves the status at 'unsaved'.
           saveStatus: get().saveStatus === 'saving' ? 'saved' : get().saveStatus,
           conflict: null,
         })
       } catch (e) {
-        if (!isOpen()) set({ error: message(e) })
-        else if (e instanceof ConflictError) set({ conflict: { markdown }, saveStatus: 'error' })
+        if (isOffline(e)) {
+          // Keep it on this device; it goes to storage when back online.
+          const root = get().folder?.id
+          const cachedNote = noteCache.get(id)
+          if (root) {
+            await offline.toOutbox(root, {
+              id,
+              name: cachedNote?.name ?? (isOpen() ? get().note?.name : '') ?? '',
+              markdown: text,
+              baseVersion: base,
+              at: Date.now(),
+            })
+            await countOffline()
+          }
+          if (cachedNote) void offline.keepNote({ ...cachedNote, markdown: text })
+          if (isOpen()) set({ saveStatus: get().saveStatus === 'saving' ? 'offline' : get().saveStatus })
+        } else if (!isOpen()) set({ error: message(e) })
+        else if (e instanceof ConflictError) set({ conflict: { markdown: text }, saveStatus: 'error' })
         else set({ error: message(e), saveStatus: 'error' })
       }
     }
@@ -972,3 +1049,163 @@ export async function searchNoteText(query: string, notes: NoteEntry[]): Promise
     return { ...n, ...snippet(markdown, at, q.length) }
   })
 }
+
+/** Resolves once the saves queued so far have finished. */
+export const afterSaves = () => saveChain.then(() => {})
+
+/** Read a note from storage, or (offline) as last seen on this device. */
+async function readStored(item: DriveItem): Promise<LoadedNote> {
+  try {
+    const note = await useApp.getState().store.readNote(item)
+    void offline.keepNote(note)
+    return note
+  } catch (e) {
+    if (!isOffline(e)) throw e
+    const kept = await offline.keptNote(item.id)
+    if (!kept) throw new Error('This note isn’t available offline. Notes opened before are.')
+    return kept
+  }
+}
+
+/** A note's text as last seen this session, or read from storage. */
+export async function readNoteCached(item: DriveItem): Promise<LoadedNote> {
+  const cached = noteCache.get(item.id)
+  if (cached) return cached
+  const note = await readStored(item)
+  noteCache.set(note.id, note)
+  if (!versions.has(note.id)) versions.set(note.id, note.version)
+  return note
+}
+
+async function countOffline() {
+  const root = useApp.getState().folder?.id
+  useApp.setState({ offlineWrites: root ? (await offline.outbox(root)).length : 0 })
+}
+
+/** Send saves kept on this device to storage, oldest first; stops while still offline. */
+export async function flushOutbox(): Promise<void> {
+  const root = useApp.getState().folder?.id
+  if (!root || !navigator.onLine) return
+  for (const e of (await offline.outbox(root)).sort((a, b) => a.at - b.at)) {
+    const step = saveChain.then(() => uploadKept(root, e))
+    saveChain = step.then(
+      () => {},
+      () => {},
+    )
+    if (!(await step)) break
+  }
+  await countOffline()
+}
+
+/** One outbox save to storage; false when it has to wait (offline, or an error to retry). */
+async function uploadKept(root: string, e: offline.OutboxEntry): Promise<boolean> {
+  const { store } = useApp.getState()
+  try {
+    const res = await store.saveNote(e.id, e.markdown, versions.get(e.id) ?? e.baseVersion)
+    versions.set(e.id, res.version)
+    const cached = noteCache.get(e.id)
+    if (cached) noteCache.set(e.id, { ...cached, markdown: e.markdown, version: res.version, modifiedTime: res.modifiedTime })
+    const s = useApp.getState()
+    if (s.note?.id === e.id) {
+      useApp.setState({
+        note: { ...s.note, markdown: e.markdown, version: res.version, modifiedTime: res.modifiedTime },
+        saveStatus: s.saveStatus === 'offline' ? 'saved' : s.saveStatus,
+      })
+    }
+  } catch (err) {
+    if (isOffline(err)) return false
+    const s = useApp.getState()
+    if (!(err instanceof ConflictError)) {
+      useApp.setState({ error: `Couldn't upload the offline edits to “${e.name}”: ${message(err)}` })
+      return false
+    }
+    if (s.note?.id === e.id) {
+      // The open note: the usual choice between the two versions.
+      useApp.setState({ conflict: { markdown: e.markdown }, saveStatus: 'error' })
+    } else {
+      const title = e.name.replace(/\.(md|markdown)$/i, '') || 'Note'
+      const folderId = s.parentOf[e.id] ?? root
+      await store.createNote(folderId, `${title} (conflict copy).md`, e.markdown)
+      await s.loadFolder(folderId)
+      useApp.setState({
+        error: `“${title}” changed on another device while you were offline. Your offline edits are in “${title} (conflict copy)”.`,
+      })
+    }
+  }
+  await offline.fromOutbox(root, e.id)
+  return true
+}
+
+/**
+ * Change a note's frontmatter in storage (read fresh, written with its
+ * version, retried on a conflict), on the save queue. The open note follows:
+ * its text in view mode, the editor's frontmatter while editing. Resolves
+ * whether anything changed; throws when the write fails (offline included).
+ */
+export function patchFront(id: string, change: (front: string) => string): Promise<boolean> {
+  const run = async () => {
+    const { store } = useApp.getState()
+    for (let attempt = 0; ; attempt++) {
+      const note = await store.readNote({ id, name: '', isFolder: false })
+      const next = withFront(note.markdown, change)
+      if (next === note.markdown) return false
+      let res: SaveResult
+      try {
+        res = await store.saveNote(id, next, note.version)
+      } catch (e) {
+        if (e instanceof ConflictError && attempt < 3) continue
+        throw e
+      }
+      versions.set(id, res.version)
+      const kept = { ...(noteCache.get(id) ?? note), markdown: next, version: res.version, modifiedTime: res.modifiedTime }
+      if (noteCache.has(id)) noteCache.set(id, kept)
+      void offline.keepNote(kept)
+      const s = useApp.getState()
+      if (s.note?.id === id) {
+        useApp.setState({ note: { ...s.note, markdown: next, version: res.version, modifiedTime: res.modifiedTime } })
+        if (s.editing) activeEditor?.patchFront(change)
+      }
+      return true
+    }
+  }
+  useApp.setState((s) => ({ pendingWrites: s.pendingWrites + 1 }))
+  const step = saveChain.then(run)
+  saveChain = step.then(
+    () => {},
+    () => {},
+  )
+  return step.finally(() => useApp.setState((s) => ({ pendingWrites: s.pendingWrites - 1 })))
+}
+
+/** The folder at the top of the notes folder that holds tag notes. */
+export const TAGS_DIR = 'tags'
+
+/** The tag a tag note stands for (its path under tags/, without .md), or null for any other item. */
+export function tagOfItem(id: string, s: TreeSnapshot): string | null {
+  const parent = s.parentOf[id]
+  const item = parent ? s.children[parent]?.find((i) => i.id === id) : undefined
+  if (!item || item.isFolder || !isMarkdownName(item.name)) return null
+  const path = pathOf(id, s)
+  if (path[0]?.toLowerCase() !== TAGS_DIR) return null
+  return [...path.slice(1), item.name.replace(/\.(md|markdown)$/i, '')].join('/')
+}
+
+/** Every tag note in the loaded folders, with its tag. */
+export function tagNotes(s: TreeSnapshot): { item: DriveItem; tag: string }[] {
+  const tagsFolder = s.folder ? s.children[s.folder.id]?.find((i) => i.isFolder && i.name.toLowerCase() === TAGS_DIR) : undefined
+  if (!tagsFolder) return []
+  const out: { item: DriveItem; tag: string }[] = []
+  const walk = (folderId: string, path: string[]) => {
+    for (const i of s.children[folderId] ?? []) {
+      if (i.isFolder) walk(i.id, [...path, i.name])
+      else if (isMarkdownName(i.name)) out.push({ item: i, tag: [...path, i.name.replace(/\.(md|markdown)$/i, '')].join('/') })
+    }
+  }
+  walk(tagsFolder.id, [])
+  return out
+}
+
+export const findTagNote = (tag: string, s: TreeSnapshot) => tagNotes(s).find((t) => sameTag(t.tag, tag))?.item
+
+/** Whether a note is in the loaded folders (not deleted). */
+export const inTree = (id: string, s: Pick<State, 'parentOf'>) => !!s.parentOf[id]

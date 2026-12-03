@@ -1,4 +1,4 @@
-import { FileCode, FileText, Loader2, Pencil, Save, X } from 'lucide-react'
+import { FileCode, FileText, Loader2, PanelRightClose, PanelRightOpen, Pencil, Save, X } from 'lucide-react'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { isModKey, modLabel } from '../shortcuts'
@@ -20,6 +20,8 @@ export function NotePane() {
   const setRawMode = useApp((s) => s.setRawMode)
   // The toolbar has its own Markdown switch; block style has no toolbar, so it goes here.
   const headerRawSwitch = useSettings((s) => s.editorStyle === 'blocks')
+  const panelOpen = useSettings((s) => s.panelOpen)
+  const setPanelOpen = useSettings((s) => s.setPanelOpen)
   const path = useApp(useShallow((s) => (s.note ? pathOf(s.note.id, s) : [])))
   const hasNote = !!note
 
@@ -107,6 +109,16 @@ export function NotePane() {
         >
           {editing ? <Save size={15} /> : <Pencil size={15} />}
           {editing ? 'Save' : 'Edit'}
+        </button>
+        <button
+          type="button"
+          onClick={() => setPanelOpen(!panelOpen)}
+          aria-pressed={panelOpen}
+          title={panelOpen ? 'Hide tags and attributes' : 'Show tags and attributes'}
+          aria-label={panelOpen ? 'Hide tags and attributes' : 'Show tags and attributes'}
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+        >
+          {panelOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
         </button>
         {noteLoading && <Loader2 size={14} className="animate-spin text-neutral-400" />}
       </div>

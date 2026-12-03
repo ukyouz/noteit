@@ -46,7 +46,11 @@ function seed(): Entry[] {
 export function createDemoStore(): NoteStore {
   const entries = new Map<string, Entry>(seed().map((e) => [e.id, e]))
   const attachments = new Map<string, { file: Blob; modifiedTime: string }>()
-  const delay = () => new Promise((r) => setTimeout(r, 120))
+  // Like Drive, nothing goes through while the browser is offline.
+  const delay = async () => {
+    await new Promise((r) => setTimeout(r, 120))
+    if (!navigator.onLine) throw new TypeError('Failed to fetch')
+  }
   const toItem = ({ id, name, isFolder, modifiedTime }: Entry): DriveItem => ({
     id,
     name,
@@ -126,6 +130,10 @@ export function createDemoStore(): NoteStore {
       e.parent = toFolderId
     },
     async writeAttachment(rootId, path, file) {
+      await delay()
+      attachments.set([rootId, ...path].join('/'), { file, modifiedTime: new Date().toISOString() })
+    },
+    async putFile(rootId, path, file) {
       await delay()
       attachments.set([rootId, ...path].join('/'), { file, modifiedTime: new Date().toISOString() })
     },

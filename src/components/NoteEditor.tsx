@@ -14,7 +14,8 @@ import { linkIconType } from '../attachmentPaths'
 import { noteIdFromTitle, parseNoteHref, type LinkMap } from '../noteLinks'
 import { useSettings } from '../settings'
 import { isModKey } from '../shortcuts'
-import { registerEditor, useApp } from '../state'
+import { splitFrontmatter, withFront } from '../frontmatter'
+import { registerEditor, tagOfItem, useApp } from '../state'
 import type { LoadedNote } from '../storage/types'
 import { AttachmentBrowser } from './AttachmentBrowser'
 import { Backlinks } from './Backlinks'
@@ -34,6 +35,9 @@ import { TableMenu } from './TableMenu'
 import { TabKeys } from './tabKeys'
 import { SubscriptMd, SuperscriptMd } from './subSup'
 import { Toolbar } from './Toolbar'
+import { TagBar } from './TagBar'
+import { TagNotes } from './TagNotes'
+import { PanelResizeHandle } from './SidebarResizeHandle'
 import { FindBar } from './FindBar'
 import { SearchReplace } from './searchReplace'
 
@@ -91,6 +95,14 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
   const dirty = useRef(false)
   const timer = useRef<number | undefined>(undefined)
   const content = useRef<HTMLDivElement>(null)
+  // The frontmatter (tags and fields) is kept apart from the text in the editor
+  // and put back on save, so the editor neither shows nor rewrites it.
+  const [front, setFront] = useState(() => splitFrontmatter(note.markdown).front)
+  const frontRef = useRef(front)
+  const isTagNote = useApp((s) => tagOfItem(note.id, s) !== null)
+  const side = useWide()
+  const panelOpen = useSettings((s) => s.panelOpen)
+  const panelWidth = useSettings((s) => s.panelWidth)
   /** The find bar: closed, find only, or opened for replacing. */
   const [find, setFind] = useState<null | { mode: 'find' | 'replace'; at: number }>(null)
 
@@ -128,7 +140,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
             : '',
       }),
     ],
-    content: note.markdown,
+    content: splitFrontmatter(note.markdown).body,
     contentType: 'markdown',
     editable: false,
     editorProps: {
@@ -162,7 +174,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
     if (!dirty.current || !editor) return
     dirty.current = false
     // Edits made as markdown text save exactly as typed, not as the editor would rewrite them.
-    const markdown = rawEdits.current ?? editor.getMarkdown()
+    const markdown = rawEdits.current ?? frontRef.current + editor.getMarkdown()
     rawEdits.current = null
     void save(note.id, markdown)
   }, [editor, note.id, save])
@@ -220,18 +232,49 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
     if (raw) {
       const saved = useApp.getState().note
       const text =
-        rawEdits.current ?? (dirty.current ? editor.getMarkdown() : saved?.id === note.id ? saved.markdown : note.markdown)
+        rawEdits.current ??
+        (dirty.current ? frontRef.current + editor.getMarkdown() : saved?.id === note.id ? saved.markdown : note.markdown)
       rawStart.current = text
       setRawText(text)
       return () => {
         const edited = rawEdits.current
         if (edited !== null && edited !== rawStart.current) {
-          editor.commands.setContent(edited, { contentType: 'markdown', emitUpdate: false })
+          const parts = splitFrontmatter(edited)
+          frontRef.current = parts.front
+          setFront(parts.front)
+          editor.commands.setContent(parts.body, { contentType: 'markdown', emitUpdate: false })
           repairDocument(editor)
         }
       }
     }
   }, [editor, raw, note])
+
+  // Tags and field values changed in the tag bar: an edit, like typing.
+  const onFrontChange = (next: string) => {
+    frontRef.current = next
+    setFront(next)
+    if (rawEdits.current !== null) rawEdits.current = withFront(rawEdits.current, () => next)
+    dirty.current = true
+    markUnsaved()
+    window.clearTimeout(timer.current)
+    if (useSettings.getState().autoSave) {
+      timer.current = window.setTimeout(() => flushRef.current(), AUTOSAVE_MS)
+    }
+  }
+
+  // The note's stored text can change while it's shown (a tag note's list of
+  // notes, updated in the background); show its new frontmatter. Only when the
+  // stored text changes: leaving edit mode must keep the edits on screen while
+  // they upload. While editing, patchFront brings such changes in.
+  const storedText = useRef(note.markdown)
+  useEffect(() => {
+    if (note.markdown === storedText.current) return
+    storedText.current = note.markdown
+    if (editing || dirty.current) return
+    const next = splitFrontmatter(note.markdown).front
+    frontRef.current = next
+    setFront(next)
+  }, [note.markdown, editing])
 
   const onRawChange = (text: string) => {
     setRawText(text)
@@ -264,6 +307,17 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
         dirty.current = false
       },
       relink: (map) => relinkRef.current(map),
+      patchFront: (change) => {
+        const next = change(frontRef.current)
+        if (next !== frontRef.current) {
+          frontRef.current = next
+          setFront(next)
+        }
+        if (rawEdits.current !== null) {
+          rawEdits.current = withFront(rawEdits.current, change)
+          setRawText(rawEdits.current)
+        }
+      },
     })
     return () => {
       registerEditor(null)
@@ -320,6 +374,8 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
     if (!editing || !editor || e.button !== 0) return
     const dom = editor.view.dom
     if (dom.contains(e.target as Node)) return
+    // The tag bar's own boxes and buttons.
+    if ((e.target as Element).closest?.('[data-tagbar]')) return
     // Leave the scrollbar alone.
     const area = e.currentTarget
     if (e.clientX - area.getBoundingClientRect().left >= area.clientWidth) return
@@ -366,7 +422,8 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
         />
       )}
       <div className={`min-h-0 flex-1 overflow-y-auto ${editing ? 'cursor-text' : ''}`} onMouseDown={raw ? undefined : focusFromBlank}>
-        <div ref={content} className={`relative mx-auto flex min-h-full flex-col py-8 pr-6 pl-14 md:pr-10 ${fullWidth ? '' : 'max-w-3xl'}`}>
+        <div className="flex min-h-full">
+        <div ref={content} className={`relative mx-auto flex min-w-0 flex-1 flex-col py-8 pr-6 pl-14 md:pr-10 ${fullWidth ? '' : 'max-w-3xl'}`}>
           {/* The bars (3px wide, 44–47px left of the text) sit as far left of block
               style's drag grip dots (19–25px) as the dots sit from the text, and
               at the same spot in toolbar style so switching styles doesn't move
@@ -387,9 +444,11 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
               className="block min-h-[60vh] w-full resize-none bg-transparent font-mono text-sm leading-6 text-neutral-800 outline-none dark:text-neutral-200"
             />
           )}
+          {!raw && !side && panelOpen && <TagBar noteId={note.id} front={front} editing={editing} onChange={onFrontChange} />}
           <div hidden={raw}>
             <EditorContent editor={editor} />
           </div>
+          {!editing && isTagNote && <TagNotes noteId={note.id} front={front} />}
           {/* At the bottom of the pane under a short note (the column fills the pane's height). */}
           {!editing && (
             <div className="mt-auto pt-12">
@@ -397,8 +456,35 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
             </div>
           )}
         </div>
+        {/* Wide panes: tags and attributes in a column beside the note, staying in view. */}
+        {side && panelOpen && !raw && (front || editing || isTagNote) && (
+          <aside
+            data-tagbar
+            aria-label="Tags and attributes"
+            style={{ width: panelWidth }}
+            className="relative shrink-0 border-l border-neutral-200 dark:border-neutral-800"
+          >
+            <PanelResizeHandle />
+            <div className="sticky top-0 py-8 pr-6 pl-5">
+              <TagBar noteId={note.id} front={front} editing={editing} onChange={onFrontChange} side />
+            </div>
+          </aside>
+        )}
+        </div>
       </div>
       </div>
     </div>
   )
+}
+
+/** Whether the window is wide enough for the tags column beside the note. */
+function useWide(query = '(min-width: 1280px)') {
+  const [wide, setWide] = useState(() => window.matchMedia(query).matches)
+  useEffect(() => {
+    const m = window.matchMedia(query)
+    const update = () => setWide(m.matches)
+    m.addEventListener('change', update)
+    return () => m.removeEventListener('change', update)
+  }, [query])
+  return wide
 }

@@ -176,6 +176,17 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
       })
     },
 
+    async putFile(rootId, path, file) {
+      const parent = await resolveFolder(rootId, path.slice(0, -1), true)
+      const id = parent && (await findChild(parent, path[path.length - 1], false))
+      if (!id) return this.writeAttachment(rootId, path, file)
+      await request(`${UPLOAD}/files/${id}?uploadType=media&fields=id`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': file.type || 'application/octet-stream' },
+        body: file,
+      })
+    },
+
     async readAttachment(rootId, path) {
       const missing = () => new Error(`Attachment not found: ${path.join('/')}`)
       const parent = await resolveFolder(rootId, path.slice(0, -1), false)

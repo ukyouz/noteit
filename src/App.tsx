@@ -8,6 +8,7 @@ import { TopBar } from './components/TopBar'
 import { ChooseFolderScreen, LoadingScreen, SignInScreen } from './components/Welcome'
 import { isModKey } from './shortcuts'
 import { startNoteLinks } from './noteLinking'
+import { startTags } from './tagIndex'
 import { startNoteUrl } from './noteUrl'
 import { useApp } from './state'
 
@@ -46,6 +47,7 @@ export default function App() {
     // Before booting, so it sees the notes folder load and opens the note in the address.
     startNoteUrl()
     startNoteLinks()
+    startTags()
     void boot()
   }, [boot])
 

@@ -62,6 +62,8 @@ export interface NoteStore {
    * name), creating missing folders.
    */
   writeAttachment(rootId: string, path: string[], file: Blob): Promise<void>
+  /** Store a file under the root folder at `path`, replacing the file already there. */
+  putFile(rootId: string, path: string[], file: Blob): Promise<void>
   /** Read a file written by writeAttachment (or placed at that path). */
   readAttachment(rootId: string, path: string[]): Promise<Blob>
   /** Every file under the root's `dir` folder and its subfolders; empty if there is none. */
