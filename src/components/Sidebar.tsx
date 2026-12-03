@@ -403,7 +403,8 @@ function PinnedSection() {
         useSidebarUi.getState().setDrag(null)
         if (canPin(id)) placePin(id, null)
       }}
-      className={`relative flex flex-col rounded-md border border-dashed pb-1 ${over ? 'border-teal-400 bg-teal-50/50 dark:bg-teal-950/30' : dragging ? 'border-teal-400' : 'border-neutral-200 dark:border-neutral-800'}`}
+      // A dashed outline only while dragging; otherwise just a line under it, above the tree.
+      className={`relative flex flex-col border pb-1 ${dragging || over ? 'rounded-md border-dashed border-teal-400' : 'border-transparent border-b-neutral-200 dark:border-b-neutral-800'} ${over ? 'bg-teal-50/50 dark:bg-teal-950/30' : ''}`}
     >
       <h2 className="flex items-center gap-1.5 px-2 py-1 text-xs text-neutral-500">
         <Pin size={12} className="shrink-0" /> Pinned
