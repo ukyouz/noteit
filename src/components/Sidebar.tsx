@@ -10,13 +10,14 @@ import {
   Pin,
   PinOff,
   Plus,
+  Tag,
   Trash2,
 } from 'lucide-react'
 import { useEffect, useRef, useState, type DragEvent, type FormEvent, type RefObject } from 'react'
 import { create } from 'zustand'
 import { usePins, type PinnedItem } from '../pins'
 import { TrashButton } from './Trash'
-import { TEMP_PREFIX, useApp } from '../state'
+import { TAGS_DIR, TEMP_PREFIX, useApp } from '../state'
 import type { DriveItem } from '../storage/types'
 
 type Creating = { parentId: string; kind: 'note' | 'folder' }
@@ -287,6 +288,10 @@ function FileRow({ item, depth }: { item: DriveItem; depth: number }) {
 function FolderRow({ item, depth }: { item: DriveItem; depth: number }) {
   const open = useApp((s) => !!s.expanded[item.id])
   const toggle = useApp((s) => s.toggleFolder)
+  // The tags folder at the top of the notes folder shows a tag instead.
+  const isTags = useApp(
+    (s) => item.name.toLowerCase() === TAGS_DIR && !!s.folder && !!s.children[s.folder.id]?.some((i) => i.id === item.id),
+  )
   const dragging = useSidebarUi((s) => s.dragId === item.id)
   const active = useSidebarUi((s) => s.activeFolderId === item.id)
   const { isOver, props } = useDropTarget(item.id, true)
@@ -321,7 +326,13 @@ function FolderRow({ item, depth }: { item: DriveItem; depth: number }) {
           data-folder-name
           className="flex min-w-0 flex-1 items-center gap-1.5 py-1 text-left text-sm"
         >
-          {open ? <FolderOpen size={15} className="shrink-0" /> : <Folder size={15} className="shrink-0" />}
+          {isTags ? (
+            <Tag size={15} className="shrink-0" />
+          ) : open ? (
+            <FolderOpen size={15} className="shrink-0" />
+          ) : (
+            <Folder size={15} className="shrink-0" />
+          )}
           <span className="truncate">{item.name}</span>
         </button>
       </div>
