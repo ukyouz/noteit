@@ -7,13 +7,16 @@ import {
   FolderOpen,
   FolderPlus,
   HardDrive,
+  MoreHorizontal,
   Pin,
   PinOff,
   Plus,
   Tag,
   Trash2,
+  type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useRef, useState, type DragEvent, type FormEvent, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode, useId, type MouseEvent as ReactMouseEvent, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
 import { create } from 'zustand'
 import { usePins, type PinnedItem } from '../pins'
 import { TrashButton } from './Trash'
@@ -21,6 +24,8 @@ import { TAGS_DIR, TEMP_PREFIX, useApp } from '../state'
 import type { DriveItem } from '../storage/types'
 
 type Creating = { parentId: string; kind: 'note' | 'folder' }
+/** The open context menu: where it is and the row it's for (null: the empty space, i.e. the top level). */
+type Menu = { x: number; y: number; id: string | null }
 
 // Sidebar-only UI state: the active folder, the name form being shown, and
 // drag and drop.
@@ -30,15 +35,29 @@ const useSidebarUi = create<{
   creating: Creating | null
   dragId: string | null
   overId: string | null
+  menu: Menu | null
+  /** The row whose actions show in a sheet from the bottom (the swiped row's "…"). */
+  sheetId: string | null
+  setSheet: (id: string | null) => void
+  /** The row swiped open to show its actions (phones). */
+  swipedId: string | null
+  setSwiped: (id: string | null) => void
   setActiveFolder: (id: string | null) => void
   setCreating: (c: Creating | null) => void
   setDrag: (dragId: string | null) => void
   setOver: (overId: string | null) => void
+  setMenu: (menu: Menu | null) => void
 }>((set) => ({
   activeFolderId: null,
   creating: null,
   dragId: null,
   overId: null,
+  menu: null,
+  setMenu: (menu) => set({ menu }),
+  sheetId: null,
+  setSheet: (sheetId) => set({ sheetId }),
+  swipedId: null,
+  setSwiped: (swipedId) => set({ swipedId }),
   setActiveFolder: (activeFolderId) => set({ activeFolderId }),
   setCreating: (creating) => set({ creating }),
   setDrag: (dragId) => set({ dragId, overId: null }),
@@ -110,8 +129,7 @@ function targetFolder(): string | null {
 }
 
 /** Open the name form for a new note or folder in the target folder, opening it first if needed. */
-function startCreating(kind: Creating['kind']) {
-  const parentId = targetFolder()
+function startCreating(kind: Creating['kind'], parentId = targetFolder()) {
   if (!parentId) return
   const app = useApp.getState()
   if (parentId !== app.folder?.id && !app.expanded[parentId]) app.toggleFolder(parentId)
@@ -136,7 +154,10 @@ function findItem(id: string | null): DriveItem | undefined {
 
 async function deleteSelected() {
   const id = selectedItemId()
-  if (!id) return
+  if (id) await deleteById(id)
+}
+
+async function deleteById(id: string) {
   const deleted = await useApp.getState().deleteItem(id)
   const ui = useSidebarUi.getState()
   if (deleted) usePins.getState().unpin(id)
@@ -194,6 +215,330 @@ function useDeleteKey(nav: RefObject<HTMLElement | null>) {
       window.removeEventListener('keydown', onKey)
     }
   }, [nav])
+}
+
+/** A touch anywhere but the swiped-open row closes it. */
+function useCloseSwipe() {
+  const swiped = useSidebarUi((s) => s.swipedId)
+  useEffect(() => {
+    if (!swiped) return
+    const onDown = (e: PointerEvent) => {
+      if (!(e.target as Element).closest?.(`[data-swipe-row="${CSS.escape(swiped)}"]`)) useSidebarUi.getState().setSwiped(null)
+    }
+    window.addEventListener('pointerdown', onDown, true)
+    return () => window.removeEventListener('pointerdown', onDown, true)
+  }, [swiped])
+}
+
+/** The kind of pointer that last went down: touch screens don't get the context menu (rows swipe instead). */
+let lastPointer = 'mouse'
+window.addEventListener('pointerdown', (e) => (lastPointer = e.pointerType), true)
+
+/** Opens the context menu for a row (null: the top level) on right-click, with a mouse or pen. */
+function menuTrigger(id: string | null) {
+  return {
+    onContextMenu: (e: ReactMouseEvent) => {
+      // Text fields keep the browser's menu, for pasting.
+      if ((e.target as HTMLElement).closest('input, select, textarea')) return
+      e.preventDefault()
+      e.stopPropagation()
+      // A long press on a touch screen: no menu, and none of the browser's either.
+      if (lastPointer === 'touch') return
+      useSidebarUi.getState().setMenu({ x: e.clientX, y: e.clientY, id })
+    },
+  }
+}
+
+type MenuEntry = { label: string; icon: LucideIcon; run: () => void; danger?: boolean } | 'separator'
+
+function menuEntries(id: string | null): MenuEntry[] {
+  const app = useApp.getState()
+  const root = app.folder?.id
+  if (!id) {
+    if (!root) return []
+    return [
+      { label: 'New note', icon: Plus, run: () => startCreating('note', root) },
+      { label: 'New folder', icon: FolderPlus, run: () => startCreating('folder', root) },
+    ]
+  }
+  const pin = usePins.getState().pins.find((p) => p.id === id)
+  const item = findItem(id) ?? pin
+  if (!item) return []
+  const entries: MenuEntry[] = []
+  if (item.isFolder) {
+    entries.push(
+      { label: 'New note', icon: Plus, run: () => startCreating('note', id) },
+      { label: 'New folder', icon: FolderPlus, run: () => startCreating('folder', id) },
+      'separator',
+    )
+  }
+  if (!id.startsWith(TEMP_PREFIX)) {
+    entries.push(
+      pin
+        ? { label: 'Unpin', icon: PinOff, run: () => usePins.getState().unpin(id) }
+        : { label: 'Pin', icon: Pin, run: () => placePin(id, null) },
+      'separator',
+    )
+  }
+  entries.push({ label: 'Delete', icon: Trash2, danger: true, run: () => void deleteById(id) })
+  return entries
+}
+
+/** The explorer's context menu, at the pointer and kept on screen. */
+function ContextMenu() {
+  const menu = useSidebarUi((s) => s.menu)
+  const ref = useRef<HTMLDivElement>(null)
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
+  const close = () => useSidebarUi.getState().setMenu(null)
+  useLayoutEffect(() => {
+    if (!menu || !ref.current) return setPos(null)
+    const { width, height } = ref.current.getBoundingClientRect()
+    setPos({
+      left: Math.max(4, Math.min(menu.x, window.innerWidth - width - 4)),
+      top: Math.max(4, Math.min(menu.y, window.innerHeight - height - 4)),
+    })
+    ref.current.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+  }, [menu])
+  useEffect(() => {
+    if (!menu) return
+    const onPointer = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) close()
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        close()
+        return
+      }
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+      e.preventDefault()
+      const items = [...(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])]
+      const i = items.indexOf(document.activeElement as HTMLElement)
+      const next = e.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length
+      items[next]?.focus()
+    }
+    window.addEventListener('pointerdown', onPointer, true)
+    window.addEventListener('keydown', onKey, true)
+    window.addEventListener('resize', close)
+    window.addEventListener('blur', close)
+    document.addEventListener('scroll', close, true)
+    return () => {
+      window.removeEventListener('pointerdown', onPointer, true)
+      window.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('resize', close)
+      window.removeEventListener('blur', close)
+      document.removeEventListener('scroll', close, true)
+    }
+  }, [menu])
+  if (!menu) return null
+  const entries = menuEntries(menu.id)
+  if (entries.length === 0) return null
+  // In <body>: the sidebar is transformed (it slides in on phones), which would
+  // place a fixed menu inside it relative to the sidebar, not the window.
+  return createPortal(
+    <div
+      ref={ref}
+      role="menu"
+      onContextMenu={(e) => e.preventDefault()}
+      style={pos ?? { left: menu.x, top: menu.y, visibility: 'hidden' }}
+      className="fixed z-50 min-w-40 rounded-lg border border-neutral-200 bg-white py-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
+    >
+      {entries.map((entry, i) =>
+        entry === 'separator' ? (
+          <div key={i} role="separator" className="my-1 border-t border-neutral-200 dark:border-neutral-700" />
+        ) : (
+          <button
+            key={entry.label}
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              close()
+              entry.run()
+            }}
+            className={`flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-sm outline-none hover:bg-neutral-100 focus:bg-neutral-100 dark:hover:bg-neutral-800 dark:focus:bg-neutral-800 ${entry.danger ? 'text-red-600 dark:text-red-400' : 'text-neutral-700 dark:text-neutral-300'}`}
+          >
+            <entry.icon size={14} className="shrink-0" />
+            {entry.label}
+          </button>
+        ),
+      )}
+    </div>,
+    document.body,
+  )
+}
+
+const SWIPE_BUTTON_WIDTH = 44
+/** The gap before each button (Tailwind's gap-0.5). */
+const SWIPE_GAP = 2
+/** More actions than this and the last ones show, after a "…" that opens them all in a sheet. */
+const SWIPE_MAX_BUTTONS = 3
+
+/**
+ * A row that a finger swipes left to show its actions (the context menu's)
+ * as buttons behind it. Mouse and pen input is left alone.
+ */
+function SwipeRow({ id, children }: { id: string; children: ReactNode }) {
+  // A pinned item has two rows (Pinned and the tree): each swipes on its own.
+  const rowKey = useId()
+  const open = useSidebarUi((s) => s.swipedId === rowKey)
+  usePins((s) => s.pins.some((p) => p.id === id)) // Re-render when Pin turns to Unpin.
+  /** The offset while a finger moves the row; null when it rests. */
+  const [drag, setDrag] = useState<number | null>(null)
+  const gesture = useRef<{ x: number; y: number; base: number; swiping: boolean } | null>(null)
+  const swallowClick = useRef(false)
+
+  const actions = menuEntries(id).filter((e): e is Exclude<MenuEntry, 'separator'> => e !== 'separator')
+  const more = actions.length > SWIPE_MAX_BUTTONS
+  const shown = more ? actions.slice(-(SWIPE_MAX_BUTTONS - 1)) : actions
+  const width = (shown.length + (more ? 1 : 0)) * (SWIPE_BUTTON_WIDTH + SWIPE_GAP)
+  const offset = drag ?? (open ? -width : 0)
+
+  const end = () => {
+    const g = gesture.current
+    gesture.current = null
+    if (!g?.swiping) return
+    swallowClick.current = true
+    useSidebarUi.getState().setSwiped((drag ?? 0) < -width / 2 ? rowKey : null)
+    setDrag(null)
+  }
+
+  const button = (key: string, label: string, onClick: (e: ReactMouseEvent<HTMLButtonElement>) => void, children: ReactNode, tone: string) => (
+    <button
+      key={key}
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation()
+        onClick(e)
+      }}
+      title={label}
+      aria-label={label}
+      style={{ width: SWIPE_BUTTON_WIDTH }}
+      className={`flex shrink-0 items-center justify-center rounded-md ${tone}`}
+    >
+      {children}
+    </button>
+  )
+
+  return (
+    <div
+      data-swipe-row={rowKey}
+      data-swiped={open || undefined}
+      className="relative touch-pan-y overflow-hidden rounded-md"
+      onPointerDownCapture={(e) => {
+        if (e.pointerType !== 'touch' || actions.length === 0) return
+        gesture.current = { x: e.clientX, y: e.clientY, base: offset, swiping: false }
+      }}
+      onPointerMoveCapture={(e) => {
+        const g = gesture.current
+        if (!g) return
+        const dx = e.clientX - g.x
+        const dy = e.clientY - g.y
+        if (!g.swiping) {
+          if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) gesture.current = null
+          else if (Math.abs(dx) > 8) {
+            g.swiping = true
+            if (useSidebarUi.getState().swipedId !== rowKey) useSidebarUi.getState().setSwiped(null)
+          }
+          return
+        }
+        setDrag(Math.min(0, Math.max(-width - 24, g.base + dx)))
+      }}
+      onPointerUpCapture={end}
+      onPointerCancelCapture={end}
+      // A swipe isn't a tap, and a tap on a swiped row only closes it.
+      onClickCapture={(e) => {
+        if (!swallowClick.current && !open) return
+        if ((e.target as HTMLElement).closest('[data-swipe-actions]')) return
+        swallowClick.current = false
+        e.preventDefault()
+        e.stopPropagation()
+        useSidebarUi.getState().setSwiped(null)
+      }}
+    >
+      {offset < 0 && (
+        // Each button is its own rounded box, a gap apart (and from the row).
+        <div data-swipe-actions className="absolute inset-y-0 right-0 flex justify-end gap-0.5 py-px text-white" style={{ width }}>
+          {more &&
+            button(
+              'more',
+              'More actions',
+              () => {
+                useSidebarUi.getState().setSwiped(null)
+                useSidebarUi.getState().setSheet(id)
+              },
+              <MoreHorizontal size={16} />,
+              'bg-neutral-500 dark:bg-neutral-600',
+            )}
+          {shown.map((a) =>
+            button(
+              a.label,
+              a.label,
+              () => {
+                useSidebarUi.getState().setSwiped(null)
+                a.run()
+              },
+              <a.icon size={15} />,
+              // Unpin has its own colour, so it doesn't read as Pin switched on.
+              a.danger ? 'bg-red-600' : a.icon === PinOff ? 'bg-amber-600' : a.icon === Pin ? 'bg-teal-600' : 'bg-sky-600',
+            ),
+          )}
+        </div>
+      )}
+      <div
+        style={{ transform: offset ? `translateX(${offset}px)` : undefined, transition: drag === null ? 'transform 150ms ease-out' : 'none' }}
+        className={offset ? 'relative bg-neutral-50 dark:bg-neutral-950' : 'relative'}
+      >
+        {children}
+      </div>
+    </div>
+  )
+}
+
+/** A row's actions as a sheet from the bottom of the screen, for touch screens. */
+function ActionSheet() {
+  const id = useSidebarUi((s) => s.sheetId)
+  const close = () => useSidebarUi.getState().setSheet(null)
+  if (!id) return null
+  const item = findItem(id) ?? usePins.getState().pins.find((p) => p.id === id)
+  const entries = menuEntries(id)
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/30" onClick={close}>
+      <div
+        role="dialog"
+        aria-label={item ? `Actions for ${item.name}` : 'Actions'}
+        onClick={(e) => e.stopPropagation()}
+        className="rounded-t-xl bg-white pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-lg dark:bg-neutral-900"
+      >
+        {item && <p className="truncate border-b border-neutral-200 px-4 py-3 text-xs text-neutral-500 dark:border-neutral-800">{item.name}</p>}
+        {entries.map((entry, i) =>
+          entry === 'separator' ? (
+            <div key={i} className="my-1 border-t border-neutral-200 dark:border-neutral-800" />
+          ) : (
+            <button
+              key={entry.label}
+              type="button"
+              onClick={() => {
+                close()
+                entry.run()
+              }}
+              className={`flex w-full items-center gap-3 px-4 py-3 text-left active:bg-neutral-100 dark:active:bg-neutral-800 ${entry.danger ? 'text-red-600 dark:text-red-400' : 'text-neutral-800 dark:text-neutral-200'}`}
+            >
+              <entry.icon size={18} className="shrink-0" />
+              {entry.label}
+            </button>
+          ),
+        )}
+        <button
+          type="button"
+          onClick={close}
+          className="mt-1 w-full border-t border-neutral-200 px-4 py-3 text-center font-medium text-neutral-600 dark:border-neutral-800 dark:text-neutral-300"
+        >
+          Cancel
+        </button>
+      </div>
+    </div>,
+    document.body,
+  )
 }
 
 /** Drag source props for a note or folder row. */
@@ -267,9 +612,11 @@ function FileRow({ item, depth }: { item: DriveItem; depth: number }) {
   const openNote = useApp((s) => s.openNote)
   const dragging = useSidebarUi((s) => s.dragId === item.id)
   return (
+    <SwipeRow id={item.id}>
     <button
       type="button"
       {...dragSource(item.id)}
+      {...menuTrigger(item.id)}
       onClick={() => {
         useSidebarUi.getState().setActiveFolder(null)
         void openNote(item)
@@ -282,6 +629,7 @@ function FileRow({ item, depth }: { item: DriveItem; depth: number }) {
       <FileText size={15} className="shrink-0" />
       <span className="truncate">{item.name.replace(/\.(md|markdown)$/i, '')}</span>
     </button>
+    </SwipeRow>
   )
 }
 
@@ -297,8 +645,10 @@ function FolderRow({ item, depth }: { item: DriveItem; depth: number }) {
   const { isOver, props } = useDropTarget(item.id, true)
   return (
     <div {...props} className={`rounded-md ${isOver ? dropHighlight : ''}`}>
+      <SwipeRow id={item.id}>
       <div
         {...dragSource(item.id)}
+        {...menuTrigger(item.id)}
         // The row's hover shade comes from the name only: over the arrow, just the arrow changes.
         className={`flex items-center gap-1.5 rounded-md pr-2 ${dragging ? 'opacity-40' : ''} ${active ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-800 dark:text-white' : 'text-neutral-600 has-[[data-folder-name]:hover]:bg-neutral-100 dark:text-neutral-400 dark:has-[[data-folder-name]:hover]:bg-neutral-900'}`}
       >
@@ -336,6 +686,7 @@ function FolderRow({ item, depth }: { item: DriveItem; depth: number }) {
           <span className="truncate">{item.name}</span>
         </button>
       </div>
+      </SwipeRow>
       {open && <Tree folderId={item.id} depth={depth + 1} />}
     </div>
   )
@@ -343,10 +694,12 @@ function FolderRow({ item, depth }: { item: DriveItem; depth: number }) {
 
 function Tree({ folderId, depth }: { folderId: string; depth: number }) {
   const loaded = useApp((s) => s.children[folderId])
-  // Pinned items show in the Pinned area instead.
+  const isRoot = useApp((s) => s.folder?.id === folderId)
+  // Pinned items stay here too, as well as in the Pinned area, except the
+  // special tags folder at the top, which shows in the Pinned area only.
   const pins = usePins((s) => s.pins)
   const sort = useSort()
-  const visible = loaded?.filter((i) => !pins.some((p) => p.id === i.id))
+  const visible = loaded?.filter((i) => !(isRoot && i.isFolder && i.name.toLowerCase() === TAGS_DIR && pins.some((p) => p.id === i.id)))
   const items = visible && sortItems(visible, sort)
   const creatingHere = useSidebarUi((s) => (s.creating?.parentId === folderId ? s.creating : null))
   const form = creatingHere && <NameForm creating={creatingHere} depth={depth} />
@@ -413,13 +766,13 @@ function PinnedRow({ pin, nextId }: { pin: PinnedItem; nextId: string | null }) 
     >
       {lineBefore && <div className="pointer-events-none absolute inset-x-1 -top-px h-0.5 rounded bg-teal-500" />}
       {item.isFolder ? <FolderRow item={item} depth={0} /> : <FileRow item={item} depth={0} />}
-      {/* Shown on hover (always on touch screens, which have none). */}
+      {/* Shown on hover (always on touch screens, which have none), but not over the swiped-open actions. */}
       <button
         type="button"
         onClick={() => usePins.getState().unpin(pin.id)}
         title={`Unpin ${name}`}
         aria-label={`Unpin ${name}`}
-        className="absolute top-0 right-1 flex h-7 items-center px-1 text-neutral-400 opacity-0 group-hover:opacity-100 hover:text-neutral-700 focus:opacity-100 pointer-coarse:opacity-100 dark:hover:text-neutral-200"
+        className="absolute top-0 right-1 flex h-7 items-center px-1 text-neutral-400 opacity-0 group-hover:opacity-100 group-has-[[data-swiped]]:hidden hover:text-neutral-700 focus:opacity-100 pointer-coarse:opacity-100 dark:hover:text-neutral-200"
       >
         <PinOff size={13} />
       </button>
@@ -552,18 +905,14 @@ export function Sidebar() {
   const root = useDropTarget(folder?.id ?? '', false)
   const nav = useRef<HTMLElement>(null)
   useDeleteKey(nav)
-  const activeFolderId = useSidebarUi((s) => s.activeFolderId)
-  const hasSelection = useApp((s) => {
-    if (activeFolderId && s.parentOf[activeFolderId]) return true
-    return !!(s.selectedId && s.parentOf[s.selectedId])
-  })
+  useCloseSwipe()
   useEffect(() => {
     if (folder) usePins.getState().useRoot(folder.id)
   }, [folder])
   if (!folder) return null
 
   return (
-    <nav ref={nav} {...root.props} className="@container flex h-full flex-col gap-1 overflow-y-auto p-2" aria-label="Notes">
+    <nav ref={nav} {...root.props} {...menuTrigger(null)} className="@container flex h-full flex-col gap-1 overflow-y-auto p-2" aria-label="Notes">
       <div
         title={folder.name}
         className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-neutral-500"
@@ -590,17 +939,6 @@ export function Sidebar() {
         >
           <FolderPlus size={14} className="shrink-0" /> <span className={narrowHidden}>New folder</span>
         </button>
-        {/* Delete the selected row (the Delete key does too, but phones have none). */}
-        <button
-          type="button"
-          onClick={() => void deleteSelected()}
-          disabled={!hasSelection}
-          title="Delete the selected note or folder"
-          aria-label="Delete"
-          className="flex h-6.5 shrink-0 items-center justify-center rounded-md border border-red-300 px-2 py-1 text-red-600 hover:bg-red-50 disabled:opacity-40 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/50"
-        >
-          <Trash2 size={14} />
-        </button>
       </div>
       <PinnedSection />
       {/* The top level: highlighted when a drag would drop there. */}
@@ -613,6 +951,8 @@ export function Sidebar() {
         <div className="min-h-8 flex-1" />
       </div>
       <TrashButton />
+      <ContextMenu />
+      <ActionSheet />
     </nav>
   )
 }
