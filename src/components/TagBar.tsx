@@ -19,7 +19,7 @@ import type { DriveItem } from '../storage/types'
 const chip =
   'inline-flex items-center gap-0.5 rounded-full bg-teal-50 px-2 py-0.5 text-xs text-teal-800 dark:bg-teal-900/40 dark:text-teal-200'
 const input =
-  'rounded border border-neutral-300 bg-transparent px-2 py-1 text-sm outline-none focus:border-teal-600 dark:border-neutral-700'
+  'h-7 rounded border border-neutral-300 bg-transparent px-2 text-sm outline-none focus:border-teal-600 dark:border-neutral-700'
 
 /**
  * Above the note: its tags and the values of their fields. In edit mode they
@@ -328,13 +328,13 @@ function FieldsEditor({ tagNote, front }: { tagNote: DriveItem; front: string })
           <li key={n} className="flex flex-wrap items-center gap-2">
             {renaming?.from === n ? (
               <form
-                className="flex items-center gap-1"
+                className="flex min-w-0 flex-wrap items-center gap-1"
                 onSubmit={async (e) => {
                   e.preventDefault()
                   if (await act(() => renameField(tagNote, n, renaming.to))) setRenaming(null)
                 }}
               >
-                <input autoFocus value={renaming.to} onChange={(e) => setRenaming({ from: n, to: e.target.value })} className={input} aria-label="New field name" />
+                <input autoFocus value={renaming.to} onChange={(e) => setRenaming({ from: n, to: e.target.value })} className={`${input} w-32 min-w-0 flex-1`} aria-label="New field name" />
                 <button type="submit" disabled={busy} className="rounded px-2 py-1 text-teal-700 hover:bg-neutral-100 dark:text-teal-400 dark:hover:bg-neutral-800">
                   Rename
                 </button>
@@ -355,7 +355,7 @@ function FieldsEditor({ tagNote, front }: { tagNote: DriveItem; front: string })
               </>
             )}
             {removing === n && (
-              <span className="flex items-center gap-1 text-xs">
+              <span className="flex flex-wrap items-center gap-1 text-xs">
                 Remove “{n}”:
                 <button type="button" disabled={busy} onClick={() => void act(() => removeField(tagNote, n, false)).then(() => setRemoving(null))} className="rounded px-2 py-0.5 hover:bg-neutral-100 dark:hover:bg-neutral-800">
                   Keep values in notes
@@ -380,7 +380,7 @@ function FieldsEditor({ tagNote, front }: { tagNote: DriveItem; front: string })
           <option value="choice">Choice</option>
         </select>
         {kind === 'choice' && (
-          <input value={options} onChange={(e) => setOptions(e.target.value)} placeholder="Options, comma-separated" aria-label="Choice options" className={`${input} min-w-48 flex-1`} />
+          <input value={options} onChange={(e) => setOptions(e.target.value)} placeholder="Options, comma-separated" aria-label="Choice options" className={`${input} w-full min-w-0`} />
         )}
         <button type="submit" disabled={busy || !name.trim()} className="flex items-center gap-1 rounded px-2 py-1 text-teal-700 hover:bg-neutral-100 disabled:opacity-50 dark:text-teal-400 dark:hover:bg-neutral-800">
           <Plus size={13} />

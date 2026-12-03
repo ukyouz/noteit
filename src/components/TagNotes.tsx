@@ -68,7 +68,7 @@ export function TagNotes({ noteId, front }: { noteId: string; front: string }) {
                   useApp.getState().revealItem(item.id)
                   void useApp.getState().openNote(item)
                 }}
-                className="text-left text-teal-700 hover:underline dark:text-teal-400"
+                className="cursor-pointer text-left text-teal-700 hover:underline dark:text-teal-400"
               >
                 {displayName(item.name)}
               </button>

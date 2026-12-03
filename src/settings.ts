@@ -7,10 +7,13 @@ const ATTACHMENTS_BY_MONTH_KEY = 'noteit.attachmentsByMonth'
 const FULL_WIDTH_KEY = 'noteit.fullWidth'
 const PANEL_WIDTH_KEY = 'noteit.panelWidth'
 const PANEL_OPEN_KEY = 'noteit.panelOpen'
+const TAG_PANEL_WIDTH_KEY = 'noteit.tagPanelWidth'
 
 export const PANEL_MIN_WIDTH = 200
 export const PANEL_MAX_WIDTH = 560
 export const PANEL_DEFAULT_WIDTH = 288
+/** Tag notes hold the fields editor, so their panel starts wider. */
+export const TAG_PANEL_DEFAULT_WIDTH = 400
 
 const clampPanelWidth = (width: number) => Math.round(Math.min(PANEL_MAX_WIDTH, Math.max(PANEL_MIN_WIDTH, width)))
 
@@ -58,6 +61,9 @@ type Settings = {
   /** Width in px of that panel beside the note, set by dragging its edge. */
   panelWidth: number
   setPanelWidth: (width: number) => void
+  /** Width in px of that panel beside a tag note, kept apart from other notes'. */
+  tagPanelWidth: number
+  setTagPanelWidth: (width: number) => void
 }
 
 export const useSettings = create<Settings>((set) => ({
@@ -104,5 +110,12 @@ export const useSettings = create<Settings>((set) => ({
     if (panelWidth === PANEL_DEFAULT_WIDTH) localStorage.removeItem(PANEL_WIDTH_KEY)
     else localStorage.setItem(PANEL_WIDTH_KEY, String(panelWidth))
     set({ panelWidth })
+  },
+  tagPanelWidth: clampPanelWidth(Number(localStorage.getItem(TAG_PANEL_WIDTH_KEY)) || TAG_PANEL_DEFAULT_WIDTH),
+  setTagPanelWidth(width) {
+    const tagPanelWidth = clampPanelWidth(width)
+    if (tagPanelWidth === TAG_PANEL_DEFAULT_WIDTH) localStorage.removeItem(TAG_PANEL_WIDTH_KEY)
+    else localStorage.setItem(TAG_PANEL_WIDTH_KEY, String(tagPanelWidth))
+    set({ tagPanelWidth })
   },
 }))

@@ -6,6 +6,7 @@ import {
   SIDEBAR_DEFAULT_WIDTH,
   SIDEBAR_MAX_WIDTH,
   SIDEBAR_MIN_WIDTH,
+  TAG_PANEL_DEFAULT_WIDTH,
   useSettings,
 } from '../settings'
 
@@ -107,18 +108,18 @@ export function SidebarResizeHandle() {
 }
 
 /** On the left edge of the tags and attributes panel beside the note. */
-export function PanelResizeHandle() {
-  const width = useSettings((s) => s.panelWidth)
-  const setWidth = useSettings((s) => s.setPanelWidth)
+export function PanelResizeHandle({ tag = false }: { tag?: boolean }) {
+  const width = useSettings((s) => (tag ? s.tagPanelWidth : s.panelWidth))
+  const setWidth = useSettings((s) => (tag ? s.setTagPanelWidth : s.setPanelWidth))
   return (
     <ResizeHandle
       label="Resize tags panel"
       width={width}
-      read={() => useSettings.getState().panelWidth}
+      read={() => (tag ? useSettings.getState().tagPanelWidth : useSettings.getState().panelWidth)}
       setWidth={setWidth}
       min={PANEL_MIN_WIDTH}
       max={PANEL_MAX_WIDTH}
-      defaultWidth={PANEL_DEFAULT_WIDTH}
+      defaultWidth={tag ? TAG_PANEL_DEFAULT_WIDTH : PANEL_DEFAULT_WIDTH}
       edge="left"
     />
   )

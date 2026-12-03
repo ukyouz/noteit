@@ -1,6 +1,7 @@
 import { Extension, type Editor, type Range } from '@tiptap/core'
 import Suggestion from '@tiptap/suggestion'
 import {
+  ChevronRight,
   Heading1,
   Heading2,
   Heading3,
@@ -42,6 +43,7 @@ const commands: Command[] = [
   { title: 'Bullet list', hint: 'Simple list', icon: List, keywords: 'ul unordered', run: (e, r) => { chain(e, r).run(); toggleList(e, 'bulletList') } },
   { title: 'Numbered list', hint: 'List with numbers', icon: ListOrdered, keywords: 'ol ordered', run: (e, r) => { chain(e, r).run(); toggleList(e, 'orderedList') } },
   { title: 'To-do list', hint: 'Track tasks', icon: ListChecks, keywords: 'task todo checkbox', run: (e, r) => { chain(e, r).run(); toggleList(e, 'taskList') } },
+  { title: 'Collapsible', hint: 'Section that folds away', icon: ChevronRight, keywords: 'toggle fold details expand collapse', run: (e, r) => chain(e, r).setDetails().run() },
   { title: 'Quote', hint: 'Quoted text', icon: Quote, keywords: 'blockquote', run: (e, r) => chain(e, r).setBlockquote().run() },
   { title: 'Code block', hint: 'Code snippet', icon: SquareCode, keywords: 'pre', run: (e, r) => chain(e, r).setCodeBlock().run() },
   { title: 'Image or file', hint: 'Upload from your device', icon: Paperclip, keywords: 'image picture photo file attachment upload', run: (e, r) => { chain(e, r).run(); attachFromPicker(e) } },

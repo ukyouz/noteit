@@ -22,6 +22,7 @@ import { Backlinks } from './Backlinks'
 import { AttachmentImage, Attachments } from './attachments'
 import { BlockEditorUI } from './BlockEditor'
 import { CodeBlockWithLanguage } from './codeBlock'
+import { DetailsContent, DetailsMd, DetailsSummary } from './details'
 import { ChangeTracker, resetChanges } from './changeGutter'
 import { ChangeGutter } from './ChangeGutterUI'
 import { SlashCommands } from './slashCommands'
@@ -40,6 +41,7 @@ import { TagNotes } from './TagNotes'
 import { PanelResizeHandle } from './SidebarResizeHandle'
 import { FindBar } from './FindBar'
 import { SearchReplace } from './searchReplace'
+import { FirefoxBreakCaret } from './firefoxBreakCaret'
 
 const AUTOSAVE_MS = 1500
 
@@ -102,13 +104,14 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
   const isTagNote = useApp((s) => tagOfItem(note.id, s) !== null)
   const side = useWide()
   const panelOpen = useSettings((s) => s.panelOpen)
-  const panelWidth = useSettings((s) => s.panelWidth)
+  const panelWidth = useSettings((s) => (isTagNote ? s.tagPanelWidth : s.panelWidth))
   /** The find bar: closed, find only, or opened for replacing. */
   const [find, setFind] = useState<null | { mode: 'find' | 'replace'; at: number }>(null)
 
   const editor = useEditor({
     extensions: [
       StarterKit.configure({ code: false, codeBlock: false, link: false }),
+      FirefoxBreakCaret,
       // Links open on click in view mode only (the browser follows them); in
       // edit mode a click puts the cursor in the link and LinkMenu shows.
       IconLink.configure({ openOnClick: false, autolink: true }),
@@ -118,6 +121,9 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
       SubscriptMd,
       SuperscriptMd,
       CodeBlockWithLanguage,
+      DetailsMd,
+      DetailsSummary,
+      DetailsContent,
       TaskList,
       TaskItem.configure({ nested: true }),
       // Markdown tables have no column widths, so columns aren't resizable.
@@ -464,8 +470,9 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
             style={{ width: panelWidth }}
             className="relative shrink-0 border-l border-neutral-200 dark:border-neutral-800"
           >
-            <PanelResizeHandle />
+            <PanelResizeHandle tag={isTagNote} />
             <div className="sticky top-0 py-8 pr-6 pl-5">
+              <h2 className="mb-3 text-xs font-medium tracking-wide text-neutral-500 uppercase">Tag &amp; attributes</h2>
               <TagBar noteId={note.id} front={front} editing={editing} onChange={onFrontChange} side />
             </div>
           </aside>

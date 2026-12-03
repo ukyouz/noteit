@@ -1,6 +1,7 @@
 import { useEditorState, type Editor } from '@tiptap/react'
 import {
   ChevronDown,
+  ChevronRight,
   FileCode,
   ImagePlus,
   Images,
@@ -37,6 +38,7 @@ const tools: Tool[][] = [
   [
     { label: 'Quote', icon: Quote, isActive: (e) => e.isActive('blockquote'), run: (e) => e.chain().focus().toggleBlockquote().run() },
     { label: 'Code block', icon: SquareCode, isActive: (e) => e.isActive('codeBlock'), run: (e) => e.chain().focus().toggleCodeBlock().run() },
+    { label: 'Collapsible section', icon: ChevronRight, isActive: (e) => e.isActive('details'), run: (e) => (e.isActive('details') ? e.chain().focus().unsetDetails().run() : e.chain().focus().setDetails().run()) },
     { label: 'Table', icon: Table, isActive: (e) => e.isActive('table'), run: insertTable },
   ],
   [

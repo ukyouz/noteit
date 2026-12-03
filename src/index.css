@@ -37,8 +37,13 @@ body {
   @apply pointer-events-none float-left h-0 text-neutral-400 dark:text-neutral-500;
 }
 
-/* Images sit inside paragraphs, which already space them; drop prose's extra 2em above and below. */
+/* Images sit inside paragraphs, which already space them; drop prose's extra 2em above and below.
+   Keep them inline: Tailwind's preflight makes img display:block, which pushes ProseMirror's
+   trailing separator + <br> onto an extra empty line below the image. vertical-align: bottom
+   removes the descender gap an inline image would otherwise leave under itself. */
 .ProseMirror p img {
+  display: inline-block;
+  vertical-align: bottom;
   margin-top: 0;
   margin-bottom: 0;
 }
@@ -82,8 +87,15 @@ body {
   background: color-mix(in srgb, var(--color-teal-500) 15%, transparent);
   pointer-events: none;
 }
+/* overflow-x makes the wrapper its own formatting context, so the table's margin
+   can't collapse with its neighbours' and would stack on top of them: space the
+   wrapper instead, and drop the table's own margin. */
 .ProseMirror .tableWrapper {
   overflow-x: auto;
+  margin-block: 0.75em;
+}
+.ProseMirror .tableWrapper > table {
+  margin-block: 0;
 }
 
 /* Code block language: a picker while editing, a quiet label when reading. */
@@ -263,4 +275,60 @@ body {
 }
 .ProseMirror .search-match-current {
   background-color: rgb(249 115 22 / 0.6);
+}
+
+/* Collapsible sections (<details>): arrow button beside the title, body indented under it. */
+.ProseMirror div[data-type="details"] {
+  @apply my-2 flex gap-1 py-1;
+}
+.ProseMirror div[data-type="details"] > button {
+  @apply flex h-7 w-6 shrink-0 items-center justify-center cursor-pointer rounded border-0 bg-transparent p-0 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800;
+}
+.ProseMirror div[data-type="details"] > button > svg {
+  transition: transform 0.15s;
+}
+.ProseMirror div[data-type="details"].is-open > button > svg {
+  transform: rotate(90deg);
+}
+.ProseMirror div[data-type="details"] > div {
+  @apply min-w-0 flex-1;
+}
+.ProseMirror div[data-type="details"] summary {
+  @apply my-0 block list-none py-0 font-medium leading-6;
+}
+.ProseMirror div[data-type="detailsContent"] > :first-child {
+  @apply mt-1;
+}
+.ProseMirror div[data-type="detailsContent"] > :last-child {
+  @apply mb-1;
+}
+.ProseMirror div[data-type="details"] summary::marker,
+.ProseMirror div[data-type="details"] summary::-webkit-details-marker {
+  content: "";
+  display: none;
+}
+
+/* Paragraph spacing; list items and table cells keep their own tighter margins. */
+.ProseMirror p {
+  margin-block: 0.75em;
+}
+.ProseMirror :is(li, td, th) > p {
+  margin-block: 0;
+}
+
+/* Lists (not nested ones, which sit tight inside their item, nor lists in table cells). */
+.ProseMirror :is(ul, ol):not(:is(li, td, th) *) {
+  margin-block: 0.75em;
+}
+
+/* Code blocks and tables: same spacing as paragraphs instead of prose's larger default. */
+.ProseMirror pre,
+.ProseMirror table {
+  margin-block: 0.75em;
+}
+
+/* Tighter line height than prose's 1.75 (headings keep their own, already tighter). */
+.ProseMirror,
+.ProseMirror :is(p, li, blockquote, pre, td, th) {
+  line-height: 1.5;
 }
