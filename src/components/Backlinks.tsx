@@ -41,7 +41,7 @@ export function Backlinks({ noteId }: { noteId: string }) {
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="flex items-center gap-1 rounded-md py-1 pr-2 text-xs font-medium tracking-wide text-neutral-500 uppercase hover:text-neutral-800 dark:hover:text-neutral-200"
+        className="flex w-full items-center gap-1 rounded-md py-1 pr-2 text-xs font-medium tracking-wide text-neutral-500 uppercase hover:text-neutral-800 dark:hover:text-neutral-200"
       >
         <ChevronRight size={14} className={`transition-transform ${open ? 'rotate-90' : ''}`} />
         Linked from
