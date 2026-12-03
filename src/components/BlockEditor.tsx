@@ -100,7 +100,7 @@ function SelectionMenu({ editor }: { editor: Editor }) {
                 onClick={() => tool.run(editor)}
                 className={`rounded-md p-1.5 disabled:opacity-30 disabled:hover:bg-transparent ${on ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800'}`}
               >
-                <Icon size={16} />
+                <Icon size={16} strokeWidth={tool.strokeWidth} />
               </button>
             )
           })}

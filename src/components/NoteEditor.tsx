@@ -32,6 +32,7 @@ import { PasteLinkOnSelection } from './pasteLink'
 import { repairDocument } from './repairDocument'
 import { TableMenu } from './TableMenu'
 import { TabKeys } from './tabKeys'
+import { SubscriptMd, SuperscriptMd } from './subSup'
 import { Toolbar } from './Toolbar'
 
 const AUTOSAVE_MS = 1500
@@ -98,6 +99,8 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
       InlineCode,
       // ==text== in markdown.
       Highlight,
+      SubscriptMd,
+      SuperscriptMd,
       CodeBlockWithLanguage,
       TaskList,
       TaskItem.configure({ nested: true }),
