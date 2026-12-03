@@ -469,7 +469,8 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
           <NoteInfo noteId={note.id} words={words} />
         </FloatingPanel>
       )}
-      <div className={`min-h-0 flex-1 overflow-y-auto ${editing ? 'cursor-text' : ''}`} onMouseDown={raw ? undefined : focusFromBlank}>
+      {/* A darker ground behind the note (also seen when scrolling past its ends), which sits on it like a sheet of paper. */}
+      <div className={`min-h-0 flex-1 overflow-y-auto bg-neutral-50 dark:bg-black/40 ${editing ? 'cursor-text' : ''}`} onMouseDown={raw ? undefined : focusFromBlank}>
         <div className="flex min-h-full">
         {/* Wide panes: the contents in a column left of the note, staying in view.
             Kept mounted while closed so it can slide shut (its width goes to 0). */}
@@ -483,7 +484,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
           >
             {tocOpen && <TocResizeHandle />}
             <div className="flex flex-1 overflow-x-clip">
-              <div style={{ width: tocWidth }} className="shrink-0 border-r border-neutral-200 dark:border-neutral-800">
+              <div style={{ width: tocWidth }} className="shrink-0">
                 <div className="sticky top-0 max-h-[calc(100dvh-6rem)] overflow-y-auto py-8 pr-3 pl-4">
                   <h2 className="mb-2 pl-2 text-xs font-medium tracking-wide text-neutral-500 uppercase">Contents</h2>
                   <Toc editor={editor} />
@@ -492,7 +493,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
             </div>
           </aside>
         )}
-        <div ref={content} className={`relative mx-auto flex min-w-0 flex-1 flex-col py-8 pr-4 md:pr-10 md:pl-14 ${editing ? 'pl-14' : 'pl-4'} ${fullWidth ? '' : 'max-w-3xl'}`}>
+        <div ref={content} className={`relative mx-auto flex min-w-0 flex-1 flex-col bg-white shadow-sm dark:bg-neutral-950 py-8 pr-4 md:pr-10 md:pl-14 ${editing ? 'pl-14' : 'pl-4'} ${fullWidth ? '' : 'max-w-3xl'}`}>
           {/* The bars (3px wide, 44–47px left of the text) sit as far left of block
               style's drag grip dots (19–25px) as the dots sit from the text, and
               at the same spot in toolbar style so switching styles doesn't move
@@ -542,7 +543,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
           >
             {panelOpen && <PanelResizeHandle tag={isTagNote} />}
             <div className="flex flex-1 justify-end overflow-x-clip">
-              <div style={{ width: panelWidth }} className="flex shrink-0 flex-col border-l border-neutral-200 dark:border-neutral-800">
+              <div style={{ width: panelWidth }} className="flex shrink-0 flex-col">
                 {(front || editing || isTagNote) && (
                   <div className="sticky top-0 py-8 pr-6 pl-5">
                     <h2 className="mb-3 text-xs font-medium tracking-wide text-neutral-500 uppercase">Tag &amp; attributes</h2>
