@@ -4,6 +4,22 @@
 /* Dark mode follows the .dark class on <html>, set from the theme setting. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* The dark theme's greys lean blue and stop short of black: every neutral-*
+   colour is swapped for a slate-tinted one while dark mode is on. */
+.dark {
+  --color-neutral-50: oklch(98.4% 0.003 260);
+  --color-neutral-100: oklch(96.8% 0.007 260);
+  --color-neutral-200: oklch(92.9% 0.012 260);
+  --color-neutral-300: oklch(86.9% 0.018 260);
+  --color-neutral-400: oklch(70.4% 0.028 260);
+  --color-neutral-500: oklch(55.4% 0.032 260);
+  --color-neutral-600: oklch(44.6% 0.03 260);
+  --color-neutral-700: oklch(37.2% 0.03 260);
+  --color-neutral-800: oklch(30% 0.028 260);
+  --color-neutral-900: oklch(24% 0.026 260);
+  --color-neutral-950: oklch(19% 0.024 260);
+}
+
 html,
 body,
 #root {
