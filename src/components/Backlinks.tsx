@@ -36,7 +36,7 @@ export function Backlinks({ noteId }: { noteId: string }) {
   }
 
   return (
-    <section aria-label="Linked from" className="border-t border-neutral-200 pt-3 text-sm dark:border-neutral-800">
+    <section aria-label="Linked from" className="text-sm">
       <button
         type="button"
         aria-expanded={open}
