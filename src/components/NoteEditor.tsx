@@ -34,6 +34,8 @@ import { TableMenu } from './TableMenu'
 import { TabKeys } from './tabKeys'
 import { SubscriptMd, SuperscriptMd } from './subSup'
 import { Toolbar } from './Toolbar'
+import { FindBar } from './FindBar'
+import { SearchReplace } from './searchReplace'
 
 const AUTOSAVE_MS = 1500
 
@@ -89,6 +91,8 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
   const dirty = useRef(false)
   const timer = useRef<number | undefined>(undefined)
   const content = useRef<HTMLDivElement>(null)
+  /** The find bar: closed, find only, or opened for replacing. */
+  const [find, setFind] = useState<null | { mode: 'find' | 'replace'; at: number }>(null)
 
   const editor = useEditor({
     extensions: [
@@ -115,6 +119,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
       NoteSuggest,
       TabKeys,
       ChangeTracker,
+      SearchReplace,
       // Hint on the empty line under the cursor, in block style only.
       Placeholder.configure({
         placeholder: ({ node }) =>
@@ -290,6 +295,25 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  // Cmd/Ctrl+F finds in the note; Cmd/Ctrl+Alt+F or Ctrl+H also opens replace.
+  // Markdown mode leaves them to the browser, which finds in the text box.
+  useEffect(() => {
+    if (raw) return
+    const onKey = (e: KeyboardEvent) => {
+      const f = e.code === 'KeyF' || e.key.toLowerCase() === 'f'
+      const h = e.code === 'KeyH' || e.key.toLowerCase() === 'h'
+      const mod = e.metaKey || e.ctrlKey
+      let mode: 'find' | 'replace' | null = null
+      if (mod && !e.shiftKey && f) mode = e.altKey ? 'replace' : 'find'
+      else if (e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && h) mode = 'replace'
+      if (!mode) return
+      e.preventDefault()
+      setFind({ mode, at: e.timeStamp })
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [raw])
+
   // In edit mode, a click on blank space around the text (margins, below the
   // last line) puts the cursor at the nearest spot instead of doing nothing.
   const focusFromBlank = (e: MouseEvent) => {
@@ -330,6 +354,17 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
       {editor && <TableMenu editor={editor} />}
       {editor && <LinkMenu editor={editor} />}
       {editing && !raw && <NoteSuggestMenu />}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+      {find && !raw && editor && (
+        <FindBar
+          key={find.mode}
+          editor={editor}
+          editing={editing}
+          withReplace={find.mode === 'replace'}
+          focusAt={find.at}
+          onClose={() => setFind(null)}
+        />
+      )}
       <div className={`min-h-0 flex-1 overflow-y-auto ${editing ? 'cursor-text' : ''}`} onMouseDown={raw ? undefined : focusFromBlank}>
         <div ref={content} className={`relative mx-auto flex min-h-full flex-col py-8 pr-6 pl-14 md:pr-10 ${fullWidth ? '' : 'max-w-3xl'}`}>
           {/* The bars (3px wide, 44–47px left of the text) sit as far left of block
@@ -362,6 +397,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
             </div>
           )}
         </div>
+      </div>
       </div>
     </div>
   )

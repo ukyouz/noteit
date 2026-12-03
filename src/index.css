@@ -255,3 +255,12 @@ body {
 .drag-handle-glide > div {
   transition: transform 150ms ease-out;
 }
+
+/* Find and replace matches. */
+.ProseMirror .search-match {
+  background-color: rgb(250 204 21 / 0.35);
+  border-radius: 2px;
+}
+.ProseMirror .search-match-current {
+  background-color: rgb(249 115 22 / 0.6);
+}
