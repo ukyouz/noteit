@@ -136,6 +136,10 @@ function SettingsMenu() {
       </button>
       {open && (
         <div className={`${popup} w-64 p-3`}>
+          <span
+            aria-hidden
+            className="absolute -top-1.5 right-2 size-3 rotate-45 border-t border-l border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900"
+          />
           <p id="theme-label" className="mb-2 text-xs font-medium text-neutral-500">
             Color theme
           </p>
