@@ -125,7 +125,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
     editorProps: {
       attributes: {
         class:
-          'prose prose-neutral dark:prose-invert max-w-none focus:outline-none prose-headings:font-semibold prose-code:before:content-none prose-code:after:content-none prose-code:rounded prose-code:bg-neutral-100 prose-code:px-1 prose-code:py-0.5 prose-code:font-normal dark:prose-code:bg-neutral-800 prose-blockquote:font-normal prose-blockquote:not-italic prose-blockquote:text-neutral-600 dark:prose-blockquote:text-neutral-400 [&_blockquote_p]:before:content-none [&_blockquote_p]:after:content-none prose-li:my-0.5 [&_li>p]:my-0 [&_td>p]:my-0 [&_th>p]:my-0 prose-pre:bg-neutral-100 prose-pre:text-neutral-800 [&_pre_code]:bg-transparent [&_pre_code]:p-0 dark:prose-pre:bg-neutral-800 dark:prose-pre:text-neutral-100',
+          'prose prose-neutral dark:prose-invert max-w-none focus:outline-none prose-headings:font-semibold prose-code:before:content-none prose-code:after:content-none prose-code:rounded prose-code:bg-neutral-100 prose-code:px-1 prose-code:py-0.5 prose-code:font-normal dark:prose-code:bg-neutral-800 prose-blockquote:font-normal prose-blockquote:not-italic prose-blockquote:text-neutral-600 dark:prose-blockquote:text-neutral-400 [&_blockquote_p]:before:content-none [&_blockquote_p]:after:content-none prose-li:my-0.5 [&_li>p]:my-0 [&_td>p]:my-0 [&_th>p]:my-0 [&_td_:is(ul,ol,li)]:my-0 [&_th_:is(ul,ol,li)]:my-0 prose-pre:bg-neutral-100 prose-pre:text-neutral-800 [&_pre_code]:bg-transparent [&_pre_code]:p-0 dark:prose-pre:bg-neutral-800 dark:prose-pre:text-neutral-100',
       },
     },
     // Fit the loaded markdown to the schema, and let plugins that normalize
