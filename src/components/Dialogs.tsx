@@ -37,9 +37,17 @@ export function ErrorToast() {
   const dismiss = useApp((s) => s.dismissError)
   if (!error) return null
   return (
-    <div className="fixed bottom-4 left-1/2 z-50 flex max-w-[90vw] -translate-x-1/2 items-start gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 shadow-lg dark:border-red-900 dark:bg-red-950 dark:text-red-200" role="alert">
-      <span className="line-clamp-3 break-words">{error}</span>
-      <button type="button" onClick={dismiss} aria-label="Dismiss"><X size={16} /></button>
+    <div className="fixed right-4 bottom-4 z-50 flex max-w-[min(28rem,calc(100vw-2rem))] items-start gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 shadow-lg dark:border-red-900 dark:bg-red-950 dark:text-red-200" role="alert">
+      <span className="line-clamp-3 min-w-0 break-words">{error}</span>
+      {/* A 32px target, pulled up 6px so the X stays level with the first line. */}
+      <button
+        type="button"
+        onClick={dismiss}
+        aria-label="Dismiss"
+        className="-my-1.5 -mr-2.5 flex h-8 w-8 shrink-0 items-center justify-center rounded opacity-70 hover:bg-red-100 hover:opacity-100 dark:hover:bg-red-900"
+      >
+        <X size={14} />
+      </button>
     </div>
   )
 }
