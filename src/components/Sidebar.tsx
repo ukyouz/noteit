@@ -15,6 +15,7 @@ import {
 import { useEffect, useRef, useState, type DragEvent, type FormEvent, type RefObject } from 'react'
 import { create } from 'zustand'
 import { usePins, type PinnedItem } from '../pins'
+import { TrashButton } from './Trash'
 import { TEMP_PREFIX, useApp } from '../state'
 import type { DriveItem } from '../storage/types'
 
@@ -600,6 +601,7 @@ export function Sidebar() {
         {/* Fills the rest of the sidebar so there's room to drop items at the top level. */}
         <div className="min-h-8 flex-1" />
       </div>
+      <TrashButton />
     </nav>
   )
 }

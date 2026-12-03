@@ -14,7 +14,7 @@ import { useSettings } from './settings'
 import { createDemoStore, DEMO_ROOT } from './storage/demoStore'
 import { createDriveStore } from './storage/driveStore'
 import { ATTACHMENTS_DIR } from './attachmentPaths'
-import { ConflictError, isMarkdownName, type DriveItem, type LoadedNote, type NoteStore, type SaveResult } from './storage/types'
+import { ConflictError, isMarkdownName, type DriveItem, type LoadedNote, type NoteStore, type SaveResult, type TrashedItem } from './storage/types'
 import { rewriteLinks, type LinkMap } from './noteLinks'
 import { readNoteIds, sameTag, setEntries, splitFrontmatter, withFront } from './frontmatter'
 import * as offline from './offline'
@@ -94,6 +94,8 @@ type State = {
    */
   deleteItem: (id: string) => Promise<boolean>
   answerDeletePrompt: (confirm: boolean) => void
+  /** Bring a note or folder back from the trash into its folder. Resolves true once restored. */
+  restoreItem: (item: TrashedItem) => Promise<boolean>
   /**
    * Rename the open note, keeping its extension (".md" is added when `name`
    * has none). Shown at once, done in the background; false (with an error
@@ -344,7 +346,7 @@ export const useApp = create<State>((set, get) => ({
 
   async signIn() {
     try {
-      await requestToken()
+      await requestToken(undefined, true)
       await enterAccount()
     } catch (e) {
       if (!(e instanceof SignInCancelled)) set({ error: message(e) })
@@ -362,7 +364,7 @@ export const useApp = create<State>((set, get) => ({
     if (isDemoMode || !(await confirmLeave())) return
     await settlePendingSaves()
     try {
-      await requestToken('select_account')
+      await requestToken('select_account', true)
     } catch (e) {
       if (!(e instanceof SignInCancelled)) set({ error: message(e) })
       return
@@ -589,6 +591,26 @@ export const useApp = create<State>((set, get) => ({
     }
   },
   answerDeletePrompt: (confirm) => answerDelete?.(confirm),
+
+  async restoreItem(trashed) {
+    const { store } = get()
+    try {
+      await store.restoreItem(trashed.id)
+    } catch (e) {
+      set({ error: message(e) })
+      return false
+    }
+    const { parentId, trashedTime: _, ...item } = trashed
+    if (!get().parentOf[item.id]) set((s) => addToTree(s, parentId, item))
+    // Its tags list it again (the hook only adds when the earlier text is unknown).
+    if (!item.isFolder) {
+      store
+        .readNote(item)
+        .then((n) => tagHooks.saving?.(n.id, undefined, n.markdown))
+        .catch(() => {})
+    }
+    return true
+  },
 
   renameNote(name) {
     const { note, selectedId, parentOf, children } = get()

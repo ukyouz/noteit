@@ -1,11 +1,18 @@
-import { ConflictError, type AttachmentFile, type DriveItem, type NoteStore } from './types'
+import { ConflictError, type AttachmentFile, type DriveItem, type NoteStore, type TrashedItem } from './types'
 
 // In-memory store used when no Google client ID is configured, so the UI can be
 // developed and tried without Google credentials. Notes start from the .md
 // files in demo-notes/ (read as plain text, the same way Drive files are), so
 // a note copied there behaves as it does from Drive. Changes are lost on reload.
 
-type Entry = DriveItem & { parent: string; markdown?: string; version: number }
+type Entry = DriveItem & {
+  parent: string
+  markdown?: string
+  version: number
+  /** In the trash: deleted itself ('explicit') or inside a deleted folder ('implicit'). */
+  trashed?: 'explicit' | 'implicit'
+  trashedTime?: string
+}
 
 export const DEMO_ROOT = { id: 'demo-root', name: 'Demo notes' }
 
@@ -60,11 +67,22 @@ export function createDemoStore(): NoteStore {
     modifiedTime,
   })
 
+  /** Everything inside folder `id` (at any depth) that `keep` accepts, not looking past rejected items. */
+  const descendants = (id: string, keep: (e: Entry) => boolean): Entry[] => {
+    const found: Entry[] = []
+    for (let level = [id]; level.length; ) {
+      const next = [...entries.values()].filter((e) => level.includes(e.parent) && keep(e))
+      found.push(...next)
+      level = next.map((e) => e.id)
+    }
+    return found
+  }
+
   return {
     async listChildren(folderId) {
       await delay()
       return [...entries.values()]
-        .filter((e) => e.parent === folderId)
+        .filter((e) => e.parent === folderId && !e.trashed)
         .sort((a, b) => Number(b.isFolder) - Number(a.isFolder) || a.name.localeCompare(b.name))
         .map(toItem)
     },
@@ -106,19 +124,27 @@ export function createDemoStore(): NoteStore {
     },
     async trashItem(id) {
       await delay()
-      if (!entries.has(id)) throw new Error('Item not found')
-      // A folder takes everything in it along.
-      const gone = new Set([id])
-      for (let grew = true; grew; ) {
-        grew = false
-        for (const e of entries.values()) {
-          if (!gone.has(e.id) && gone.has(e.parent)) {
-            gone.add(e.id)
-            grew = true
-          }
-        }
-      }
-      for (const g of gone) entries.delete(g)
+      const e = entries.get(id)
+      if (!e || e.trashed) throw new Error('Item not found')
+      // A folder takes everything in it along, like Drive.
+      for (const d of descendants(id, (x) => !x.trashed)) d.trashed = 'implicit'
+      e.trashed = 'explicit'
+      e.trashedTime = new Date().toISOString()
+    },
+    async listTrash() {
+      await delay()
+      return [...entries.values()]
+        .filter((e) => e.trashed === 'explicit')
+        .sort((a, b) => (b.trashedTime ?? '').localeCompare(a.trashedTime ?? ''))
+        .map((e): TrashedItem => ({ ...toItem(e), parentId: e.parent, trashedTime: e.trashedTime }))
+    },
+    async restoreItem(id) {
+      await delay()
+      const e = entries.get(id)
+      if (e?.trashed !== 'explicit') throw new Error('Item not found')
+      for (const d of descendants(id, (x) => x.trashed === 'implicit')) d.trashed = undefined
+      e.trashed = undefined
+      e.trashedTime = undefined
     },
     async renameItem(id, name) {
       await delay()

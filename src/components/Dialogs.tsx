@@ -183,8 +183,8 @@ export function DeleteNoteDialog() {
         <h2 id="delete-title" className="text-base font-semibold">Delete “{prompt.name}”?</h2>
         <p id="delete-desc" className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">
           {isDemoMode
-            ? 'Demo notes can’t be brought back once deleted.'
-            : 'It moves to the trash in Google Drive, where you can restore it.'}
+            ? 'It moves to Trash, where you can restore it until the page reloads.'
+            : 'It moves to Trash (Google Drive’s), where you can restore it for 30 days.'}
         </p>
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <button

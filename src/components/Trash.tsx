@@ -1,0 +1,183 @@
+import { FileText, Folder, RotateCcw, Trash } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { isDemoMode } from '../google/config'
+import { useApp } from '../state'
+import type { TrashedItem } from '../storage/types'
+
+const displayName = (item: TrashedItem) => (item.isFolder ? item.name : item.name.replace(/\.(md|markdown)$/i, ''))
+
+const exact = (time?: string) =>
+  time ? new Date(time).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : ''
+
+/** "5 minutes ago" within a week, else the date. */
+function deletedAgo(time?: string) {
+  if (!time) return '—'
+  const seconds = (Date.parse(time) - Date.now()) / 1000
+  if (seconds < -7 * 86400) return exact(time)
+  const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
+  const units: [Intl.RelativeTimeFormatUnit, number][] = [['day', 86400], ['hour', 3600], ['minute', 60]]
+  for (const [unit, size] of units) {
+    if (Math.abs(seconds) >= size) return rtf.format(Math.round(seconds / size), unit)
+  }
+  return 'just now'
+}
+
+/** Sidebar button that opens the list of deleted notes and folders, to restore them. */
+export function TrashButton() {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        title="Deleted notes and folders"
+        className="flex h-8 shrink-0 items-center gap-2 rounded-md px-3 text-sm text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-900"
+      >
+        <Trash size={16} className="shrink-0" /> Trash
+      </button>
+      {/* On the body: the sidebar's container query would confine a fixed overlay to it. */}
+      {open && createPortal(<TrashDialog onClose={() => setOpen(false)} />, document.body)}
+    </>
+  )
+}
+
+function TrashDialog({ onClose }: { onClose: () => void }) {
+  const store = useApp((s) => s.store)
+  const restoreItem = useApp((s) => s.restoreItem)
+  const [items, setItems] = useState<TrashedItem[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState<Set<string>>(new Set())
+
+  useEffect(() => {
+    let live = true
+    void (async () => {
+      try {
+        let list = await store.listTrash()
+        // Drive's list has no deleted time outside shared drives; Google's activity
+        // record does (allowed at sign-in). Without it the time stays unknown.
+        const missing = list.filter((i) => !i.trashedTime).map((i) => i.id)
+        if (!isDemoMode && store.trashTimes && missing.length) {
+          if (live) setItems(list)
+          const times = await store.trashTimes(missing)
+          list = list
+            .map((i) => (times[i.id] ? { ...i, trashedTime: times[i.id] } : i))
+            .sort((a, b) => (b.trashedTime ?? '').localeCompare(a.trashedTime ?? ''))
+        }
+        if (live) setItems(list)
+      } catch (e) {
+        if (live) setError(e instanceof Error ? e.message : String(e))
+      }
+    })()
+    return () => {
+      live = false
+    }
+  }, [store])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      e.preventDefault()
+      onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  const restore = async (item: TrashedItem) => {
+    setBusy((b) => new Set(b).add(item.id))
+    const ok = await restoreItem(item)
+    setBusy((b) => {
+      const next = new Set(b)
+      next.delete(item.id)
+      return next
+    })
+    if (ok) setItems((list) => list?.filter((i) => i.id !== item.id) ?? null)
+  }
+
+  // Google Drive gives a deleted time only for shared drives: no column when none has one.
+  const showTime = !!items?.some((i) => i.trashedTime)
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="trash-title"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div className="flex max-h-[80vh] w-full max-w-lg flex-col rounded-xl bg-white p-5 shadow-xl dark:bg-neutral-900">
+        <h2 id="trash-title" className="flex items-center gap-2 text-base font-semibold">
+          <Trash size={16} /> Trash
+        </h2>
+        <p className="mt-1 text-xs text-neutral-500">
+          {isDemoMode
+            ? 'Deleted demo notes stay here until the page reloads.'
+            : 'Google Drive empties its trash after 30 days.'}
+        </p>
+        <div className="mt-3 min-h-16 overflow-y-auto">
+          {error ? (
+            <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+          ) : !items ? (
+            <p className="text-sm text-neutral-500">Loading…</p>
+          ) : !items.length ? (
+            <p className="text-sm text-neutral-500">Nothing deleted.</p>
+          ) : (
+            <table className="w-full table-fixed border-collapse text-sm">
+              <thead className="sticky top-0 bg-white text-left text-xs text-neutral-500 dark:bg-neutral-900">
+                <tr className="border-b border-neutral-200 dark:border-neutral-800">
+                  <th className="py-1.5 pl-1 font-medium">Name</th>
+                  {showTime && <th className="w-36 py-1.5 font-medium">Deleted</th>}
+                  <th className="w-24 py-1.5">
+                    <span className="sr-only">Restore</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((item) => {
+                  const Icon = item.isFolder ? Folder : FileText
+                  return (
+                    <tr key={item.id} className="border-b border-neutral-100 last:border-0 hover:bg-neutral-50 dark:border-neutral-800/60 dark:hover:bg-neutral-800/50">
+                      <td className="py-1.5 pl-1">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <Icon size={15} className="shrink-0 text-neutral-400" />
+                          <span className="truncate" title={item.name}>{displayName(item)}</span>
+                        </div>
+                      </td>
+                      {showTime && (
+                        <td className="truncate py-1.5 text-xs text-neutral-500" title={exact(item.trashedTime)}>
+                          {deletedAgo(item.trashedTime)}
+                        </td>
+                      )}
+                      <td className="py-1.5 pr-1 text-right">
+                        <button
+                          type="button"
+                          onClick={() => void restore(item)}
+                          disabled={busy.has(item.id)}
+                          aria-label={`Restore ${displayName(item)}`}
+                          className="inline-flex items-center gap-1 rounded-md border border-neutral-300 px-2 py-1 text-xs hover:bg-neutral-100 disabled:opacity-40 dark:border-neutral-700 dark:hover:bg-neutral-800"
+                        >
+                          <RotateCcw size={12} /> Restore
+                        </button>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+        <div className="mt-4 flex justify-end">
+          <button
+            type="button"
+            autoFocus
+            onClick={onClose}
+            className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

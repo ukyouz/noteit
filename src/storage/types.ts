@@ -9,6 +9,9 @@ export type DriveItem = {
   modifiedTime?: string
 }
 
+/** A note or folder in the trash; `parentId` is the folder it was deleted from. */
+export type TrashedItem = DriveItem & { parentId: string; trashedTime?: string }
+
 export type LoadedNote = {
   id: string
   name: string
@@ -48,6 +51,15 @@ export interface NoteStore {
   createFolder(parentId: string, name: string): Promise<DriveItem>
   /** Move a note to the trash (Drive's, where it can be restored; the demo just drops it). */
   trashItem(id: string): Promise<void>
+  /** Notes and folders deleted on their own (not just inside a deleted folder), newest first. */
+  listTrash(): Promise<TrashedItem[]>
+  /** Bring an item back from the trash, into the folder it was deleted from. */
+  restoreItem(id: string): Promise<void>
+  /**
+   * Optional: when each item was last moved to the trash, by id, for items
+   * listTrash gave no time. Missing ids are unknown.
+   */
+  trashTimes?(ids: string[]): Promise<Record<string, string>>
   /** Give a note or folder a new name, in the same folder. */
   renameItem(id: string, name: string): Promise<void>
   /** Move a note or folder from one folder to another. */
