@@ -458,7 +458,9 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
             />
           )}
           {!raw && !side && panelOpen && <TagBar noteId={note.id} front={front} editing={editing} onChange={onFrontChange} />}
-          <div hidden={raw}>
+          {/* In view mode, hide the empty paragraph Tiptap keeps at the end of the
+              document (after a heading, say) so it leaves no gap below the text. */}
+          <div hidden={raw} className={editing ? '' : '[&_.ProseMirror>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:hidden'}>
             <EditorContent editor={editor} />
           </div>
           {!editing && isTagNote && <TagNotes noteId={note.id} front={front} />}
