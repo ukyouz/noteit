@@ -8,6 +8,7 @@ const FULL_WIDTH_KEY = 'noteit.fullWidth'
 const PANEL_WIDTH_KEY = 'noteit.panelWidth'
 const PANEL_OPEN_KEY = 'noteit.panelOpen'
 const TAG_PANEL_WIDTH_KEY = 'noteit.tagPanelWidth'
+const INFO_OPEN_KEY = 'noteit.infoOpen'
 
 export const PANEL_MIN_WIDTH = 200
 export const PANEL_MAX_WIDTH = 560
@@ -64,6 +65,9 @@ type Settings = {
   /** Width in px of that panel beside a tag note, kept apart from other notes'. */
   tagPanelWidth: number
   setTagPanelWidth: (width: number) => void
+  /** Show the note's info (created and modified times) at the bottom of the panel. Folded by default. */
+  infoOpen: boolean
+  setInfoOpen: (open: boolean) => void
 }
 
 export const useSettings = create<Settings>((set) => ({
@@ -97,6 +101,12 @@ export const useSettings = create<Settings>((set) => ({
     if (fullWidth) localStorage.setItem(FULL_WIDTH_KEY, 'on')
     else localStorage.removeItem(FULL_WIDTH_KEY)
     set({ fullWidth })
+  },
+  infoOpen: localStorage.getItem(INFO_OPEN_KEY) === 'on',
+  setInfoOpen(infoOpen) {
+    if (infoOpen) localStorage.setItem(INFO_OPEN_KEY, 'on')
+    else localStorage.removeItem(INFO_OPEN_KEY)
+    set({ infoOpen })
   },
   panelOpen: localStorage.getItem(PANEL_OPEN_KEY) !== 'off',
   setPanelOpen(panelOpen) {

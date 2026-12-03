@@ -6,7 +6,7 @@ import { Markdown } from '@tiptap/markdown'
 import TaskItem from '@tiptap/extension-task-item'
 import TaskList from '@tiptap/extension-task-list'
 import { Placeholder } from '@tiptap/extensions'
-import { EditorContent, useEditor } from '@tiptap/react'
+import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from 'react'
 import { Selection } from '@tiptap/pm/state'
@@ -38,6 +38,7 @@ import { SubscriptMd, SuperscriptMd } from './subSup'
 import { Toolbar } from './Toolbar'
 import { TagBar } from './TagBar'
 import { TagNotes } from './TagNotes'
+import { NoteInfo, countWords } from './NoteInfo'
 import { PanelResizeHandle } from './SidebarResizeHandle'
 import { FindBar } from './FindBar'
 import { SearchReplace } from './searchReplace'
@@ -173,6 +174,12 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
         timer.current = window.setTimeout(() => flushRef.current(), AUTOSAVE_MS)
       }
     },
+  })
+
+  // Live word count of the text in the editor, for the panel's info.
+  const words = useEditorState({
+    editor,
+    selector: ({ editor }) => (editor ? countWords(editor.state.doc.textBetween(0, editor.state.doc.content.size, ' ', ' ')) : 0),
   })
 
   const flush = useCallback(() => {
@@ -455,25 +462,33 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
             <EditorContent editor={editor} />
           </div>
           {!editing && isTagNote && <TagNotes noteId={note.id} front={front} />}
-          {/* At the bottom of the pane under a short note (the column fills the pane's height). */}
+          {/* At the bottom of the pane under a short note (the column fills the pane's height).
+              The negative margin takes it from the column's 2rem bottom padding to the
+              panel's 1rem, so it lines up with the info section there. */}
           {!editing && (
-            <div className="mt-auto pt-12">
+            <div className="-mb-4 mt-auto pt-12">
               <Backlinks noteId={note.id} />
             </div>
           )}
         </div>
         {/* Wide panes: tags and attributes in a column beside the note, staying in view. */}
-        {side && panelOpen && !raw && (front || editing || isTagNote) && (
+        {side && panelOpen && !raw && (
           <aside
             data-tagbar
             aria-label="Tags and attributes"
             style={{ width: panelWidth }}
-            className="relative shrink-0 border-l border-neutral-200 dark:border-neutral-800"
+            className="relative flex shrink-0 flex-col border-l border-neutral-200 dark:border-neutral-800"
           >
             <PanelResizeHandle tag={isTagNote} />
-            <div className="sticky top-0 py-8 pr-6 pl-5">
-              <h2 className="mb-3 text-xs font-medium tracking-wide text-neutral-500 uppercase">Tag &amp; attributes</h2>
-              <TagBar noteId={note.id} front={front} editing={editing} onChange={onFrontChange} side />
+            {(front || editing || isTagNote) && (
+              <div className="sticky top-0 py-8 pr-6 pl-5">
+                <h2 className="mb-3 text-xs font-medium tracking-wide text-neutral-500 uppercase">Tag &amp; attributes</h2>
+                <TagBar noteId={note.id} front={front} editing={editing} onChange={onFrontChange} side />
+              </div>
+            )}
+            {/* Kept at the bottom of the panel, in view while the note scrolls. */}
+            <div className="sticky bottom-0 mt-auto pr-6 pb-4 pl-5">
+              <NoteInfo noteId={note.id} words={words} />
             </div>
           </aside>
         )}
