@@ -7,6 +7,9 @@ import {
   SIDEBAR_MAX_WIDTH,
   SIDEBAR_MIN_WIDTH,
   TAG_PANEL_DEFAULT_WIDTH,
+  TOC_DEFAULT_WIDTH,
+  TOC_MAX_WIDTH,
+  TOC_MIN_WIDTH,
   useSettings,
 } from '../settings'
 
@@ -41,6 +44,7 @@ function ResizeHandle({ label, width, read, setWidth, min, max, defaultWidth, ed
     // Keep the resize cursor and stop text selection while dragging.
     document.body.style.cursor = 'col-resize'
     document.body.style.userSelect = 'none'
+    document.body.dataset.resizing = '' // Panels skip their width transition meanwhile.
   }
 
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
@@ -53,6 +57,7 @@ function ResizeHandle({ label, width, read, setWidth, min, max, defaultWidth, ed
     drag.current = null
     document.body.style.cursor = ''
     document.body.style.userSelect = ''
+    delete document.body.dataset.resizing
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -121,6 +126,24 @@ export function PanelResizeHandle({ tag = false }: { tag?: boolean }) {
       max={PANEL_MAX_WIDTH}
       defaultWidth={tag ? TAG_PANEL_DEFAULT_WIDTH : PANEL_DEFAULT_WIDTH}
       edge="left"
+    />
+  )
+}
+
+/** On the right edge of the contents column left of the note. */
+export function TocResizeHandle() {
+  const width = useSettings((s) => s.tocWidth)
+  const setWidth = useSettings((s) => s.setTocWidth)
+  return (
+    <ResizeHandle
+      label="Resize contents panel"
+      width={width}
+      read={() => useSettings.getState().tocWidth}
+      setWidth={setWidth}
+      min={TOC_MIN_WIDTH}
+      max={TOC_MAX_WIDTH}
+      defaultWidth={TOC_DEFAULT_WIDTH}
+      edge="right"
     />
   )
 }

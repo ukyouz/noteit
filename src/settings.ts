@@ -9,6 +9,8 @@ const PANEL_WIDTH_KEY = 'noteit.panelWidth'
 const PANEL_OPEN_KEY = 'noteit.panelOpen'
 const TAG_PANEL_WIDTH_KEY = 'noteit.tagPanelWidth'
 const INFO_OPEN_KEY = 'noteit.infoOpen'
+const TOC_OPEN_KEY = 'noteit.tocOpen'
+const TOC_WIDTH_KEY = 'noteit.tocWidth'
 
 export const PANEL_MIN_WIDTH = 200
 export const PANEL_MAX_WIDTH = 560
@@ -16,6 +18,11 @@ export const PANEL_DEFAULT_WIDTH = 288
 /** Tag notes hold the fields editor, so their panel starts wider. */
 export const TAG_PANEL_DEFAULT_WIDTH = 400
 
+export const TOC_MIN_WIDTH = 160
+export const TOC_MAX_WIDTH = 400
+export const TOC_DEFAULT_WIDTH = 224
+
+const clampTocWidth = (width: number) => Math.round(Math.min(TOC_MAX_WIDTH, Math.max(TOC_MIN_WIDTH, width)))
 const clampPanelWidth = (width: number) => Math.round(Math.min(PANEL_MAX_WIDTH, Math.max(PANEL_MIN_WIDTH, width)))
 
 export const SIDEBAR_MIN_WIDTH = 180
@@ -68,6 +75,15 @@ type Settings = {
   /** Show the note's info (created and modified times) at the bottom of the panel. Folded by default. */
   infoOpen: boolean
   setInfoOpen: (open: boolean) => void
+  /** Show the table of contents in a column left of the note (wide windows). On by default. */
+  tocOpen: boolean
+  setTocOpen: (open: boolean) => void
+  /** Width in px of that column, set by dragging its edge. */
+  tocWidth: number
+  setTocWidth: (width: number) => void
+  /** On narrow windows the table of contents floats over the note instead; not kept between visits. */
+  tocFloating: boolean
+  setTocFloating: (open: boolean) => void
 }
 
 export const useSettings = create<Settings>((set) => ({
@@ -107,6 +123,23 @@ export const useSettings = create<Settings>((set) => ({
     if (infoOpen) localStorage.setItem(INFO_OPEN_KEY, 'on')
     else localStorage.removeItem(INFO_OPEN_KEY)
     set({ infoOpen })
+  },
+  tocOpen: localStorage.getItem(TOC_OPEN_KEY) !== 'off',
+  setTocOpen(tocOpen) {
+    if (tocOpen) localStorage.removeItem(TOC_OPEN_KEY)
+    else localStorage.setItem(TOC_OPEN_KEY, 'off')
+    set({ tocOpen })
+  },
+  tocWidth: clampTocWidth(Number(localStorage.getItem(TOC_WIDTH_KEY)) || TOC_DEFAULT_WIDTH),
+  setTocWidth(width) {
+    const tocWidth = clampTocWidth(width)
+    if (tocWidth === TOC_DEFAULT_WIDTH) localStorage.removeItem(TOC_WIDTH_KEY)
+    else localStorage.setItem(TOC_WIDTH_KEY, String(tocWidth))
+    set({ tocWidth })
+  },
+  tocFloating: false,
+  setTocFloating(tocFloating) {
+    set({ tocFloating })
   },
   panelOpen: localStorage.getItem(PANEL_OPEN_KEY) !== 'off',
   setPanelOpen(panelOpen) {

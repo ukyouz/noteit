@@ -13,12 +13,15 @@ import { Selection } from '@tiptap/pm/state'
 import { linkIconType } from '../attachmentPaths'
 import { noteIdFromTitle, parseNoteHref, type LinkMap } from '../noteLinks'
 import { useSettings } from '../settings'
+import { useWide } from '../useWide'
 import { isModKey } from '../shortcuts'
 import { splitFrontmatter, withFront } from '../frontmatter'
 import { registerEditor, tagOfItem, useApp } from '../state'
 import type { LoadedNote } from '../storage/types'
 import { AttachmentBrowser } from './AttachmentBrowser'
 import { Backlinks } from './Backlinks'
+import { FloatingPanel } from './FloatingPanel'
+import { Toc } from './Toc'
 import { AttachmentImage, Attachments } from './attachments'
 import { BlockEditorUI } from './BlockEditor'
 import { CodeBlockWithLanguage } from './codeBlock'
@@ -39,7 +42,7 @@ import { Toolbar } from './Toolbar'
 import { TagBar } from './TagBar'
 import { TagNotes } from './TagNotes'
 import { NoteInfo, countWords } from './NoteInfo'
-import { PanelResizeHandle } from './SidebarResizeHandle'
+import { PanelResizeHandle, TocResizeHandle } from './SidebarResizeHandle'
 import { FindBar } from './FindBar'
 import { SearchReplace } from './searchReplace'
 import { FirefoxBreakCaret } from './firefoxBreakCaret'
@@ -79,6 +82,9 @@ const IconLink = Link.extend({
   },
 })
 
+/** The side columns slide open and shut, but follow a drag on their edge at once. */
+const PANEL_SLIDE = 'transition-[width] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none [body[data-resizing]_&]:transition-none'
+
 /**
  * One Tiptap editor for both modes: view mode is the same rendered document
  * with editing turned off, so switching modes doesn't change the layout.
@@ -105,9 +111,21 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
   const isTagNote = useApp((s) => tagOfItem(note.id, s) !== null)
   const side = useWide()
   const panelOpen = useSettings((s) => s.panelOpen)
+  const tocOpen = useSettings((s) => s.tocOpen)
+  const tocFloating = useSettings((s) => s.tocFloating)
+  const tocWidth = useSettings((s) => s.tocWidth)
+  const closeToc = useCallback(() => useSettings.getState().setTocFloating(false), [])
   const panelWidth = useSettings((s) => (isTagNote ? s.tagPanelWidth : s.panelWidth))
   /** The find bar: closed, find only, or opened for replacing. */
   const [find, setFind] = useState<null | { mode: 'find' | 'replace'; at: number }>(null)
+
+  // A floating panel belongs to the note it was opened on.
+  useEffect(
+    () => () => {
+      useSettings.getState().setTocFloating(false)
+    },
+    [],
+  )
 
   const editor = useEditor({
     extensions: [
@@ -434,13 +452,41 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
           onClose={() => setFind(null)}
         />
       )}
+      {/* Narrow panes: the contents float over the note. */}
+      {!side && tocFloating && !raw && editor && (
+        <FloatingPanel name="toc" label="Contents" side="left" editing={editing} onClose={closeToc}>
+          <Toc editor={editor} onPick={closeToc} />
+        </FloatingPanel>
+      )}
       <div className={`min-h-0 flex-1 overflow-y-auto ${editing ? 'cursor-text' : ''}`} onMouseDown={raw ? undefined : focusFromBlank}>
         <div className="flex min-h-full">
-        <div ref={content} className={`relative mx-auto flex min-w-0 flex-1 flex-col py-8 pr-6 pl-14 md:pr-10 ${fullWidth ? '' : 'max-w-3xl'}`}>
+        {/* Wide panes: the contents in a column left of the note, staying in view.
+            Kept mounted while closed so it can slide shut (its width goes to 0). */}
+        {side && !raw && editor && (
+          <aside
+            aria-label="Contents"
+            aria-hidden={!tocOpen}
+            inert={!tocOpen}
+            style={{ width: tocOpen ? tocWidth : 0 }}
+            className={`relative flex min-w-0 shrink-0 flex-col ${PANEL_SLIDE}`}
+          >
+            {tocOpen && <TocResizeHandle />}
+            <div className="flex flex-1 overflow-x-clip">
+              <div style={{ width: tocWidth }} className="shrink-0 border-r border-neutral-200 dark:border-neutral-800">
+                <div className="sticky top-0 max-h-[calc(100dvh-6rem)] overflow-y-auto py-8 pr-3 pl-4">
+                  <h2 className="mb-2 pl-2 text-xs font-medium tracking-wide text-neutral-500 uppercase">Contents</h2>
+                  <Toc editor={editor} />
+                </div>
+              </div>
+            </div>
+          </aside>
+        )}
+        <div ref={content} className={`relative mx-auto flex min-w-0 flex-1 flex-col py-8 pr-4 md:pr-10 md:pl-14 ${editing ? 'pl-14' : 'pl-4'} ${fullWidth ? '' : 'max-w-3xl'}`}>
           {/* The bars (3px wide, 44–47px left of the text) sit as far left of block
               style's drag grip dots (19–25px) as the dots sit from the text, and
               at the same spot in toolbar style so switching styles doesn't move
-              them. The 56px left padding leaves room for both. */}
+              them. The 56px left padding leaves room for both; below medium width
+              view mode, which has neither, uses the room for the text. */}
           {editing && !raw && editor && (
             <ChangeGutter editor={editor} container={content} offset={47} />
           )}
@@ -473,24 +519,31 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
             </div>
           )}
         </div>
-        {/* Wide panes: tags and attributes in a column beside the note, staying in view. */}
-        {side && panelOpen && !raw && (
+        {/* Wide panes: tags and attributes in a column beside the note, staying in view.
+            Kept mounted while closed so it can slide shut. */}
+        {side && !raw && (
           <aside
             data-tagbar
             aria-label="Tags and attributes"
-            style={{ width: panelWidth }}
-            className="relative flex shrink-0 flex-col border-l border-neutral-200 dark:border-neutral-800"
+            aria-hidden={!panelOpen}
+            inert={!panelOpen}
+            style={{ width: panelOpen ? panelWidth : 0 }}
+            className={`relative flex min-w-0 shrink-0 flex-col ${PANEL_SLIDE}`}
           >
-            <PanelResizeHandle tag={isTagNote} />
-            {(front || editing || isTagNote) && (
-              <div className="sticky top-0 py-8 pr-6 pl-5">
-                <h2 className="mb-3 text-xs font-medium tracking-wide text-neutral-500 uppercase">Tag &amp; attributes</h2>
-                <TagBar noteId={note.id} front={front} editing={editing} onChange={onFrontChange} side />
+            {panelOpen && <PanelResizeHandle tag={isTagNote} />}
+            <div className="flex flex-1 justify-end overflow-x-clip">
+              <div style={{ width: panelWidth }} className="flex shrink-0 flex-col border-l border-neutral-200 dark:border-neutral-800">
+                {(front || editing || isTagNote) && (
+                  <div className="sticky top-0 py-8 pr-6 pl-5">
+                    <h2 className="mb-3 text-xs font-medium tracking-wide text-neutral-500 uppercase">Tag &amp; attributes</h2>
+                    <TagBar noteId={note.id} front={front} editing={editing} onChange={onFrontChange} side />
+                  </div>
+                )}
+                {/* Kept at the bottom of the panel, in view while the note scrolls. */}
+                <div className="sticky bottom-0 mt-auto pr-6 pb-4 pl-5">
+                  <NoteInfo noteId={note.id} words={words} />
+                </div>
               </div>
-            )}
-            {/* Kept at the bottom of the panel, in view while the note scrolls. */}
-            <div className="sticky bottom-0 mt-auto pr-6 pb-4 pl-5">
-              <NoteInfo noteId={note.id} words={words} />
             </div>
           </aside>
         )}
@@ -499,16 +552,4 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
       </div>
     </div>
   )
-}
-
-/** Whether the window is wide enough for the tags column beside the note. */
-function useWide(query = '(min-width: 1280px)') {
-  const [wide, setWide] = useState(() => window.matchMedia(query).matches)
-  useEffect(() => {
-    const m = window.matchMedia(query)
-    const update = () => setWide(m.matches)
-    m.addEventListener('change', update)
-    return () => m.removeEventListener('change', update)
-  }, [query])
-  return wide
 }

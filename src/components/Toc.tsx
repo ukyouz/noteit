@@ -1,0 +1,79 @@
+import type { Editor } from '@tiptap/react'
+import { useEditorState } from '@tiptap/react'
+import { useEffect, useState } from 'react'
+
+type Heading = { level: number; text: string; pos: number }
+
+const domOf = (editor: Editor, pos: number) => {
+  const dom = editor.view.nodeDOM(pos)
+  return dom instanceof HTMLElement ? dom : null
+}
+
+/** The note's headings, as links that scroll to them. */
+/** `onPick` runs after a heading is picked (a floating list closes then). */
+export function Toc({ editor, onPick }: { editor: Editor; onPick?: () => void }) {
+  const headings = useEditorState({
+    editor,
+    selector: ({ editor }) => {
+      const list: Heading[] = []
+      editor.state.doc.descendants((node, pos) => {
+        if (node.type.name !== 'heading') return true
+        const text = node.textContent.trim()
+        if (text) list.push({ level: node.attrs.level as number, text, pos })
+        return false
+      })
+      return list
+    },
+  })
+  const [active, setActive] = useState(-1)
+
+  // Mark the heading of the part of the note in view.
+  useEffect(() => {
+    const scroller = editor.view.dom.closest('.overflow-y-auto')
+    if (!scroller) return
+    const update = () => {
+      const top = scroller.getBoundingClientRect().top + 80
+      let current = -1
+      headings.forEach((h, i) => {
+        const dom = domOf(editor, h.pos)
+        if (dom && dom.getBoundingClientRect().top <= top) current = i
+      })
+      setActive(current)
+    }
+    update()
+    scroller.addEventListener('scroll', update, { passive: true })
+    return () => scroller.removeEventListener('scroll', update)
+  }, [editor, headings])
+
+  const go = (h: Heading) => {
+    domOf(editor, h.pos)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    onPick?.()
+  }
+
+  const minLevel = Math.min(...headings.map((h) => h.level))
+
+  return (
+    <nav aria-label="Contents" className="text-sm">
+      {headings.length === 0 ? (
+        <p className="text-xs text-neutral-400">No headings</p>
+      ) : (
+        <ul>
+          {headings.map((h, i) => (
+            <li key={h.pos}>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()} // Keep the editor's cursor.
+                onClick={() => go(h)}
+                title={h.text}
+                style={{ paddingLeft: `${0.5 + (h.level - minLevel) * 0.75}rem` }}
+                className={`block w-full truncate rounded py-1 pr-2 text-left ${i === active ? 'font-medium text-teal-700 dark:text-teal-400' : 'text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100'} hover:bg-neutral-100 dark:hover:bg-neutral-800`}
+              >
+                {h.text}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </nav>
+  )
+}

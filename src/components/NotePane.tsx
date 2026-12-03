@@ -1,9 +1,10 @@
-import { FileCode, FileText, Loader2, PanelRightClose, PanelRightOpen, Pencil, Save, X } from 'lucide-react'
+import { FileCode, FileText, Loader2, ListTree, PanelRightClose, PanelRightOpen, Pencil, Save, X } from 'lucide-react'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { isModKey, modLabel } from '../shortcuts'
 import { useSettings } from '../settings'
 import { pathOf, useApp } from '../state'
+import { useWide } from '../useWide'
 import { NoteEditor } from './NoteEditor'
 import { useNoteSuggest } from './noteSuggest'
 import { useSlash } from './slashCommands'
@@ -20,6 +21,9 @@ export function NotePane() {
   const setRawMode = useApp((s) => s.setRawMode)
   // The toolbar has its own Markdown switch; block style has no toolbar, so it goes here.
   const headerRawSwitch = useSettings((s) => s.editorStyle === 'blocks')
+  const wide = useWide()
+  const tocOpen = useSettings((s) => (wide ? s.tocOpen : s.tocFloating))
+  const setTocOpen = useSettings((s) => (wide ? s.setTocOpen : s.setTocFloating))
   const panelOpen = useSettings((s) => s.panelOpen)
   const setPanelOpen = useSettings((s) => s.setPanelOpen)
   const path = useApp(useShallow((s) => (s.note ? pathOf(s.note.id, s) : [])))
@@ -74,6 +78,17 @@ export function NotePane() {
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <div className="flex items-center gap-3 border-b border-neutral-200 px-4 py-2 dark:border-neutral-800">
+        <button
+          type="button"
+          data-panel-toggle="toc"
+          onClick={() => setTocOpen(!tocOpen)}
+          aria-pressed={tocOpen}
+          title={tocOpen ? 'Hide contents' : 'Show contents'}
+          aria-label={tocOpen ? 'Hide contents' : 'Show contents'}
+          className={`-ml-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${tocOpen ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100'}`}
+        >
+          <ListTree size={16} />
+        </button>
         <NoteTitle key={note.id} path={path} name={note.name} />
         {/* Edit switches to edit mode; Save saves and switches back to view mode;
             Cancel switches back without saving. */}
@@ -116,7 +131,7 @@ export function NotePane() {
           aria-pressed={panelOpen}
           title={panelOpen ? 'Hide tags and attributes' : 'Show tags and attributes'}
           aria-label={panelOpen ? 'Hide tags and attributes' : 'Show tags and attributes'}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${panelOpen ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100'}`}
         >
           {panelOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
         </button>
