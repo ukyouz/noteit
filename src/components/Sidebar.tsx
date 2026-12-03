@@ -1,7 +1,9 @@
 import {
+  ArrowDownUp,
   ChevronRight,
   FileText,
   Folder,
+  FolderInput,
   FolderOpen,
   FolderPlus,
   HardDrive,
@@ -44,6 +46,47 @@ const useSidebarUi = create<{
     set({ overId })
   },
 }))
+
+type SortBy = 'name' | 'modified' | 'created'
+type SortPrefs = { by: SortBy; foldersFirst: boolean }
+const SORT_KEY = 'noteit:sort'
+
+function loadSort(): SortPrefs {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SORT_KEY) ?? '{}') as Partial<SortPrefs>
+    return { by: saved.by ?? 'name', foldersFirst: saved.foldersFirst ?? true }
+  } catch {
+    return { by: 'name', foldersFirst: true }
+  }
+}
+
+/** How the tree is sorted (not the Pinned area, which keeps its own order); remembered on this device. */
+const useSort = create<SortPrefs & { set: (p: Partial<SortPrefs>) => void }>((set, get) => ({
+  ...loadSort(),
+  set: (p) => {
+    set(p)
+    try {
+      localStorage.setItem(SORT_KEY, JSON.stringify({ by: get().by, foldersFirst: get().foldersFirst }))
+    } catch {
+      // Not remembered, but still applied.
+    }
+  },
+}))
+
+const displayName = (item: DriveItem) => item.name.replace(/\.(md|markdown)$/i, '')
+const byName = (a: DriveItem, b: DriveItem) =>
+  displayName(a).localeCompare(displayName(b), undefined, { numeric: true, sensitivity: 'base' })
+
+/** Items in sort order: times newest first, ties (and missing times) by name. */
+function sortItems(items: DriveItem[], { by, foldersFirst }: SortPrefs): DriveItem[] {
+  const time = (i: DriveItem) => (by === 'created' ? i.createdTime : i.modifiedTime) ?? ''
+  return [...items].sort(
+    (a, b) =>
+      (foldersFirst ? Number(b.isFolder) - Number(a.isFolder) : 0) ||
+      (by === 'name' ? 0 : time(b).localeCompare(time(a))) ||
+      byName(a, b),
+  )
+}
 
 const DRAG_TYPE = 'application/x-noteit-item'
 const EXPAND_ON_HOVER_MS = 600
@@ -290,7 +333,9 @@ function Tree({ folderId, depth }: { folderId: string; depth: number }) {
   const loaded = useApp((s) => s.children[folderId])
   // Pinned items show in the Pinned area instead.
   const pins = usePins((s) => s.pins)
-  const items = loaded?.filter((i) => !pins.some((p) => p.id === i.id))
+  const sort = useSort()
+  const visible = loaded?.filter((i) => !pins.some((p) => p.id === i.id))
+  const items = visible && sortItems(visible, sort)
   const creatingHere = useSidebarUi((s) => (s.creating?.parentId === folderId ? s.creating : null))
   const form = creatingHere && <NameForm creating={creatingHere} depth={depth} />
   if (!items) {
@@ -418,6 +463,41 @@ function PinnedSection() {
   )
 }
 
+/** The tree's heading, with its sort order. */
+function NotesHeader() {
+  const { by, foldersFirst, set } = useSort()
+  return (
+    <div className="flex items-center gap-1 pt-1 text-xs text-neutral-500">
+      <h2 className="flex min-w-0 flex-1 items-center gap-1.5 px-2 py-1">
+        <FileText size={12} className="shrink-0" /> Notes
+      </h2>
+      <label className="flex h-5.5 min-w-0 items-center gap-1 rounded-md px-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-900" title="Sort by">
+        <ArrowDownUp size={12} className="shrink-0" />
+        <select
+          value={by}
+          onChange={(e) => set({ by: e.target.value as SortBy })}
+          aria-label="Sort by"
+          className="h-full min-w-0 cursor-pointer bg-transparent outline-none"
+        >
+          <option value="name">Name</option>
+          <option value="modified">Modified</option>
+          <option value="created">Created</option>
+        </select>
+      </label>
+      <button
+        type="button"
+        onClick={() => set({ foldersFirst: !foldersFirst })}
+        aria-pressed={foldersFirst}
+        title={foldersFirst ? 'Folders on top (click to mix with notes)' : 'Folders mixed with notes (click to keep on top)'}
+        aria-label="Keep folders on top"
+        className={`flex h-5.5 shrink-0 items-center rounded-md px-1.5 ${foldersFirst ? 'bg-neutral-200 text-neutral-800 dark:bg-neutral-800 dark:text-neutral-200' : 'hover:bg-neutral-100 dark:hover:bg-neutral-900'}`}
+      >
+        <FolderInput size={13} />
+      </button>
+    </div>
+  )
+}
+
 function NameForm({ creating, depth }: { creating: Creating; depth: number }) {
   const createNote = useApp((s) => s.createNote)
   const createFolder = useApp((s) => s.createFolder)
@@ -511,6 +591,7 @@ export function Sidebar() {
         </button>
       </div>
       <PinnedSection />
+      <NotesHeader />
       <div className="flex flex-col">
         <Tree folderId={folder.id} depth={0} />
       </div>

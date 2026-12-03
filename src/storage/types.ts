@@ -5,6 +5,7 @@ export type DriveItem = {
   id: string
   name: string
   isFolder: boolean
+  createdTime?: string
   modifiedTime?: string
 }
 

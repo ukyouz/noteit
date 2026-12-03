@@ -270,6 +270,17 @@ function replaceInTree(s: Tree, id: string, next: DriveItem): Tree {
   }
 }
 
+/** Give a saved note its new modified time in the tree, so sorting by it stays current. */
+function touchInTree(id: string, modifiedTime: string | undefined) {
+  if (!modifiedTime) return
+  useApp.setState((s) => {
+    const parent = s.parentOf[id]
+    const list = parent && s.children[parent]
+    if (!list) return {}
+    return { children: { ...s.children, [parent]: list.map((i) => (i.id === id ? { ...i, modifiedTime } : i)) } }
+  })
+}
+
 function removeFromTree(s: Tree, id: string): Tree {
   const parent = s.parentOf[id]
   if (!parent) return s
@@ -663,6 +674,7 @@ export const useApp = create<State>((set, get) => ({
           res = await get().store.saveNote(id, text, remote.version)
         }
         versions.set(id, res.version)
+        touchInTree(id, res.modifiedTime)
         const root = get().folder?.id
         if (root) void offline.fromOutbox(root, id).then(countOffline)
         const cachedNote = noteCache.get(id)
@@ -745,7 +757,8 @@ export const useApp = create<State>((set, get) => ({
     const title = fileName.replace(/\.(md|markdown)$/i, '')
     const markdown = `# ${title}\n`
     const tempId = `${TEMP_PREFIX}${crypto.randomUUID()}`
-    const tempItem: DriveItem = { id: tempId, name: fileName, isFolder: false }
+    const now = new Date().toISOString()
+    const tempItem: DriveItem = { id: tempId, name: fileName, isFolder: false, createdTime: now, modifiedTime: now }
 
     // 1. Show it right away: in the sidebar, open, and in edit mode.
     set((s) => ({
@@ -804,7 +817,8 @@ export const useApp = create<State>((set, get) => ({
 
   createFolder(parentId, name) {
     const tempId = `${TEMP_PREFIX}${crypto.randomUUID()}`
-    const tempItem: DriveItem = { id: tempId, name, isFolder: true }
+    const now = new Date().toISOString()
+    const tempItem: DriveItem = { id: tempId, name, isFolder: true, createdTime: now, modifiedTime: now }
     set((s) => ({
       ...addToTree(s, parentId, tempItem),
       children: { ...addToTree(s, parentId, tempItem).children, [tempId]: [] },
@@ -1103,6 +1117,7 @@ async function uploadKept(root: string, e: offline.OutboxEntry): Promise<boolean
   try {
     const res = await store.saveNote(e.id, e.markdown, versions.get(e.id) ?? e.baseVersion)
     versions.set(e.id, res.version)
+    touchInTree(e.id, res.modifiedTime)
     const cached = noteCache.get(e.id)
     if (cached) noteCache.set(e.id, { ...cached, markdown: e.markdown, version: res.version, modifiedTime: res.modifiedTime })
     const s = useApp.getState()

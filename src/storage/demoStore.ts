@@ -29,6 +29,7 @@ function seed(): Entry[] {
         isFolder: true,
         parent: folderId(dirs.slice(0, -1)),
         version: 1,
+        createdTime: now,
         modifiedTime: now,
       })
     }
@@ -38,7 +39,7 @@ function seed(): Entry[] {
     const parts = file.slice(file.indexOf('demo-notes/') + 'demo-notes/'.length).split('/')
     const id = `demo:${parts.join('/')}`
     const parent = folderId(parts.slice(0, -1))
-    entries.set(id, { id, name: parts[parts.length - 1], isFolder: false, parent, markdown, version: 1, modifiedTime: now })
+    entries.set(id, { id, name: parts[parts.length - 1], isFolder: false, parent, markdown, version: 1, createdTime: now, modifiedTime: now })
   }
   return [...entries.values()]
 }
@@ -51,10 +52,11 @@ export function createDemoStore(): NoteStore {
     await new Promise((r) => setTimeout(r, 120))
     if (!navigator.onLine) throw new TypeError('Failed to fetch')
   }
-  const toItem = ({ id, name, isFolder, modifiedTime }: Entry): DriveItem => ({
+  const toItem = ({ id, name, isFolder, createdTime, modifiedTime }: Entry): DriveItem => ({
     id,
     name,
     isFolder,
+    createdTime,
     modifiedTime,
   })
 
@@ -96,6 +98,7 @@ export function createDemoStore(): NoteStore {
         isFolder: true,
         parent: parentId,
         version: 1,
+        createdTime: new Date().toISOString(),
         modifiedTime: new Date().toISOString(),
       }
       entries.set(e.id, e)
@@ -161,6 +164,7 @@ export function createDemoStore(): NoteStore {
         parent: folderId,
         markdown,
         version: 1,
+        createdTime: new Date().toISOString(),
         modifiedTime: new Date().toISOString(),
       }
       entries.set(e.id, e)

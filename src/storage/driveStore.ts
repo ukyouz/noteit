@@ -16,6 +16,7 @@ type DriveFile = {
   id: string
   name: string
   mimeType: string
+  createdTime?: string
   modifiedTime?: string
   size?: string
   headRevisionId?: string
@@ -48,13 +49,13 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
   }
 
   async function createFolder(parentId: string, name: string): Promise<DriveItem> {
-    const res = await request(`${API}/files?fields=id,name,mimeType,modifiedTime`, {
+    const res = await request(`${API}/files?fields=id,name,mimeType,createdTime,modifiedTime`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json; charset=UTF-8' },
       body: JSON.stringify({ name, mimeType: FOLDER_MIME, parents: [parentId] }),
     })
     const f: DriveFile = await res.json()
-    return { id: f.id, name: f.name, isFolder: true, modifiedTime: f.modifiedTime }
+    return { id: f.id, name: f.name, isFolder: true, createdTime: f.createdTime, modifiedTime: f.modifiedTime }
   }
 
   const quote = (text: string) => text.replace(/\\/g, '\\\\').replace(/'/g, "\\'")
@@ -104,7 +105,7 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
       do {
         const params = new URLSearchParams({
           q: `'${folderId}' in parents and trashed = false`,
-          fields: 'nextPageToken, files(id, name, mimeType, modifiedTime)',
+          fields: 'nextPageToken, files(id, name, mimeType, createdTime, modifiedTime)',
           orderBy: 'folder,name_natural',
           pageSize: '1000',
         })
@@ -115,7 +116,7 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
           const isFolder = f.mimeType === FOLDER_MIME
           // Drive's name search only matches prefixes, so filter extensions here.
           if (isFolder || isMarkdownName(f.name)) {
-            items.push({ id: f.id, name: f.name, isFolder, modifiedTime: f.modifiedTime })
+            items.push({ id: f.id, name: f.name, isFolder, createdTime: f.createdTime, modifiedTime: f.modifiedTime })
           }
         }
         pageToken = data.nextPageToken
@@ -289,7 +290,7 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
         `--${boundary}\r\nContent-Type: text/markdown; charset=UTF-8\r\n\r\n` +
         `${markdown}\r\n--${boundary}--`
       const res = await request(
-        `${UPLOAD}/files?uploadType=multipart&fields=id,name,mimeType,modifiedTime,headRevisionId,md5Checksum`,
+        `${UPLOAD}/files?uploadType=multipart&fields=id,name,mimeType,createdTime,modifiedTime,headRevisionId,md5Checksum`,
         {
           method: 'POST',
           headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
@@ -298,7 +299,7 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
       )
       const f: DriveFile = await res.json()
       return {
-        item: { id: f.id, name: f.name, isFolder: false, modifiedTime: f.modifiedTime },
+        item: { id: f.id, name: f.name, isFolder: false, createdTime: f.createdTime, modifiedTime: f.modifiedTime },
         version: contentVersion(f),
       }
     },
