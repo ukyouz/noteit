@@ -448,8 +448,8 @@ function PinnedSection() {
         useSidebarUi.getState().setDrag(null)
         if (canPin(id)) placePin(id, null)
       }}
-      // A dashed outline only while dragging; otherwise just a line under it, above the tree.
-      className={`relative flex flex-col border pb-1 ${dragging || over ? 'rounded-md border-dashed border-teal-400' : 'border-transparent border-b-neutral-200 dark:border-b-neutral-800'} ${over ? 'bg-teal-50/50 dark:bg-teal-950/30' : ''}`}
+      // A dashed outline only while a drag is over it; otherwise just a line under it, above the tree.
+      className={`relative flex flex-col border pb-1 ${over ? 'rounded-md border-dashed border-teal-400' : 'border-transparent border-b-neutral-200 dark:border-b-neutral-800'} ${over ? 'bg-teal-50/50 dark:bg-teal-950/30' : ''}`}
     >
       <h2 className="flex items-center gap-1.5 px-2 py-1 text-xs text-neutral-500">
         <Pin size={12} className="shrink-0" /> Pinned
@@ -554,7 +554,7 @@ export function Sidebar() {
     <nav ref={nav} {...root.props} className="@container flex h-full flex-col gap-1 overflow-y-auto p-2" aria-label="Notes">
       <div
         title={folder.name}
-        className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-neutral-500 ${root.isOver ? dropHighlight : ''}`}
+        className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-neutral-500"
       >
         <HardDrive size={14} className="shrink-0" />
         <span className="truncate">{folder.name}</span>
@@ -591,12 +591,15 @@ export function Sidebar() {
         </button>
       </div>
       <PinnedSection />
-      <NotesHeader />
-      <div className="flex flex-col">
-        <Tree folderId={folder.id} depth={0} />
+      {/* The top level: highlighted when a drag would drop there. */}
+      <div className={`flex flex-1 flex-col rounded-md ${root.isOver ? dropHighlight : ''}`}>
+        <NotesHeader />
+        <div className="flex flex-col">
+          <Tree folderId={folder.id} depth={0} />
+        </div>
+        {/* Fills the rest of the sidebar so there's room to drop items at the top level. */}
+        <div className="min-h-8 flex-1" />
       </div>
-      {/* Fills the rest of the sidebar so there's room to drop items at the top level. */}
-      <div className="min-h-8 flex-1" />
     </nav>
   )
 }
