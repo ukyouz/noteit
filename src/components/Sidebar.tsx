@@ -5,12 +5,15 @@ import {
   FolderOpen,
   FolderPlus,
   HardDrive,
+  Pin,
+  PinOff,
   Plus,
   Trash2,
 } from 'lucide-react'
 import { useEffect, useRef, useState, type DragEvent, type FormEvent, type RefObject } from 'react'
 import { create } from 'zustand'
-import { useApp } from '../state'
+import { usePins, type PinnedItem } from '../pins'
+import { TEMP_PREFIX, useApp } from '../state'
 import type { DriveItem } from '../storage/types'
 
 type Creating = { parentId: string; kind: 'note' | 'folder' }
@@ -35,7 +38,11 @@ const useSidebarUi = create<{
   setActiveFolder: (activeFolderId) => set({ activeFolderId }),
   setCreating: (creating) => set({ creating }),
   setDrag: (dragId) => set({ dragId, overId: null }),
-  setOver: (overId) => set({ overId }),
+  setOver: (overId) => {
+    // One drop target shows at a time: a folder takes over from the Pinned area's line.
+    if (overId !== null) usePinDrop.getState().set(undefined)
+    set({ overId })
+  },
 }))
 
 const DRAG_TYPE = 'application/x-noteit-item'
@@ -75,13 +82,44 @@ function selectedItemId(): string | null {
   return null
 }
 
+/** The item for an id in the loaded tree. */
+function findItem(id: string | null): DriveItem | undefined {
+  if (!id) return undefined
+  const app = useApp.getState()
+  return app.children[app.parentOf[id]]?.find((i) => i.id === id)
+}
+
 async function deleteSelected() {
   const id = selectedItemId()
   if (!id) return
   const deleted = await useApp.getState().deleteItem(id)
   const ui = useSidebarUi.getState()
+  if (deleted) usePins.getState().unpin(id)
   if (deleted && ui.activeFolderId === id) ui.setActiveFolder(null)
 }
+
+/** Whether the item being dragged can be pinned: it's in the tree and not pinned yet. */
+/** Whether the item being dragged can go in the Pinned area: pinned already (to reorder), or in the tree. */
+function canPin(id: string | null): id is string {
+  if (!id || id.startsWith(TEMP_PREFIX)) return false
+  return usePins.getState().pins.some((p) => p.id === id) || !!findItem(id)
+}
+
+/** Pin the dragged item before `beforeId` (at the end if null), or move its pin there. */
+function placePin(id: string, beforeId: string | null) {
+  const pin = usePins.getState().pins.find((p) => p.id === id)
+  const item = findItem(id) ?? pin
+  if (item) usePins.getState().place(item, useApp.getState().parentOf[id], beforeId)
+}
+
+/** Where a drag over the Pinned area would drop: before this pin, or at the end (null). */
+const usePinDrop = create<{ before: string | null | undefined; set: (before: string | null | undefined) => void }>((set) => ({
+  before: undefined,
+  set: (before) => set({ before }),
+}))
+
+/** Height of a row: drags over a pinned row's top line reorder; below it, inside an open folder, they work as in the tree. */
+const ROW_HEIGHT = 28
 
 /**
  * Delete (or Backspace, the Mac "delete" key) deletes the selected row while
@@ -119,7 +157,8 @@ function dragSource(id: string) {
     draggable: true,
     onDragStart: (e: DragEvent) => {
       e.dataTransfer.setData(DRAG_TYPE, id)
-      e.dataTransfer.effectAllowed = 'move'
+      // Moving into a folder, or linking into the Pinned area.
+      e.dataTransfer.effectAllowed = 'linkMove'
       useSidebarUi.getState().setDrag(id)
     },
     onDragEnd: () => useSidebarUi.getState().setDrag(null),
@@ -248,7 +287,10 @@ function FolderRow({ item, depth }: { item: DriveItem; depth: number }) {
 }
 
 function Tree({ folderId, depth }: { folderId: string; depth: number }) {
-  const items = useApp((s) => s.children[folderId])
+  const loaded = useApp((s) => s.children[folderId])
+  // Pinned items show in the Pinned area instead.
+  const pins = usePins((s) => s.pins)
+  const items = loaded?.filter((i) => !pins.some((p) => p.id === i.id))
   const creatingHere = useSidebarUi((s) => (s.creating?.parentId === folderId ? s.creating : null))
   const form = creatingHere && <NameForm creating={creatingHere} depth={depth} />
   if (!items) {
@@ -267,6 +309,111 @@ function Tree({ folderId, depth }: { folderId: string; depth: number }) {
         item.isFolder ? <FolderRow key={item.id} item={item} depth={depth} /> : <FileRow key={item.id} item={item} depth={depth} />,
       )}
     </>
+  )
+}
+
+/** A pinned note or folder, as it is in the tree once its folder has loaded. */
+function PinnedRow({ pin, nextId }: { pin: PinnedItem; nextId: string | null }) {
+  const live = useApp((s) => s.children[s.parentOf[pin.id]]?.find((i) => i.id === pin.id))
+  // The folder it was pinned in has loaded without it, and it isn't anywhere
+  // else loaded: it was deleted (or moved) on another device.
+  const gone = useApp((s) => !live && !!pin.parentId && !!s.children[pin.parentId] && !s.parentOf[pin.id])
+  const lineBefore = usePinDrop((s) => s.before === pin.id)
+  if (gone) return null
+  const item = live ?? pin
+  const name = item.name.replace(/\.(md|markdown)$/i, '')
+  /** The pin to drop before, from where the pointer is over this row; undefined below its top line. */
+  const target = (e: DragEvent) => {
+    const top = e.currentTarget.getBoundingClientRect().top
+    const y = e.clientY - top
+    if (y > ROW_HEIGHT) return undefined
+    return y < ROW_HEIGHT / 2 ? pin.id : nextId
+  }
+  return (
+    <div
+      className="group relative"
+      // Capture, so reordering wins over a pinned folder's own drop target.
+      onDragOverCapture={(e) => {
+        const id = useSidebarUi.getState().dragId
+        const before = target(e)
+        if (before === undefined || !canPin(id)) return
+        e.preventDefault()
+        e.stopPropagation()
+        e.dataTransfer.dropEffect = 'link'
+        useSidebarUi.getState().setOver(null)
+        usePinDrop.getState().set(before)
+      }}
+      onDropCapture={(e) => {
+        const id = e.dataTransfer.getData(DRAG_TYPE) || useSidebarUi.getState().dragId
+        const before = target(e)
+        if (before === undefined || !canPin(id)) return
+        e.preventDefault()
+        e.stopPropagation()
+        usePinDrop.getState().set(undefined)
+        useSidebarUi.getState().setDrag(null)
+        placePin(id, before)
+      }}
+    >
+      {lineBefore && <div className="pointer-events-none absolute inset-x-1 -top-px h-0.5 rounded bg-teal-500" />}
+      {item.isFolder ? <FolderRow item={item} depth={0} /> : <FileRow item={item} depth={0} />}
+      {/* Shown on hover (always on touch screens, which have none). */}
+      <button
+        type="button"
+        onClick={() => usePins.getState().unpin(pin.id)}
+        title={`Unpin ${name}`}
+        aria-label={`Unpin ${name}`}
+        className="absolute top-0 right-1 flex h-7 items-center px-1 text-neutral-400 opacity-0 group-hover:opacity-100 hover:text-neutral-700 focus:opacity-100 pointer-coarse:opacity-100 dark:hover:text-neutral-200"
+      >
+        <PinOff size={13} />
+      </button>
+    </div>
+  )
+}
+
+/** Pinned notes and folders, above the tree. Dragging a row here pins it; dragging pins reorders them. */
+function PinnedSection() {
+  const pins = usePins((s) => s.pins)
+  const before = usePinDrop((s) => s.before)
+  const over = before !== undefined
+  const dragging = useSidebarUi((s) => canPin(s.dragId))
+  // Clear the drop line when a drag ends anywhere.
+  useEffect(() => {
+    if (!dragging) usePinDrop.getState().set(undefined)
+  }, [dragging])
+  return (
+    <section
+      aria-label="Pinned"
+      onDragOver={(e) => {
+        e.stopPropagation()
+        if (!canPin(useSidebarUi.getState().dragId)) return
+        e.preventDefault()
+        e.dataTransfer.dropEffect = 'link'
+        // Not over a row's top line: to the end.
+        useSidebarUi.getState().setOver(null)
+        usePinDrop.getState().set(null)
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) usePinDrop.getState().set(undefined)
+      }}
+      onDrop={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        usePinDrop.getState().set(undefined)
+        const id = e.dataTransfer.getData(DRAG_TYPE) || useSidebarUi.getState().dragId
+        useSidebarUi.getState().setDrag(null)
+        if (canPin(id)) placePin(id, null)
+      }}
+      className={`relative flex flex-col rounded-md border border-dashed pb-1 ${over ? 'border-teal-400 bg-teal-50/50 dark:bg-teal-950/30' : dragging ? 'border-teal-400' : 'border-neutral-200 dark:border-neutral-800'}`}
+    >
+      <h2 className="flex items-center gap-1.5 px-2 py-1 text-xs text-neutral-500">
+        <Pin size={12} className="shrink-0" /> Pinned
+      </h2>
+      {pins.length === 0 && <p className="px-2 pb-1 text-xs text-neutral-400">Drag notes or folders here</p>}
+      {pins.map((pin, i) => (
+        <PinnedRow key={pin.id} pin={pin} nextId={pins[i + 1]?.id ?? null} />
+      ))}
+      {before === null && pins.length > 0 && <div className="pointer-events-none mx-1 h-0.5 rounded bg-teal-500" />}
+    </section>
   )
 }
 
@@ -317,6 +464,9 @@ export function Sidebar() {
     if (activeFolderId && s.parentOf[activeFolderId]) return true
     return !!(s.selectedId && s.parentOf[s.selectedId])
   })
+  useEffect(() => {
+    if (folder) usePins.getState().useRoot(folder.id)
+  }, [folder])
   if (!folder) return null
 
   return (
@@ -359,6 +509,7 @@ export function Sidebar() {
           <Trash2 size={14} />
         </button>
       </div>
+      <PinnedSection />
       <div className="flex flex-col">
         <Tree folderId={folder.id} depth={0} />
       </div>
