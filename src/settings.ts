@@ -11,6 +11,10 @@ const TAG_PANEL_WIDTH_KEY = 'noteit.tagPanelWidth'
 const INFO_OPEN_KEY = 'noteit.infoOpen'
 const TOC_OPEN_KEY = 'noteit.tocOpen'
 const TOC_WIDTH_KEY = 'noteit.tocWidth'
+const TRASH_DAYS_KEY = 'noteit.trashDays'
+
+/** Days deleted notes stay in .trash, by default. */
+export const TRASH_DAYS_DEFAULT = 30
 
 export const PANEL_MIN_WIDTH = 200
 export const PANEL_MAX_WIDTH = 560
@@ -87,6 +91,12 @@ type Settings = {
   /** On narrow windows the tags and attributes float over the note; not kept between visits. */
   panelFloating: boolean
   setPanelFloating: (open: boolean) => void
+  /**
+   * Days a deleted note stays in the workspace's .trash folder before it goes
+   * to Drive's own trash, checked when the workspace opens. 30 by default.
+   */
+  trashDays: number
+  setTrashDays: (days: number) => void
 }
 
 export const useSettings = create<Settings>((set) => ({
@@ -147,6 +157,13 @@ export const useSettings = create<Settings>((set) => ({
   panelFloating: false,
   setPanelFloating(panelFloating) {
     set({ panelFloating })
+  },
+  trashDays: Math.max(1, Math.round(Number(localStorage.getItem(TRASH_DAYS_KEY)))) || TRASH_DAYS_DEFAULT,
+  setTrashDays(days) {
+    const trashDays = Math.max(1, Math.round(days)) || TRASH_DAYS_DEFAULT
+    if (trashDays === TRASH_DAYS_DEFAULT) localStorage.removeItem(TRASH_DAYS_KEY)
+    else localStorage.setItem(TRASH_DAYS_KEY, String(trashDays))
+    set({ trashDays })
   },
   panelOpen: localStorage.getItem(PANEL_OPEN_KEY) !== 'off',
   setPanelOpen(panelOpen) {

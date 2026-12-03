@@ -38,7 +38,7 @@ export function NewNotesFolderForm({ onDone, autoFocus }: { onDone?: () => void;
         value={name}
         onChange={(e) => setName(e.target.value)}
         autoFocus={autoFocus}
-        aria-label="New root folder name"
+        aria-label="New workspace name"
         placeholder="Folder name"
         className="min-w-0 flex-1 rounded-md border border-neutral-300 bg-transparent px-2 py-1.5 text-sm outline-none focus:border-teal-500 dark:border-neutral-700"
       />

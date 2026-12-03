@@ -7,14 +7,12 @@ import {
   type NoteStore,
   type SaveResult,
   type TrashedItem,
+  TRASH_FOLDER,
 } from './types'
 
 const API = 'https://www.googleapis.com/drive/v3'
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3'
 const FOLDER_MIME = 'application/vnd.google-apps.folder'
-const ACTIVITY_API = 'https://driveactivity.googleapis.com/v2/activity:query'
-/** Drive Activity queries run at once, at most. */
-const ACTIVITY_BATCH = 6
 
 type DriveFile = {
   id: string
@@ -26,15 +24,13 @@ type DriveFile = {
   headRevisionId?: string
   md5Checksum?: string
   parents?: string[]
-  trashedTime?: string
-  explicitlyTrashed?: boolean
+  trashed?: boolean
+  appProperties?: Record<string, string>
 }
 
-type DriveActivity = {
-  primaryActionDetail?: { delete?: { type?: string } }
-  timestamp?: string
-  timeRange?: { endTime?: string }
-}
+/** appProperties on an item in .trash: the folder it came from, and when. */
+const FROM_KEY = 'noteitTrashedFrom'
+const AT_KEY = 'noteitTrashedAt'
 
 // Conflicts are detected with the head revision ID, which changes only when the
 // file's content is replaced. Drive's `version` field is not usable for this: it
@@ -128,7 +124,8 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
         for (const f of data.files) {
           const isFolder = f.mimeType === FOLDER_MIME
           // Drive's name search only matches prefixes, so filter extensions here.
-          if (isFolder || isMarkdownName(f.name)) {
+          // The workspace's .trash folder stays out of the tree.
+          if (isFolder ? f.name !== TRASH_FOLDER : isMarkdownName(f.name)) {
             items.push({ id: f.id, name: f.name, isFolder, createdTime: f.createdTime, modifiedTime: f.modifiedTime })
           }
         }
@@ -248,21 +245,25 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
       return files
     },
 
-    async trashItem(id) {
-      await request(`${API}/files/${id}?fields=id`, {
+    async trashItem(rootId, id, parentId) {
+      const trash = await resolveFolder(rootId, [TRASH_FOLDER], true)
+      const params = new URLSearchParams({ addParents: trash!, removeParents: parentId, fields: 'id' })
+      await request(`${API}/files/${id}?${params}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json; charset=UTF-8' },
-        body: JSON.stringify({ trashed: true }),
+        body: JSON.stringify({ appProperties: { [FROM_KEY]: parentId, [AT_KEY]: new Date().toISOString() } }),
       })
     },
 
-    async listTrash() {
+    async listTrash(rootId) {
+      const trash = await resolveFolder(rootId, [TRASH_FOLDER], false)
+      if (!trash) return []
       const items: TrashedItem[] = []
       let pageToken: string | undefined
       do {
         const params = new URLSearchParams({
-          q: 'trashed = true',
-          fields: 'nextPageToken, files(id, name, mimeType, parents, createdTime, modifiedTime, trashedTime, explicitlyTrashed)',
+          q: `'${trash}' in parents and trashed = false`,
+          fields: 'nextPageToken, files(id, name, mimeType, createdTime, modifiedTime, appProperties)',
           pageSize: '1000',
         })
         if (pageToken) params.set('pageToken', pageToken)
@@ -270,45 +271,55 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
         const data: { files: DriveFile[]; nextPageToken?: string } = await res.json()
         for (const f of data.files) {
           const isFolder = f.mimeType === FOLDER_MIME
-          const parentId = f.parents?.[0]
-          if (!f.explicitlyTrashed || !parentId || !(isFolder || isMarkdownName(f.name))) continue
-          // Drive gives trashedTime only for shared drives; elsewhere it stays unknown.
-          const { id, name, createdTime, modifiedTime, trashedTime } = f
-          items.push({ id, name, isFolder, parentId, createdTime, modifiedTime, trashedTime })
+          if (!isFolder && !isMarkdownName(f.name)) continue
+          const { id, name, createdTime, modifiedTime, appProperties: props } = f
+          // Put there by hand: it goes back to the top level.
+          const parentId = props?.[FROM_KEY] ?? rootId
+          items.push({ id, name, isFolder, parentId, createdTime, modifiedTime, trashedTime: props?.[AT_KEY] })
         }
         pageToken = data.nextPageToken
       } while (pageToken)
       return items.sort((a, b) => (b.trashedTime ?? '').localeCompare(a.trashedTime ?? ''))
     },
 
-    async restoreItem(id) {
-      await request(`${API}/files/${id}?fields=id`, {
+    async restoreItem(rootId, item) {
+      const trash = await resolveFolder(rootId, [TRASH_FOLDER], false)
+      // Its folder may have been deleted since, or be in .trash itself.
+      let to = item.parentId
+      if (to !== rootId) {
+        const parent: DriveFile | null = await request(`${API}/files/${to}?fields=id,parents,trashed`)
+          .then((r) => r.json())
+          .catch(() => null)
+        if (!parent || parent.trashed || (trash && parent.parents?.includes(trash))) to = rootId
+      }
+      const params = new URLSearchParams({ addParents: to, fields: 'id' })
+      if (trash) params.set('removeParents', trash)
+      await request(`${API}/files/${item.id}?${params}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json; charset=UTF-8' },
-        body: JSON.stringify({ trashed: false }),
+        body: JSON.stringify({ appProperties: { [FROM_KEY]: null, [AT_KEY]: null } }),
       })
+      return to
     },
 
-    // Drive gives trashedTime only for shared drives; the Drive Activity API
-    // has Google's own record of when an item was trashed.
-    async trashTimes(ids) {
-      const times: Record<string, string> = {}
-      const one = async (id: string) => {
-        const res = await request(ACTIVITY_API, {
-          method: 'POST',
+    async purgeTrash(rootId, before) {
+      let purged = 0
+      for (const item of await this.listTrash(rootId)) {
+        // Put there by hand, so with no time: its days start now.
+        const body = !item.trashedTime
+          ? { appProperties: { [AT_KEY]: new Date().toISOString() } }
+          : item.trashedTime < before
+            ? { trashed: true }
+            : null
+        if (!body) continue
+        await request(`${API}/files/${item.id}?fields=id`, {
+          method: 'PATCH',
           headers: { 'Content-Type': 'application/json; charset=UTF-8' },
-          body: JSON.stringify({ itemName: `items/${id}`, filter: 'detail.action_detail_case:DELETE', pageSize: 10 }),
+          body: JSON.stringify(body),
         })
-        const data: { activities?: DriveActivity[] } = await res.json()
-        // Newest first: the latest trashing is the one that put it in the trash now.
-        const trashed = data.activities?.find((a) => a.primaryActionDetail?.delete?.type === 'TRASH')
-        const time = trashed?.timestamp ?? trashed?.timeRange?.endTime
-        if (time) times[id] = time
+        if ('trashed' in body) purged++
       }
-      for (let i = 0; i < ids.length; i += ACTIVITY_BATCH) {
-        await Promise.all(ids.slice(i, i + ACTIVITY_BATCH).map((id) => one(id).catch(() => {})))
-      }
-      return times
+      return purged
     },
 
     async renameItem(id, name) {

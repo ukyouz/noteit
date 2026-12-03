@@ -1,6 +1,5 @@
 import { X } from 'lucide-react'
 import { useEffect } from 'react'
-import { isDemoMode } from '../google/config'
 import { useSettings } from '../settings'
 import { useApp } from '../state'
 
@@ -45,6 +44,35 @@ export function ErrorToast() {
         onClick={dismiss}
         aria-label="Dismiss"
         className="-my-1.5 -mr-2.5 flex h-8 w-8 shrink-0 items-center justify-center rounded opacity-70 hover:bg-red-100 hover:opacity-100 dark:hover:bg-red-900"
+      >
+        <X size={14} />
+      </button>
+    </div>
+  )
+}
+
+/** A note for the user (like a name changed to avoid a clash), above any error. Goes after 10 seconds. */
+export function NoticeToast() {
+  const notice = useApp((s) => s.notice)
+  const dismiss = useApp((s) => s.dismissNotice)
+  const hasError = useApp((s) => !!s.error)
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(dismiss, 10_000)
+    return () => clearTimeout(timer)
+  }, [notice, dismiss])
+  if (!notice) return null
+  return (
+    <div
+      className={`fixed right-4 z-50 flex max-w-[min(28rem,calc(100vw-2rem))] items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 shadow-lg dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100 ${hasError ? 'bottom-24' : 'bottom-4'}`}
+      role="status"
+    >
+      <span className="line-clamp-3 min-w-0 break-words">{notice}</span>
+      <button
+        type="button"
+        onClick={dismiss}
+        aria-label="Dismiss"
+        className="-my-1.5 -mr-2.5 flex h-8 w-8 shrink-0 items-center justify-center rounded opacity-70 hover:bg-amber-100 hover:opacity-100 dark:hover:bg-amber-900"
       >
         <X size={14} />
       </button>
@@ -147,60 +175,6 @@ export function DiscardChangesDialog() {
             onClick={() => answer(true)}
           >
             Discard
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-export function DeleteNoteDialog() {
-  const prompt = useApp((s) => s.deletePrompt)
-  const answer = useApp((s) => s.answerDeletePrompt)
-
-  useEffect(() => {
-    if (!prompt) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return
-      e.preventDefault()
-      answer(false)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [prompt, answer])
-
-  if (!prompt) return null
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-      role="alertdialog"
-      aria-modal="true"
-      aria-labelledby="delete-title"
-      aria-describedby="delete-desc"
-      onMouseDown={(e) => e.target === e.currentTarget && answer(false)}
-    >
-      <div className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl dark:bg-neutral-900">
-        <h2 id="delete-title" className="text-base font-semibold">Delete “{prompt.name}”?</h2>
-        <p id="delete-desc" className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">
-          {isDemoMode
-            ? 'It moves to Trash, where you can restore it until the page reloads.'
-            : 'It moves to Trash (Google Drive’s), where you can restore it for 30 days.'}
-        </p>
-        <div className="mt-5 flex flex-wrap justify-end gap-2">
-          <button
-            type="button"
-            autoFocus
-            className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800"
-            onClick={() => answer(false)}
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="rounded-md bg-red-600 px-3 py-1.5 text-sm text-white hover:bg-red-700"
-            onClick={() => answer(true)}
-          >
-            Delete
           </button>
         </div>
       </div>

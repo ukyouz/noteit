@@ -86,6 +86,16 @@ function writeUrl(push: boolean) {
 async function openFromUrl() {
   const names = parseHash(location.hash)
   if (!names.length) return
+  // The note pane shows it loading meanwhile, under its name from the address.
+  useApp.setState({ pendingNote: names })
+  try {
+    await openPath(names)
+  } finally {
+    useApp.setState({ pendingNote: null })
+  }
+}
+
+async function openPath(names: string[]) {
   const item = await findByPath(names)
   if (!item) {
     useApp.setState({ error: `Couldn't find the note “${names.join('/')}”.` })
@@ -104,6 +114,10 @@ let started = false
 export function startNoteUrl() {
   if (started) return
   started = true
+  // A note in the address shows as loading from the start, while signing in
+  // and listing the folders on the way to it.
+  const initial = parseHash(location.hash)
+  if (initial.length) useApp.setState({ pendingNote: initial })
   let following = false
   // Once the notes folder's top level is listed, open the note in the address,
   // then follow the open note from there.

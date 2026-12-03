@@ -8,12 +8,6 @@ const TOKEN_KEY = 'noteit.token'
 
 type StoredToken = { value: string; expiresAt: number }
 
-/**
- * Read-only Drive activity, for when notes were deleted. Asked for when the user
- * signs in (a click, so Google may show its consent screen), not on silent renewals.
- */
-export const ACTIVITY_SCOPE = 'https://www.googleapis.com/auth/drive.activity.readonly'
-
 let tokenClient: google.accounts.oauth2.TokenClient | null = null
 let token: StoredToken | null = readStoredToken()
 let pending: Promise<string> | null = null
@@ -55,10 +49,8 @@ export function hasValidToken(): boolean {
 
 /**
  * Opens Google's sign-in popup. Call from a click handler so it isn't blocked.
- * `withActivity` also asks for ACTIVITY_SCOPE; silent renewals leave it out so
- * they never need a consent screen, and still get it once granted.
  */
-export function requestToken(prompt?: '' | 'consent' | 'select_account', withActivity = false): Promise<string> {
+export function requestToken(prompt?: '' | 'consent' | 'select_account'): Promise<string> {
   if (!tokenClient) return Promise.reject(new Error('Google sign-in is not ready yet.'))
   if (pending) return pending
   const client = tokenClient
@@ -76,8 +68,6 @@ export function requestToken(prompt?: '' | 'consent' | 'select_account', withAct
       reject(err.type === 'popup_closed' ? new SignInCancelled() : new Error(err.message || err.type))
     client.requestAccessToken({
       ...(prompt === undefined ? {} : { prompt }),
-      // Earlier grants carry over (include_granted_scopes is on by default).
-      ...(withActivity ? { scope: `${googleConfig.scope} ${ACTIVITY_SCOPE}` } : {}),
     })
   }).finally(() => {
     pending = null

@@ -14,6 +14,7 @@ export function NotePane() {
   const note = useApp((s) => s.note)
   const loadKey = useApp((s) => s.loadKey)
   const noteLoading = useApp((s) => s.noteLoading)
+  const pendingNote = useApp((s) => !!s.pendingNote)
   const editing = useApp((s) => s.editing)
   const setEditing = useApp((s) => s.setEditing)
   const cancelEditing = useApp((s) => s.cancelEditing)
@@ -21,12 +22,6 @@ export function NotePane() {
   const setRawMode = useApp((s) => s.setRawMode)
   // The toolbar has its own Markdown switch; block style has no toolbar, so it goes here.
   const headerRawSwitch = useSettings((s) => s.editorStyle === 'blocks')
-  const wide = useWide()
-  const tocOpen = useSettings((s) => (wide ? s.tocOpen : s.tocFloating))
-  const setTocOpen = useSettings((s) => (wide ? s.setTocOpen : s.setTocFloating))
-  // Wide windows keep the panel beside the note (remembered); narrow ones float it.
-  const panelOpen = useSettings((s) => (wide ? s.panelOpen : s.panelFloating))
-  const setPanelOpen = useSettings((s) => (wide ? s.setPanelOpen : s.setPanelFloating))
   const path = useApp(useShallow((s) => (s.note ? pathOf(s.note.id, s) : [])))
   const hasNote = !!note
 
@@ -60,18 +55,14 @@ export function NotePane() {
     return () => window.removeEventListener('keydown', onKey, true)
   }, [editing])
 
+  // A note from the address (first load, back or forward) shows loading at once, even over the last note.
+  if (pendingNote || (!note && noteLoading)) return <LoadingNote />
   if (!note) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center text-neutral-500">
-        {noteLoading ? (
-          <Loader2 className="animate-spin" />
-        ) : (
-          <>
-            <FileText size={32} strokeWidth={1.5} />
-            <p className="font-medium text-neutral-700 dark:text-neutral-300">Open a note</p>
-            <p className="text-sm">Pick a markdown file from the sidebar, or create a new one.</p>
-          </>
-        )}
+        <FileText size={32} strokeWidth={1.5} />
+        <p className="font-medium text-neutral-700 dark:text-neutral-300">Open a note</p>
+        <p className="text-sm">Pick a markdown file from the sidebar, or create a new one.</p>
       </div>
     )
   }
@@ -79,17 +70,7 @@ export function NotePane() {
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <div className="flex items-center gap-3 border-b border-neutral-200 px-4 py-2 dark:border-neutral-800">
-        <button
-          type="button"
-          data-panel-toggle="toc"
-          onClick={() => setTocOpen(!tocOpen)}
-          aria-pressed={tocOpen}
-          title={tocOpen ? 'Hide contents' : 'Show contents'}
-          aria-label={tocOpen ? 'Hide contents' : 'Show contents'}
-          className={`-ml-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${tocOpen ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100'}`}
-        >
-          <ListTree size={16} />
-        </button>
+        <TocToggle />
         <NoteTitle key={note.id} path={path} name={note.name} />
         {/* Edit switches to edit mode; Save saves and switches back to view mode;
             Cancel switches back without saving. */}
@@ -126,22 +107,100 @@ export function NotePane() {
           {editing ? <Save size={15} /> : <Pencil size={15} />}
           {editing ? 'Save' : 'Edit'}
         </button>
-        <button
-          type="button"
-          data-panel-toggle="panel"
-          onClick={() => setPanelOpen(!panelOpen)}
-          aria-pressed={panelOpen}
-          title={panelOpen ? 'Hide tags and attributes' : 'Show tags and attributes'}
-          aria-label={panelOpen ? 'Hide tags and attributes' : 'Show tags and attributes'}
-          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${panelOpen ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100'}`}
-        >
-          <Info size={16} />
-        </button>
+        <PanelToggle />
         {noteLoading && <Loader2 size={14} className="animate-spin text-neutral-400" />}
       </div>
       {/* Keyed by load, not id: a new note's temporary id becomes its real id
           without remounting the editor (which would drop what was typed). */}
       <NoteEditor key={loadKey} note={note} />
+    </div>
+  )
+}
+
+const toggleClass = (on: boolean) =>
+  `flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${on ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100'}`
+
+/** Shows or hides the table of contents. In the header while a note loads too, as it's always there. */
+function TocToggle() {
+  const wide = useWide()
+  const tocOpen = useSettings((s) => (wide ? s.tocOpen : s.tocFloating))
+  const setTocOpen = useSettings((s) => (wide ? s.setTocOpen : s.setTocFloating))
+  const label = tocOpen ? 'Hide contents' : 'Show contents'
+  return (
+    <button
+      type="button"
+      data-panel-toggle="toc"
+      onClick={() => setTocOpen(!tocOpen)}
+      aria-pressed={tocOpen}
+      title={label}
+      aria-label={label}
+      className={`-ml-1 ${toggleClass(tocOpen)}`}
+    >
+      <ListTree size={16} />
+    </button>
+  )
+}
+
+/** Shows or hides the tags and attributes panel; wide windows keep it beside the note (remembered), narrow ones float it. */
+function PanelToggle() {
+  const wide = useWide()
+  const panelOpen = useSettings((s) => (wide ? s.panelOpen : s.panelFloating))
+  const setPanelOpen = useSettings((s) => (wide ? s.setPanelOpen : s.setPanelFloating))
+  const label = panelOpen ? 'Hide tags and attributes' : 'Show tags and attributes'
+  return (
+    <button
+      type="button"
+      data-panel-toggle="panel"
+      onClick={() => setPanelOpen(!panelOpen)}
+      aria-pressed={panelOpen}
+      title={label}
+      aria-label={label}
+      className={toggleClass(panelOpen)}
+    >
+      <Info size={16} />
+    </button>
+  )
+}
+
+/** Widths of the placeholder lines, ragged like a paragraph's. */
+const SKELETON_LINES = ['92%', '100%', '85%', '96%', '60%', '0%', '88%', '100%', '74%']
+
+/**
+ * The note being opened, before its text arrives: its name and an empty page
+ * with a spinner, shown the moment it's clicked.
+ */
+function LoadingNote() {
+  const name = useApp((s) => {
+    const id = s.selectedId
+    const parent = id ? s.parentOf[id] : undefined
+    return (parent ? s.children[parent]?.find((i) => i.id === id)?.name : undefined) ?? ''
+  })
+  const path = useApp(useShallow((s) => (s.selectedId ? pathOf(s.selectedId, s) : [])))
+  // Opening from the address: its folders and name come from there.
+  const pending = useApp((s) => s.pendingNote)
+  const item = pending ? { name: pending[pending.length - 1], path: pending.slice(0, -1) } : { name, path }
+  return (
+    <div className="flex min-w-0 flex-1 flex-col" aria-busy="true">
+      <div className="flex items-center gap-3 border-b border-neutral-200 px-4 py-2 dark:border-neutral-800">
+        <TocToggle />
+        <h2 className="mr-auto flex min-w-0 items-center text-xs" title={[...item.path, item.name].join('/')}>
+          {item.path.length > 0 && <span className="shrink-0 text-neutral-400">{item.path.join('/')}/</span>}
+          <span className="truncate text-neutral-900 dark:text-neutral-100">{item.name}</span>
+        </h2>
+        <PanelToggle />
+        <Loader2 size={14} className="animate-spin text-neutral-400" />
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto bg-neutral-50 dark:bg-neutral-950">
+        <div className="mx-auto flex min-h-full max-w-3xl flex-col bg-white px-4 py-8 shadow-sm md:px-14 dark:bg-neutral-900">
+          {/* Grey bars where the text will be, a light band sweeping across until it arrives. */}
+          <div className="space-y-3" role="status" aria-label="Loading note">
+            <div className="skeleton mb-6 h-7 w-2/5 rounded" />
+            {SKELETON_LINES.map((width, i) => (
+              <div key={i} style={{ width }} className="skeleton h-3.5 rounded" />
+            ))}
+          </div>
+        </div>
+      </div>
     </div>
   )
 }

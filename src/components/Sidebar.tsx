@@ -204,7 +204,6 @@ function useDeleteKey(nav: RefObject<HTMLElement | null>) {
       const target = e.target as HTMLElement
       if (target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="alertdialog"]')) return
       if (!inSidebar && !nav.current?.contains(target)) return
-      if (useApp.getState().deletePrompt) return
       e.preventDefault()
       void deleteSelected()
     }
@@ -604,6 +603,9 @@ const narrowHidden = 'hidden whitespace-nowrap @[12.5rem]:inline'
 
 const dropHighlight = 'bg-teal-50 ring-1 ring-teal-400 dark:bg-teal-950/50'
 
+/** A row on its way to .trash: struck through and inert until that's done. */
+const deletingClass = 'pointer-events-none line-through opacity-50'
+
 function FileRow({ item, depth }: { item: DriveItem; depth: number }) {
   // A clicked folder takes the highlight from the open note, so only one row shows as selected.
   const isOpen = useApp((s) => s.selectedId === item.id)
@@ -611,9 +613,12 @@ function FileRow({ item, depth }: { item: DriveItem; depth: number }) {
   const selected = isOpen && !folderActive
   const openNote = useApp((s) => s.openNote)
   const dragging = useSidebarUi((s) => s.dragId === item.id)
+  const deleting = useApp((s) => !!s.deleting[item.id])
   return (
     <SwipeRow id={item.id}>
     <button
+      disabled={deleting}
+      aria-label={deleting ? `${item.name.replace(/\.(md|markdown)$/i, '')} (deleting)` : undefined}
       type="button"
       {...dragSource(item.id)}
       {...menuTrigger(item.id)}
@@ -622,7 +627,7 @@ function FileRow({ item, depth }: { item: DriveItem; depth: number }) {
         void openNote(item)
       }}
       style={indent(depth)}
-      className={`${rowClass} ${dragging ? 'opacity-40' : ''} ${selected ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-800 dark:text-white' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-900'}`}
+      className={`${rowClass} ${dragging ? 'opacity-40' : ''} ${deleting ? deletingClass : ''} ${selected ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-800 dark:text-white' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-900'}`}
     >
       {/* Lines the icon up with folders', which have an arrow here. */}
       <span className="w-4 shrink-0" />
@@ -642,6 +647,7 @@ function FolderRow({ item, depth }: { item: DriveItem; depth: number }) {
   )
   const dragging = useSidebarUi((s) => s.dragId === item.id)
   const active = useSidebarUi((s) => s.activeFolderId === item.id)
+  const deleting = useApp((s) => !!s.deleting[item.id])
   const { isOver, props } = useDropTarget(item.id, true)
   return (
     <div {...props} className={`rounded-md ${isOver ? dropHighlight : ''}`}>
@@ -650,7 +656,8 @@ function FolderRow({ item, depth }: { item: DriveItem; depth: number }) {
         {...dragSource(item.id)}
         {...menuTrigger(item.id)}
         // The row's hover shade comes from the name only: over the arrow, just the arrow changes.
-        className={`flex items-center gap-1.5 rounded-md pr-2 ${dragging ? 'opacity-40' : ''} ${active ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-800 dark:text-white' : 'text-neutral-600 has-[[data-folder-name]:hover]:bg-neutral-100 dark:text-neutral-400 dark:has-[[data-folder-name]:hover]:bg-neutral-900'}`}
+        aria-disabled={deleting || undefined}
+        className={`flex items-center gap-1.5 rounded-md pr-2 ${dragging ? 'opacity-40' : ''} ${deleting ? deletingClass : ''} ${active ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-800 dark:text-white' : 'text-neutral-600 has-[[data-folder-name]:hover]:bg-neutral-100 dark:text-neutral-400 dark:has-[[data-folder-name]:hover]:bg-neutral-900'}`}
       >
         {/* The arrow opens and closes the folder; clicking the name selects it,
             and double-clicking it opens or closes it too. The arrow's button

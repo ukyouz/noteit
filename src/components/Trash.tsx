@@ -2,6 +2,7 @@ import { FileText, Folder, RotateCcw, Trash } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { isDemoMode } from '../google/config'
+import { useSettings } from '../settings'
 import { useApp } from '../state'
 import type { TrashedItem } from '../storage/types'
 
@@ -21,6 +22,28 @@ function deletedAgo(time?: string) {
     if (Math.abs(seconds) >= size) return rtf.format(Math.round(seconds / size), unit)
   }
   return 'just now'
+}
+
+/**
+ * Where `item` was deleted from: its folder's path in the workspace, the
+ * workspace's name at the top level, or null when that folder isn't known.
+ */
+function useOrigin() {
+  const folder = useApp((s) => s.folder)
+  const children = useApp((s) => s.children)
+  const parentOf = useApp((s) => s.parentOf)
+  return (item: TrashedItem, trashed: TrashedItem[]): string | null => {
+    if (item.parentId === folder?.id) return folder.name
+    const inTrash = trashed.find((i) => i.id === item.parentId)
+    if (inTrash) return `${inTrash.name} (deleted)`
+    const names: string[] = []
+    for (let id: string | undefined = item.parentId; id && id !== folder?.id; id = parentOf[id]) {
+      const name = children[parentOf[id]]?.find((i) => i.id === id)?.name
+      if (!name) return null
+      names.unshift(name)
+    }
+    return names.join(' / ')
+  }
 }
 
 /** Sidebar button that opens the list of deleted notes and folders, to restore them. */
@@ -45,6 +68,9 @@ export function TrashButton() {
 function TrashDialog({ onClose }: { onClose: () => void }) {
   const store = useApp((s) => s.store)
   const restoreItem = useApp((s) => s.restoreItem)
+  const rootId = useApp((s) => s.folder?.id)
+  const trashDays = useSettings((s) => s.trashDays)
+  const origin = useOrigin()
   const [items, setItems] = useState<TrashedItem[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<Set<string>>(new Set())
@@ -52,18 +78,9 @@ function TrashDialog({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     let live = true
     void (async () => {
+      if (!rootId) return
       try {
-        let list = await store.listTrash()
-        // Drive's list has no deleted time outside shared drives; Google's activity
-        // record does (allowed at sign-in). Without it the time stays unknown.
-        const missing = list.filter((i) => !i.trashedTime).map((i) => i.id)
-        if (!isDemoMode && store.trashTimes && missing.length) {
-          if (live) setItems(list)
-          const times = await store.trashTimes(missing)
-          list = list
-            .map((i) => (times[i.id] ? { ...i, trashedTime: times[i.id] } : i))
-            .sort((a, b) => (b.trashedTime ?? '').localeCompare(a.trashedTime ?? ''))
-        }
+        const list = await store.listTrash(rootId)
         if (live) setItems(list)
       } catch (e) {
         if (live) setError(e instanceof Error ? e.message : String(e))
@@ -72,7 +89,7 @@ function TrashDialog({ onClose }: { onClose: () => void }) {
     return () => {
       live = false
     }
-  }, [store])
+  }, [store, rootId])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -95,7 +112,6 @@ function TrashDialog({ onClose }: { onClose: () => void }) {
     if (ok) setItems((list) => list?.filter((i) => i.id !== item.id) ?? null)
   }
 
-  // Google Drive gives a deleted time only for shared drives: no column when none has one.
   const showTime = !!items?.some((i) => i.trashedTime)
 
   return (
@@ -106,14 +122,14 @@ function TrashDialog({ onClose }: { onClose: () => void }) {
       aria-labelledby="trash-title"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className="flex max-h-[80vh] w-full max-w-lg flex-col rounded-xl bg-white p-5 shadow-xl dark:bg-neutral-900">
+      <div className="flex max-h-[80vh] w-full max-w-2xl flex-col rounded-xl bg-white p-5 shadow-xl dark:bg-neutral-900">
         <h2 id="trash-title" className="flex items-center gap-2 text-base font-semibold">
           <Trash size={16} /> Trash
         </h2>
         <p className="mt-1 text-xs text-neutral-500">
           {isDemoMode
             ? 'Deleted demo notes stay here until the page reloads.'
-            : 'Google Drive empties its trash after 30 days.'}
+            : `Kept in the workspace's .trash folder for ${trashDays} ${trashDays === 1 ? 'day' : 'days'}, then moved to Google Drive's trash.`}
         </p>
         <div className="mt-3 min-h-16 overflow-y-auto">
           {error ? (
@@ -127,6 +143,7 @@ function TrashDialog({ onClose }: { onClose: () => void }) {
               <thead className="sticky top-0 bg-white text-left text-xs text-neutral-500 dark:bg-neutral-900">
                 <tr className="border-b border-neutral-200 dark:border-neutral-800">
                   <th className="py-1.5 pl-1 font-medium">Name</th>
+                  <th className="w-1/3 py-1.5 font-medium">From</th>
                   {showTime && <th className="w-36 py-1.5 font-medium">Deleted</th>}
                   <th className="w-24 py-1.5">
                     <span className="sr-only">Restore</span>
@@ -136,6 +153,7 @@ function TrashDialog({ onClose }: { onClose: () => void }) {
               <tbody>
                 {items.map((item) => {
                   const Icon = item.isFolder ? Folder : FileText
+                  const from = origin(item, items)
                   return (
                     <tr key={item.id} className="border-b border-neutral-100 last:border-0 hover:bg-neutral-50 dark:border-neutral-800/60 dark:hover:bg-neutral-800/50">
                       <td className="py-1.5 pl-1">
@@ -143,6 +161,9 @@ function TrashDialog({ onClose }: { onClose: () => void }) {
                           <Icon size={15} className="shrink-0 text-neutral-400" />
                           <span className="truncate" title={item.name}>{displayName(item)}</span>
                         </div>
+                      </td>
+                      <td className="truncate py-1.5 text-xs text-neutral-500" title={from ?? 'Its folder isn’t open in the sidebar, or is gone (then Restore puts it at the top level)'}>
+                        {from ?? '—'}
                       </td>
                       {showTime && (
                         <td className="truncate py-1.5 text-xs text-neutral-500" title={exact(item.trashedTime)}>

@@ -348,3 +348,21 @@ body {
 .ProseMirror :is(p, li, blockquote, pre, td, th) {
   line-height: 1.5;
 }
+
+/* Placeholder bars while a note loads: grey, with a lighter band sweeping
+   left to right so it reads as loading. */
+.skeleton {
+  background: linear-gradient(90deg, var(--color-neutral-200) 0%, var(--color-neutral-100) 50%, var(--color-neutral-200) 100%);
+  background-size: 200% 100%;
+  animation: skeleton-sweep 1.4s linear infinite;
+}
+.dark .skeleton {
+  background-image: linear-gradient(90deg, var(--color-neutral-800) 0%, var(--color-neutral-700) 50%, var(--color-neutral-800) 100%);
+}
+@keyframes skeleton-sweep {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
+}

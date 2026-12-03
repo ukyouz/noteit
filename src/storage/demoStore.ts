@@ -122,7 +122,7 @@ export function createDemoStore(): NoteStore {
       entries.set(e.id, e)
       return toItem(e)
     },
-    async trashItem(id) {
+    async trashItem(_rootId, id) {
       await delay()
       const e = entries.get(id)
       if (!e || e.trashed) throw new Error('Item not found')
@@ -138,13 +138,25 @@ export function createDemoStore(): NoteStore {
         .sort((a, b) => (b.trashedTime ?? '').localeCompare(a.trashedTime ?? ''))
         .map((e): TrashedItem => ({ ...toItem(e), parentId: e.parent, trashedTime: e.trashedTime }))
     },
-    async restoreItem(id) {
+    async restoreItem(rootId, item) {
       await delay()
-      const e = entries.get(id)
+      const e = entries.get(item.id)
       if (e?.trashed !== 'explicit') throw new Error('Item not found')
-      for (const d of descendants(id, (x) => x.trashed === 'implicit')) d.trashed = undefined
+      for (const d of descendants(item.id, (x) => x.trashed === 'implicit')) d.trashed = undefined
       e.trashed = undefined
       e.trashedTime = undefined
+      // Its folder is gone or still deleted: back to the top level.
+      if (!entries.get(e.parent) || entries.get(e.parent)?.trashed) e.parent = rootId
+      return e.parent
+    },
+    async purgeTrash(_rootId, before) {
+      await delay()
+      const expired = [...entries.values()].filter((e) => e.trashed === 'explicit' && (e.trashedTime ?? '') < before)
+      for (const e of expired) {
+        for (const d of descendants(e.id, (x) => x.trashed === 'implicit')) entries.delete(d.id)
+        entries.delete(e.id)
+      }
+      return expired.length
     },
     async renameItem(id, name) {
       await delay()

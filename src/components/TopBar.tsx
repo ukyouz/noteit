@@ -118,6 +118,8 @@ function SettingsMenu() {
   const setAttachmentsByMonth = useSettings((s) => s.setAttachmentsByMonth)
   const fullWidth = useSettings((s) => s.fullWidth)
   const setFullWidth = useSettings((s) => s.setFullWidth)
+  const trashDays = useSettings((s) => s.trashDays)
+  const setTrashDays = useSettings((s) => s.setTrashDays)
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useDismiss(ref, open, () => setOpen(false))
@@ -213,6 +215,26 @@ function SettingsMenu() {
             on={attachmentsByMonth}
             onChange={setAttachmentsByMonth}
           />
+          <div className="mt-3 flex items-start justify-between gap-3 border-t border-neutral-200 pt-3 dark:border-neutral-800">
+            <div>
+              <label htmlFor="trash-days" className="text-sm font-medium">Keep deleted notes</label>
+              <p id="trash-days-desc" className="mt-0.5 text-xs text-neutral-500">
+                In the workspace's .trash folder, then to Google Drive's trash. Checked when the workspace opens.
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-1 text-sm">
+              <input
+                id="trash-days"
+                type="number"
+                min={1}
+                value={trashDays}
+                onChange={(e) => e.target.value && setTrashDays(Number(e.target.value))}
+                aria-describedby="trash-days-desc"
+                className="w-14 rounded-md border border-neutral-300 bg-transparent px-1.5 py-0.5 text-right outline-none focus:border-teal-500 dark:border-neutral-700"
+              />
+              days
+            </div>
+          </div>
         </div>
       )}
     </div>
@@ -321,7 +343,7 @@ function AccountMenu() {
               <UserRoundCog size={15} /> Switch account
             </button>
             <button type="button" className={item} onClick={run(chooseFolder)}>
-              <FolderSync size={15} /> Change root folder
+              <FolderSync size={15} /> Change workspace
             </button>
             {creating ? (
               <div className="px-2 py-1">
@@ -329,7 +351,7 @@ function AccountMenu() {
               </div>
             ) : (
               <button type="button" className={item} onClick={() => setCreating(true)}>
-                <FolderPlus size={15} /> New root folder
+                <FolderPlus size={15} /> New workspace
               </button>
             )}
             <button type="button" className={item} onClick={run(signOut)}>

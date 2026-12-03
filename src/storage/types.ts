@@ -9,7 +9,7 @@ export type DriveItem = {
   modifiedTime?: string
 }
 
-/** A note or folder in the trash; `parentId` is the folder it was deleted from. */
+/** A note or folder in .trash; `parentId` is the folder it was deleted from. */
 export type TrashedItem = DriveItem & { parentId: string; trashedTime?: string }
 
 export type LoadedNote = {
@@ -49,17 +49,23 @@ export interface NoteStore {
   /** Create a note; returns it with its content revision, ready for saves. */
   createNote(folderId: string, name: string, markdown: string): Promise<CreatedNote>
   createFolder(parentId: string, name: string): Promise<DriveItem>
-  /** Move a note to the trash (Drive's, where it can be restored; the demo just drops it). */
-  trashItem(id: string): Promise<void>
-  /** Notes and folders deleted on their own (not just inside a deleted folder), newest first. */
-  listTrash(): Promise<TrashedItem[]>
-  /** Bring an item back from the trash, into the folder it was deleted from. */
-  restoreItem(id: string): Promise<void>
   /**
-   * Optional: when each item was last moved to the trash, by id, for items
-   * listTrash gave no time. Missing ids are unknown.
+   * Move a note or folder from `parentId` into the workspace's .trash folder,
+   * remembering where it came from and when.
    */
-  trashTimes?(ids: string[]): Promise<Record<string, string>>
+  trashItem(rootId: string, id: string, parentId: string): Promise<void>
+  /** Notes and folders in the workspace's .trash folder, newest first. */
+  listTrash(rootId: string): Promise<TrashedItem[]>
+  /**
+   * Bring an item back from .trash into the folder it was deleted from, or the
+   * workspace's top level when that folder is gone. Resolves to the folder used.
+   */
+  restoreItem(rootId: string, item: TrashedItem): Promise<string>
+  /**
+   * Delete for good what went into .trash before `before` (an ISO time): to
+   * Drive's own trash, or gone in the demo. Resolves to how many went.
+   */
+  purgeTrash(rootId: string, before: string): Promise<number>
   /** Give a note or folder a new name, in the same folder. */
   renameItem(id: string, name: string): Promise<void>
   /** Move a note or folder from one folder to another. */
@@ -82,5 +88,8 @@ export interface NoteStore {
   /** Every file under the root's `dir` folder and its subfolders; empty if there is none. */
   listAttachments(rootId: string, dir: string): Promise<AttachmentFile[]>
 }
+
+/** The folder, at the workspace's top level, that deleted notes and folders go to. */
+export const TRASH_FOLDER = '.trash'
 
 export const isMarkdownName = (name: string) => /\.(md|markdown)$/i.test(name)

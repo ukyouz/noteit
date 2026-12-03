@@ -29,8 +29,7 @@ reproduces how it behaves.
 ## Connect Google Drive
 
 1. In [Google Cloud Console](https://console.cloud.google.com), create a project and enable
-   the **Google Drive API**, **Google Picker API** and **Google Drive Activity API** (the
-   last one only gives Trash its deleted times).
+   the **Google Drive API** and **Google Picker API**.
 2. Configure the OAuth consent screen (External, testing mode is fine) and add yourself as a
    test user.
 3. Create credentials:
@@ -49,9 +48,12 @@ access to files the user picks or the app creates. If the files inside your pick
 don't appear, set `VITE_GOOGLE_SCOPE=https://www.googleapis.com/auth/drive` (fine for
 personal use in testing mode; a public app would need Google's verification).
 
-Signing in also asks for `drive.activity.readonly`, so Trash can show when items were
-deleted: Drive reports that only for shared drives, and its activity record has the time
-for the rest. Without it Trash still works, just without times.
+### Trash
+
+Deleted notes and folders move into a `.trash` folder inside the workspace, which the
+sidebar hides. Each remembers the folder it came from and when it was deleted (as Drive
+`appProperties`). When a workspace opens, anything older than the *Keep deleted notes*
+setting (30 days by default) goes on to Google Drive's own trash.
 
 ## How it works
 

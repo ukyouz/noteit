@@ -30,6 +30,8 @@ export type SaveStatus = 'idle' | 'unsaved' | 'saving' | 'saved' | 'offline' | '
 type State = {
   mode: Mode
   error: string | null
+  /** Something the user should know that isn't an error, such as a name changed to avoid a clash. */
+  notice: string | null
   store: NoteStore
   /** Signed-in Google account; null in demo mode or when signed out. */
   account: Account | null
@@ -38,6 +40,10 @@ type State = {
   children: Record<string, DriveItem[]>
   parentOf: Record<string, string>
   expanded: Record<string, boolean>
+  /** Notes and folders on their way to .trash: still listed (struck through) until it's done. */
+  deleting: Record<string, true>
+  /** The note the address names, by its path, while it's found and opened (on first load, back or forward). */
+  pendingNote: string[] | null
   sidebarOpen: boolean
 
   selectedId: string | null
@@ -59,8 +65,6 @@ type State = {
   unsavedPrompt: { name: string } | null
   /** Asking whether to throw away unsaved edits when cancelling edit mode. */
   discardPrompt: { name: string } | null
-  /** Asking whether to delete a note or folder. */
-  deletePrompt: { name: string } | null
 
   boot: () => Promise<void>
   signIn: () => Promise<void>
@@ -89,11 +93,10 @@ type State = {
   cancelEditing: () => Promise<void>
   answerDiscardPrompt: (discard: boolean) => void
   /**
-   * Delete a note or folder (with everything in it), after asking: to Drive's
-   * trash, or gone in the demo. Resolves true once it is deleted.
+   * Delete a note or folder (with everything in it) at once, into the
+   * workspace's .trash folder. Resolves true once it is deleted.
    */
   deleteItem: (id: string) => Promise<boolean>
-  answerDeletePrompt: (confirm: boolean) => void
   /** Bring a note or folder back from the trash into its folder. Resolves true once restored. */
   restoreItem: (item: TrashedItem) => Promise<boolean>
   /**
@@ -118,6 +121,7 @@ type State = {
   /** Whether `id` may be dropped into `folderId` (not itself, its own folder, or inside itself). */
   canMove: (id: string, folderId: string) => boolean
   dismissError: () => void
+  dismissNotice: () => void
   answerUnsavedPrompt: (choice: LeaveChoice) => void
 }
 
@@ -146,6 +150,7 @@ const emptyWorkspace = {
   children: {},
   parentOf: {},
   expanded: {},
+  deleting: {},
   selectedId: null,
   note: null,
   noteLoading: false,
@@ -172,7 +177,6 @@ export function registerEditor(handle: EditorHandle | null) {
 
 let answerPrompt: ((choice: LeaveChoice) => void) | null = null
 let answerDiscard: ((discard: boolean) => void) | null = null
-let answerDelete: ((confirm: boolean) => void) | null = null
 
 /**
  * Before leaving the open note: with unsaved edits, save them (auto save on)
@@ -300,6 +304,24 @@ function addToTree(s: Tree, folderId: string, item: DriveItem): Tree {
   }
 }
 
+/** Whether an item other than `exceptId` in `siblings` is already called `name` (case ignored). */
+const nameTaken = (siblings: DriveItem[] | undefined, name: string, exceptId?: string) =>
+  !!siblings?.some((i) => i.id !== exceptId && i.name.toLowerCase() === name.toLowerCase())
+
+/** `name`, or "name 2", "name 3"… (before the extension) when a sibling already has it. */
+function freeName(siblings: DriveItem[] | undefined, name: string, exceptId?: string): string {
+  const [, base, ext = ''] = name.match(/^(.*?)(\.(?:md|markdown))?$/i) ?? [name, name]
+  let candidate = name
+  for (let n = 2; nameTaken(siblings, candidate, exceptId); n++) candidate = `${base} ${n}${ext}`
+  return candidate
+}
+
+const shownName = (name: string) => name.replace(/\.(md|markdown)$/i, '')
+
+/** Tells the user `name` became `final` because the folder already had one called that. */
+const renamedNotice = (name: string, final: string, done: string) =>
+  `“${shownName(name)}” ${done} as “${shownName(final)}”: that folder already has something called “${shownName(name)}”.`
+
 const byFolderThenName = (a: DriveItem, b: DriveItem) =>
   Number(b.isFolder) - Number(a.isFolder) ||
   a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
@@ -307,12 +329,15 @@ const byFolderThenName = (a: DriveItem, b: DriveItem) =>
 export const useApp = create<State>((set, get) => ({
   mode: 'loading',
   error: null,
+  notice: null,
   store: isDemoMode ? createDemoStore() : createDriveStore(getToken),
   account: null,
   folder: null,
   children: {},
   parentOf: {},
   expanded: {},
+  deleting: {},
+  pendingNote: null,
   sidebarOpen: false,
   selectedId: null,
   note: null,
@@ -326,7 +351,6 @@ export const useApp = create<State>((set, get) => ({
   conflict: null,
   unsavedPrompt: null,
   discardPrompt: null,
-  deletePrompt: null,
 
   async boot() {
     if (isDemoMode) {
@@ -346,7 +370,7 @@ export const useApp = create<State>((set, get) => ({
 
   async signIn() {
     try {
-      await requestToken(undefined, true)
+      await requestToken()
       await enterAccount()
     } catch (e) {
       if (!(e instanceof SignInCancelled)) set({ error: message(e) })
@@ -364,7 +388,7 @@ export const useApp = create<State>((set, get) => ({
     if (isDemoMode || !(await confirmLeave())) return
     await settlePendingSaves()
     try {
-      await requestToken('select_account', true)
+      await requestToken('select_account')
     } catch (e) {
       if (!(e instanceof SignInCancelled)) set({ error: message(e) })
       return
@@ -400,6 +424,7 @@ export const useApp = create<State>((set, get) => ({
     if (email) localStorage.setItem(folderKey(email), JSON.stringify(folder))
     set({ ...emptyWorkspace, folder, mode: 'ready', error: null })
     await get().loadFolder(folder.id)
+    purgeOldTrash(get().store, folder.id)
   },
 
   async loadFolder(id) {
@@ -476,7 +501,8 @@ export const useApp = create<State>((set, get) => ({
       return
     }
     if (!(await confirmLeave())) return
-    // Show a note opened before right away; otherwise show a spinner.
+    // Show a note opened before right away; otherwise a blank page under its
+    // name, with a spinner, until it loads (not the last note's text).
     const cached = noteCache.get(item.id)
     set((s) => ({
       selectedId: item.id,
@@ -484,7 +510,7 @@ export const useApp = create<State>((set, get) => ({
       sidebarOpen: false,
       conflict: null,
       saveStatus: 'idle',
-      ...(cached ? { note: cached, loadKey: s.loadKey + 1, noteLoading: false } : { noteLoading: true }),
+      ...(cached ? { note: cached, loadKey: s.loadKey + 1, noteLoading: false } : { note: null, noteLoading: true }),
     }))
     // A note still being created is selected under its temporary id, which is
     // swapped for the real one when creation finishes.
@@ -550,34 +576,41 @@ export const useApp = create<State>((set, get) => ({
     const { parentOf, children } = get()
     const parent = parentOf[itemId]
     const item = parent ? children[parent]?.find((i) => i.id === itemId) : undefined
-    if (!item) return false
+    if (!item || get().deleting[itemId]) return false
+    // Struck through at once, before anything is awaited, so the click shows.
+    const marked = new Set([itemId])
+    const mark = (on: boolean) =>
+      set((s) => {
+        const deleting = { ...s.deleting }
+        for (const id of marked) if (on) deleting[id] = true
+        else delete deleting[id]
+        return { deleting }
+      })
+    mark(true)
     const blocked = await tagHooks.blockDelete?.(itemId).catch((e: unknown) => message(e))
-    if (blocked) {
-      set({ error: blocked })
+    if (blocked || !get().parentOf[itemId]) {
+      mark(false)
+      if (blocked) set({ error: blocked })
       return false
     }
-    const confirmed = await new Promise<boolean>((resolve) => {
-      answerDelete?.(false)
-      answerDelete = resolve
-      set({ deletePrompt: { name: item.name.replace(/\.(md|markdown)$/i, '') } })
-    })
-    answerDelete = null
-    set({ deletePrompt: null })
-    if (!confirmed || !get().parentOf[itemId]) return false
     /** Whether the open note is this item or inside it. */
     const holdsOpenNote = () => {
       for (let id = get().selectedId; id; id = get().parentOf[id]) if (id === itemId) return true
       return false
     }
-    // Edits not saved yet go with it.
-    if (holdsOpenNote()) activeEditor?.discard()
+    // Edits not saved yet are saved, so they go to .trash with it.
+    if (holdsOpenNote()) activeEditor?.flush()
     try {
-      const id = await resolveId(itemId)
-      await get().store.trashItem(id)
+      const [id, from] = await Promise.all([resolveId(itemId), resolveId(parent)])
+      // A new item got its real id meanwhile: the sidebar lists it by that now.
+      marked.add(id)
+      mark(true)
+      await get().store.trashItem(get().folder!.id, id, from)
       if (!item.isFolder) tagHooks.trashed?.(id, noteCache.get(id)?.markdown)
       noteCache.delete(id)
       versions.delete(id)
       const closeNote = holdsOpenNote()
+      mark(false)
       set((s) => ({
         ...removeFromTree(s, itemId),
         ...(closeNote
@@ -586,21 +619,36 @@ export const useApp = create<State>((set, get) => ({
       }))
       return true
     } catch (e) {
+      mark(false)
       set({ error: message(e) })
       return false
     }
   },
-  answerDeletePrompt: (confirm) => answerDelete?.(confirm),
 
   async restoreItem(trashed) {
     const { store } = get()
+    const { parentId: _from, trashedTime: _, ...restored } = trashed
+    let item: DriveItem = restored
+    let parentId: string
+    let siblings: DriveItem[] | undefined
     try {
-      await store.restoreItem(trashed.id)
+      parentId = await store.restoreItem(get().folder!.id, trashed)
+      siblings = get().children[parentId] ?? (await store.listChildren(parentId).catch(() => undefined))
     } catch (e) {
       set({ error: message(e) })
       return false
     }
-    const { parentId, trashedTime: _, ...item } = trashed
+    // Something took its name while it was in the trash: restore it as "name 2".
+    const name = freeName(siblings, item.name, item.id)
+    if (name !== item.name) {
+      try {
+        await store.renameItem(item.id, name)
+        set({ notice: renamedNotice(item.name, name, 'was restored') })
+        item = { ...item, name }
+      } catch (e) {
+        set({ error: `Restored “${item.name}”, but couldn't rename it to “${name}”: ${message(e)}` })
+      }
+    }
     if (!get().parentOf[item.id]) set((s) => addToTree(s, parentId, item))
     // Its tags list it again (the hook only adds when the earlier text is unknown).
     if (!item.isFolder) {
@@ -617,19 +665,17 @@ export const useApp = create<State>((set, get) => ({
     if (!note || !selectedId) return false
     const ext = note.name.match(/\.(md|markdown)$/i)?.[0] ?? '.md'
     const base = name.trim().replace(/\.(md|markdown)$/i, '').trim()
-    const fileName = `${base}${ext}`
-    if (fileName === note.name) return true
+    const wanted = `${base}${ext}`
+    if (wanted === note.name) return true
     if (!base || /[/\\]/.test(base)) {
       set({ error: 'A note name can’t be empty or contain “/” or “\\”.' })
       return false
     }
     const folderId = parentOf[selectedId]
-    const siblings = folderId ? (children[folderId] ?? []) : []
-    // Addresses find notes by name, so two notes in a folder can't share one.
-    if (siblings.some((i) => i.id !== selectedId && !i.isFolder && i.name.toLowerCase() === fileName.toLowerCase())) {
-      set({ error: `There’s already a note called “${fileName}” here.` })
-      return false
-    }
+    // Addresses find notes by name, so a clash gets "name 2" instead.
+    const fileName = freeName(folderId ? children[folderId] : undefined, wanted, selectedId)
+    if (fileName === note.name) return true
+    if (fileName !== wanted) set({ notice: renamedNotice(wanted, fileName, 'was renamed') })
     const oldName = note.name
     const show = (id: string, newName: string) =>
       set((s) => {
@@ -775,7 +821,7 @@ export const useApp = create<State>((set, get) => ({
       return
     }
     activeEditor?.flush()
-    const fileName = /\.(md|markdown)$/i.test(name) ? name : `${name}.md`
+    const fileName = freeName(get().children[folderId], /\.(md|markdown)$/i.test(name) ? name : `${name}.md`)
     const title = fileName.replace(/\.(md|markdown)$/i, '')
     const markdown = `# ${title}\n`
     const tempId = `${TEMP_PREFIX}${crypto.randomUUID()}`
@@ -837,7 +883,8 @@ export const useApp = create<State>((set, get) => ({
     created.catch(() => {}) // Reported above; keeps the rejection from going unhandled.
   },
 
-  createFolder(parentId, name) {
+  createFolder(parentId, folderName) {
+    const name = freeName(get().children[parentId], folderName)
     const tempId = `${TEMP_PREFIX}${crypto.randomUUID()}`
     const now = new Date().toISOString()
     const tempItem: DriveItem = { id: tempId, name, isFolder: true, createdTime: now, modifiedTime: now }
@@ -891,20 +938,30 @@ export const useApp = create<State>((set, get) => ({
     const fromFolderId = get().parentOf[id]
     const item = get().children[fromFolderId]?.find((i) => i.id === id)
     if (!item) return
+    // Addresses find notes by name, so a clash in the target folder gets "name 2" instead.
     const targetLoaded = !!get().children[toFolderId]
+    let name = freeName(get().children[toFolderId], item.name, id)
     const before = snapshot(get())
 
     // 1. Show it in the new folder right away.
     set((s) => ({
-      ...addToTree(removeFromTree(s, id), toFolderId, item),
+      ...addToTree(removeFromTree(s, id), toFolderId, { ...item, name }),
       expanded: { ...s.expanded, [toFolderId]: true },
       pendingWrites: s.pendingWrites + 1,
     }))
 
     // 2. Move it in storage. Any of the three may still be being created.
+    let moved = false
     void Promise.all([resolveId(id), resolveId(fromFolderId), resolveId(toFolderId)])
       .then(async ([realId, realFrom, realTo]) => {
+        // The target wasn't loaded, so check its contents in storage.
+        if (!targetLoaded) name = freeName(await get().store.listChildren(realTo), item.name, realId)
         await get().store.moveItem(realId, realFrom, realTo)
+        moved = true
+        if (name !== item.name) {
+          await get().store.renameItem(realId, name)
+          set({ notice: renamedNotice(item.name, name, 'was moved') })
+        }
         return realId
       })
       .then(async (realId) => {
@@ -916,11 +973,13 @@ export const useApp = create<State>((set, get) => ({
         pathsChanged?.(before, realId)
       })
       .catch((e: unknown) => {
-        // Put it back where it was.
         set((s) => {
           const current = s.children[s.parentOf[item.id] ?? '']?.find((i) => i.id === item.id) ?? item
+          // Moved, but the rename failed: it's there under its old name.
+          if (moved) return { ...replaceInTree(s, current.id, { ...current, name: item.name }), error: `Moved “${shownName(item.name)}”, but couldn't rename it to “${shownName(name)}”: ${message(e)}` }
+          // Put it back where it was.
           return {
-            ...addToTree(removeFromTree(s, current.id), fromFolderId, current),
+            ...addToTree(removeFromTree(s, current.id), fromFolderId, { ...current, name: item.name }),
             error: `Couldn't move “${item.name}”: ${message(e)}`,
           }
         })
@@ -929,6 +988,7 @@ export const useApp = create<State>((set, get) => ({
   },
 
   dismissError: () => set({ error: null }),
+  dismissNotice: () => set({ notice: null }),
   answerUnsavedPrompt: (choice) => answerPrompt?.(choice),
 }))
 
@@ -983,6 +1043,12 @@ export function trackUpload(upload: Promise<unknown>) {
 }
 
 /** After a token is obtained: load who it belongs to and that account's folder. */
+/** Send what has sat in the workspace's .trash longer than the setting to Drive's own trash. */
+function purgeOldTrash(store: NoteStore, rootId: string) {
+  const before = new Date(Date.now() - useSettings.getState().trashDays * 86400_000).toISOString()
+  store.purgeTrash(rootId, before).catch((e: unknown) => console.warn('Emptying .trash failed:', e))
+}
+
 async function enterAccount() {
   const { setState, getState } = useApp
   try {
