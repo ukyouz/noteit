@@ -45,7 +45,7 @@ export function Backlinks({ noteId }: { noteId: string }) {
       >
         <ChevronRight size={14} className={`transition-transform ${open ? 'rotate-90' : ''}`} />
         Linked from
-        {!loading && open && <span className="font-normal normal-case">({links.length}{cut ? '+' : ''})</span>}
+        {found?.for === noteId && <span className="font-normal normal-case">({links.length}{cut ? '+' : ''})</span>}
         {loading && <Loader2 size={12} className="animate-spin" />}
       </button>
       {open && !loading && links.length === 0 && !cut && <p className="px-2 py-1.5 text-xs text-neutral-500">No notes link here.</p>}
