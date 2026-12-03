@@ -84,6 +84,9 @@ type Settings = {
   /** On narrow windows the table of contents floats over the note instead; not kept between visits. */
   tocFloating: boolean
   setTocFloating: (open: boolean) => void
+  /** On narrow windows the tags and attributes float over the note; not kept between visits. */
+  panelFloating: boolean
+  setPanelFloating: (open: boolean) => void
 }
 
 export const useSettings = create<Settings>((set) => ({
@@ -140,6 +143,10 @@ export const useSettings = create<Settings>((set) => ({
   tocFloating: false,
   setTocFloating(tocFloating) {
     set({ tocFloating })
+  },
+  panelFloating: false,
+  setPanelFloating(panelFloating) {
+    set({ panelFloating })
   },
   panelOpen: localStorage.getItem(PANEL_OPEN_KEY) !== 'off',
   setPanelOpen(panelOpen) {

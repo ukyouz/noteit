@@ -1,4 +1,4 @@
-import { FileCode, FileText, Loader2, ListTree, PanelRightClose, PanelRightOpen, Pencil, Save, X } from 'lucide-react'
+import { FileCode, FileText, Loader2, ListTree, Info, Pencil, Save, X } from 'lucide-react'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { isModKey, modLabel } from '../shortcuts'
@@ -24,8 +24,9 @@ export function NotePane() {
   const wide = useWide()
   const tocOpen = useSettings((s) => (wide ? s.tocOpen : s.tocFloating))
   const setTocOpen = useSettings((s) => (wide ? s.setTocOpen : s.setTocFloating))
-  const panelOpen = useSettings((s) => s.panelOpen)
-  const setPanelOpen = useSettings((s) => s.setPanelOpen)
+  // Wide windows keep the panel beside the note (remembered); narrow ones float it.
+  const panelOpen = useSettings((s) => (wide ? s.panelOpen : s.panelFloating))
+  const setPanelOpen = useSettings((s) => (wide ? s.setPanelOpen : s.setPanelFloating))
   const path = useApp(useShallow((s) => (s.note ? pathOf(s.note.id, s) : [])))
   const hasNote = !!note
 
@@ -127,13 +128,14 @@ export function NotePane() {
         </button>
         <button
           type="button"
+          data-panel-toggle="panel"
           onClick={() => setPanelOpen(!panelOpen)}
           aria-pressed={panelOpen}
           title={panelOpen ? 'Hide tags and attributes' : 'Show tags and attributes'}
           aria-label={panelOpen ? 'Hide tags and attributes' : 'Show tags and attributes'}
           className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${panelOpen ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100'}`}
         >
-          {panelOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
+          <Info size={16} />
         </button>
         {noteLoading && <Loader2 size={14} className="animate-spin text-neutral-400" />}
       </div>

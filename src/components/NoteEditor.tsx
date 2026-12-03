@@ -114,7 +114,9 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
   const tocOpen = useSettings((s) => s.tocOpen)
   const tocFloating = useSettings((s) => s.tocFloating)
   const tocWidth = useSettings((s) => s.tocWidth)
+  const panelFloating = useSettings((s) => s.panelFloating)
   const closeToc = useCallback(() => useSettings.getState().setTocFloating(false), [])
+  const closePanel = useCallback(() => useSettings.getState().setPanelFloating(false), [])
   const panelWidth = useSettings((s) => (isTagNote ? s.tagPanelWidth : s.panelWidth))
   /** The find bar: closed, find only, or opened for replacing. */
   const [find, setFind] = useState<null | { mode: 'find' | 'replace'; at: number }>(null)
@@ -123,6 +125,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
   useEffect(
     () => () => {
       useSettings.getState().setTocFloating(false)
+      useSettings.getState().setPanelFloating(false)
     },
     [],
   )
@@ -452,10 +455,18 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
           onClose={() => setFind(null)}
         />
       )}
-      {/* Narrow panes: the contents float over the note. */}
+      {/* Narrow panes: the contents, and the tags and attributes, float over the note. */}
       {!side && tocFloating && !raw && editor && (
         <FloatingPanel name="toc" label="Contents" side="left" editing={editing} onClose={closeToc}>
           <Toc editor={editor} onPick={closeToc} />
+        </FloatingPanel>
+      )}
+      {!side && panelFloating && !raw && (
+        <FloatingPanel name="panel" label="Tag & attributes" side="right" editing={editing} onClose={closePanel}>
+          {(front || editing || isTagNote) && (
+            <TagBar noteId={note.id} front={front} editing={editing} onChange={onFrontChange} side />
+          )}
+          <NoteInfo noteId={note.id} words={words} />
         </FloatingPanel>
       )}
       <div className={`min-h-0 flex-1 overflow-y-auto ${editing ? 'cursor-text' : ''}`} onMouseDown={raw ? undefined : focusFromBlank}>
@@ -503,7 +514,6 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
               className="block min-h-[60vh] w-full resize-none bg-transparent font-mono text-sm leading-6 text-neutral-800 outline-none dark:text-neutral-200"
             />
           )}
-          {!raw && !side && panelOpen && <TagBar noteId={note.id} front={front} editing={editing} onChange={onFrontChange} />}
           {/* In view mode, hide the empty paragraph Tiptap keeps at the end of the
               document (after a heading, say) so it leaves no gap below the text. */}
           <div hidden={raw} className={editing ? '' : '[&_.ProseMirror>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:hidden'}>
