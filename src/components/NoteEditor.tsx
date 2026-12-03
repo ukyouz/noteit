@@ -78,6 +78,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
   const save = useApp((s) => s.save)
   const markUnsaved = useApp((s) => s.markUnsaved)
   const editorStyle = useSettings((s) => s.editorStyle)
+  const fullWidth = useSettings((s) => s.fullWidth)
   // Markdown mode: the note's text in a plain text box, saved exactly as typed.
   const raw = useApp((s) => s.editing && s.rawMode)
   const [rawText, setRawText] = useState('')
@@ -327,7 +328,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
       {editor && <LinkMenu editor={editor} />}
       {editing && !raw && <NoteSuggestMenu />}
       <div className={`min-h-0 flex-1 overflow-y-auto ${editing ? 'cursor-text' : ''}`} onMouseDown={raw ? undefined : focusFromBlank}>
-        <div ref={content} className="relative mx-auto flex min-h-full max-w-3xl flex-col py-8 pr-6 pl-14 md:pr-10">
+        <div ref={content} className={`relative mx-auto flex min-h-full flex-col py-8 pr-6 pl-14 md:pr-10 ${fullWidth ? '' : 'max-w-3xl'}`}>
           {/* The bars (3px wide, 44–47px left of the text) sit as far left of block
               style's drag grip dots (19–25px) as the dots sit from the text, and
               at the same spot in toolbar style so switching styles doesn't move

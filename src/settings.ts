@@ -4,6 +4,7 @@ const AUTO_SAVE_KEY = 'noteit.autoSave'
 const EDITOR_STYLE_KEY = 'noteit.editorStyle'
 const SIDEBAR_WIDTH_KEY = 'noteit.sidebarWidth'
 const ATTACHMENTS_BY_MONTH_KEY = 'noteit.attachmentsByMonth'
+const FULL_WIDTH_KEY = 'noteit.fullWidth'
 
 export const SIDEBAR_MIN_WIDTH = 180
 export const SIDEBAR_MAX_WIDTH = 520
@@ -40,6 +41,9 @@ type Settings = {
   /** Put new uploads in attachments/YYYY/MM/ instead of straight in attachments/. On by default. */
   attachmentsByMonth: boolean
   setAttachmentsByMonth: (on: boolean) => void
+  /** Show notes across all the room beside the sidebar, not in a column sized for reading. Off by default. */
+  fullWidth: boolean
+  setFullWidth: (on: boolean) => void
 }
 
 export const useSettings = create<Settings>((set) => ({
@@ -67,5 +71,11 @@ export const useSettings = create<Settings>((set) => ({
     if (attachmentsByMonth) localStorage.removeItem(ATTACHMENTS_BY_MONTH_KEY)
     else localStorage.setItem(ATTACHMENTS_BY_MONTH_KEY, 'off')
     set({ attachmentsByMonth })
+  },
+  fullWidth: localStorage.getItem(FULL_WIDTH_KEY) === 'on',
+  setFullWidth(fullWidth) {
+    if (fullWidth) localStorage.setItem(FULL_WIDTH_KEY, 'on')
+    else localStorage.removeItem(FULL_WIDTH_KEY)
+    set({ fullWidth })
   },
 }))

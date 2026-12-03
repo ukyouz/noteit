@@ -113,6 +113,8 @@ function SettingsMenu() {
   const setAutoSave = useSettings((s) => s.setAutoSave)
   const attachmentsByMonth = useSettings((s) => s.attachmentsByMonth)
   const setAttachmentsByMonth = useSettings((s) => s.setAttachmentsByMonth)
+  const fullWidth = useSettings((s) => s.fullWidth)
+  const setFullWidth = useSettings((s) => s.setFullWidth)
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useDismiss(ref, open, () => setOpen(false))
@@ -179,6 +181,13 @@ function SettingsMenu() {
           <p id="editor-style-desc" className="mt-1.5 text-xs text-neutral-500">
             {editorStyles.find((s) => s.value === editorStyle)?.desc}
           </p>
+          <SettingSwitch
+            id="full-width"
+            label="Full-width notes"
+            desc={fullWidth ? 'Notes use all the room beside the sidebar.' : 'Notes stay in a column sized for easy reading.'}
+            on={fullWidth}
+            onChange={setFullWidth}
+          />
           <SettingSwitch
             id="autosave"
             label="Auto save"
