@@ -7,6 +7,7 @@ import { useSettings } from './settings'
 import { TopBar } from './components/TopBar'
 import { ChooseFolderScreen, LoadingScreen, SignInScreen } from './components/Welcome'
 import { isModKey } from './shortcuts'
+import { startNoteLinks } from './noteLinking'
 import { startNoteUrl } from './noteUrl'
 import { useApp } from './state'
 
@@ -44,6 +45,7 @@ export default function App() {
   useEffect(() => {
     // Before booting, so it sees the notes folder load and opens the note in the address.
     startNoteUrl()
+    startNoteLinks()
     void boot()
   }, [boot])
 

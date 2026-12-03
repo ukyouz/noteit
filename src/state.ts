@@ -15,6 +15,7 @@ import { createDemoStore, DEMO_ROOT } from './storage/demoStore'
 import { createDriveStore } from './storage/driveStore'
 import { ATTACHMENTS_DIR } from './attachmentPaths'
 import { ConflictError, type DriveItem, type LoadedNote, type NoteStore } from './storage/types'
+import { rewriteLinks, type LinkMap } from './noteLinks'
 
 const FOLDER_KEY = 'noteit.folder'
 const folderKey = (email: string) => `${FOLDER_KEY}:${email}`
@@ -147,7 +148,13 @@ const emptyWorkspace = {
 
 // The open editor registers how to save or drop its pending edits, so the app
 // can deal with them before leaving the note or changing account.
-type EditorHandle = { isDirty: () => boolean; flush: () => void; discard: () => void }
+type EditorHandle = {
+  isDirty: () => boolean
+  flush: () => void
+  discard: () => void
+  /** Pass every link in the editor through `map` (an edit, when editing). */
+  relink: (map: LinkMap) => void
+}
 let activeEditor: EditorHandle | null = null
 export function registerEditor(handle: EditorHandle | null) {
   activeEditor = handle
@@ -207,7 +214,18 @@ function forgetNotes() {
 
 // Notes still being created in the background: temporary id -> real id.
 const pendingCreates = new Map<string, Promise<string>>()
-const TEMP_PREFIX = 'pending:'
+export const TEMP_PREFIX = 'pending:'
+
+/** The folder tree as it stood at some moment. */
+export type TreeSnapshot = Pick<State, 'folder' | 'children' | 'parentOf'>
+const snapshot = ({ folder, children, parentOf }: TreeSnapshot): TreeSnapshot => ({ folder, children, parentOf })
+
+// Told when a note or folder has a new name or place in storage, with the tree
+// as it was before, so links to and from the notes involved can follow.
+let pathsChanged: ((before: TreeSnapshot, id: string) => void) | null = null
+export function onPathsChanged(handler: typeof pathsChanged) {
+  pathsChanged = handler
+}
 
 // A walk over all folders already running, shared by concurrent callers.
 let loadingAll: Promise<void> | null = null
@@ -553,13 +571,17 @@ export const useApp = create<State>((set, get) => ({
         return { ...tree, note: s.note?.id === id ? { ...s.note, name: newName } : s.note }
       })
 
+    const before = snapshot(get())
     // 1. Show the new name right away.
     show(selectedId, fileName)
     set((s) => ({ pendingWrites: s.pendingWrites + 1 }))
 
     // 2. Rename it in storage (it may still be being created).
     void resolveId(selectedId)
-      .then((id) => get().store.renameItem(id, fileName))
+      .then(async (id) => {
+        await get().store.renameItem(id, fileName)
+        pathsChanged?.(before, id)
+      })
       .catch(async (e: unknown) => {
         // Put the old name back, under whichever id the note has by now.
         const id = await resolveId(selectedId).catch(() => selectedId)
@@ -757,6 +779,7 @@ export const useApp = create<State>((set, get) => ({
     const item = get().children[fromFolderId]?.find((i) => i.id === id)
     if (!item) return
     const targetLoaded = !!get().children[toFolderId]
+    const before = snapshot(get())
 
     // 1. Show it in the new folder right away.
     set((s) => ({
@@ -767,13 +790,17 @@ export const useApp = create<State>((set, get) => ({
 
     // 2. Move it in storage. Any of the three may still be being created.
     void Promise.all([resolveId(id), resolveId(fromFolderId), resolveId(toFolderId)])
-      .then(([realId, realFrom, realTo]) => get().store.moveItem(realId, realFrom, realTo))
-      .then(async () => {
+      .then(async ([realId, realFrom, realTo]) => {
+        await get().store.moveItem(realId, realFrom, realTo)
+        return realId
+      })
+      .then(async (realId) => {
         // The target's contents weren't loaded: load them now that they include the item.
         if (!targetLoaded) {
           const to = (await resolveId(toFolderId).catch(() => toFolderId))
           await get().loadFolder(to)
         }
+        pathsChanged?.(before, realId)
       })
       .catch((e: unknown) => {
         // Put it back where it was.
@@ -791,6 +818,35 @@ export const useApp = create<State>((set, get) => ({
   dismissError: () => set({ error: null }),
   answerUnsavedPrompt: (choice) => answerPrompt?.(choice),
 }))
+
+/**
+ * Pass the links in a note through `map` and save it if any changed. The open
+ * note is changed in its editor too: as an edit while editing (saved like
+ * one), and otherwise saved from its own text so its formatting is kept.
+ */
+export async function updateNoteLinks(id: string, map: LinkMap): Promise<boolean> {
+  if (id.startsWith(TEMP_PREFIX)) return false
+  const s = useApp.getState()
+  if (s.note?.id === id && activeEditor) {
+    activeEditor.relink(map)
+    if (s.editing) return true
+    const fixed = rewriteLinks(s.note.markdown, map)
+    if (fixed === s.note.markdown) return false
+    useApp.setState({ note: { ...s.note, markdown: fixed } })
+    await s.save(id, fixed)
+    return true
+  }
+  // Let saves already queued for it land first, then work from the stored text.
+  await saveChain
+  const note = await s.store.readNote({ id, name: '', isFolder: false })
+  const fixed = rewriteLinks(note.markdown, map)
+  if (fixed === note.markdown) return false
+  versions.set(id, note.version)
+  const cached = noteCache.get(id)
+  if (cached) noteCache.set(id, { ...cached, version: note.version })
+  await useApp.getState().save(id, fixed)
+  return true
+}
 
 /** Write any edits still in the editor, then wait for queued saves. */
 async function settlePendingSaves() {
@@ -860,7 +916,7 @@ export type TextHit = NoteEntry & { before: string; match: string; after: string
 
 const SNIPPET_BEFORE = 40
 const SNIPPET_AFTER = 90
-const MAX_TEXT_READS = 200
+export const MAX_TEXT_READS = 200
 const READ_BATCH = 6
 
 const squash = (t: string) => t.replace(/\s+/g, ' ')
@@ -877,29 +933,42 @@ function snippet(text: string, at: number, length: number): Pick<TextHit, 'befor
 }
 
 /**
- * Search the contents of `notes` for `query` (case-insensitive). Notes opened
- * this session are searched as last seen here; others are read from storage,
- * after the store narrows them down if it can.
+ * The notes among `notes` whose text contains `query` (case-insensitive),
+ * with their text. Notes opened this session are searched as last seen here;
+ * others are read from storage, after the store narrows them down if it can.
+ * At most MAX_TEXT_READS notes are checked; `cut` says some were left out.
  */
-export async function searchNoteText(query: string, notes: NoteEntry[]): Promise<TextHit[]> {
+export async function notesContaining(
+  query: string,
+  notes: NoteEntry[],
+): Promise<{ found: (NoteEntry & { markdown: string })[]; cut: boolean }> {
   const q = query.trim().toLowerCase()
-  if (!q) return []
+  if (!q) return { found: [], cut: false }
   const { store } = useApp.getState()
   let candidates = notes.filter((n) => !n.item.id.startsWith(TEMP_PREFIX))
   if (store.findText) {
     const ids = new Set(await store.findText(query.trim()))
     candidates = candidates.filter((n) => ids.has(n.item.id) || noteCache.has(n.item.id))
   }
+  const cut = candidates.length > MAX_TEXT_READS
   candidates = candidates.slice(0, MAX_TEXT_READS)
-  const hits: (TextHit | null)[] = new Array(candidates.length).fill(null)
+  const found: ((NoteEntry & { markdown: string }) | null)[] = new Array(candidates.length).fill(null)
   for (let i = 0; i < candidates.length; i += READ_BATCH) {
     await Promise.all(
       candidates.slice(i, i + READ_BATCH).map(async (n, j) => {
         const markdown = noteCache.get(n.item.id)?.markdown ?? (await store.readNote(n.item)).markdown
-        const at = markdown.toLowerCase().indexOf(q)
-        if (at >= 0) hits[i + j] = { ...n, ...snippet(markdown, at, q.length) }
+        if (markdown.toLowerCase().includes(q)) found[i + j] = { ...n, markdown }
       }),
     )
   }
-  return hits.filter((h) => h !== null)
+  return { found: found.filter((f) => f !== null), cut }
+}
+
+/** Search the contents of `notes` for `query` (case-insensitive), with the text around the first match. */
+export async function searchNoteText(query: string, notes: NoteEntry[]): Promise<TextHit[]> {
+  const q = query.trim().toLowerCase()
+  return (await notesContaining(query, notes)).found.map(({ markdown, ...n }) => {
+    const at = markdown.toLowerCase().indexOf(q)
+    return { ...n, ...snippet(markdown, at, q.length) }
+  })
 }

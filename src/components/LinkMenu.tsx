@@ -5,12 +5,14 @@ import { ExternalLink, Unlink } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { parseAttachmentHref } from '../attachmentPaths'
 import { openAttachment } from '../attachments'
+import { openNoteLink } from '../noteLinking'
 import { closeLinkRequest, useLinkRequest } from './linkRequest'
 
 /* In edit mode a click on a link only puts the cursor in it; this popup shows
    its address to change in place, with buttons to open or remove it. The Link
    button opens the same popup to add a link to the selected text, or to put
-   an address in at the cursor. */
+   an address in at the cursor. (Links to other notes come from typing "[[";
+   see noteSuggest. Open follows them here too.) */
 
 /** The DOM element of the link around the cursor, to place the popup under it. */
 function linkAt(editor: Editor): HTMLElement | null {
@@ -19,9 +21,9 @@ function linkAt(editor: Editor): HTMLElement | null {
   return el?.closest('a') ?? null
 }
 
-function openLink(href: string) {
+function openLink(href: string, title: string | null) {
   if (parseAttachmentHref(href)) openAttachment(href)
-  else window.open(href, '_blank', 'noopener,noreferrer')
+  else if (!openNoteLink(href, title)) window.open(href, '_blank', 'noopener,noreferrer')
 }
 
 const button =
@@ -32,8 +34,13 @@ export function LinkMenu({ editor }: { editor: Editor }) {
     editor,
     selector: ({ editor }) => (editor.isActive('link') ? ((editor.getAttributes('link').href as string) ?? '') : null),
   })
+  const cursorTitle = useEditorState({
+    editor,
+    selector: ({ editor }) => (editor.isActive('link') ? ((editor.getAttributes('link').title as string | null) ?? null) : null),
+  })
   const request = useLinkRequest((s) => (s.request?.editor === editor ? s.request : null))
   const href = request ? request.href : cursorHref
+  const title = request ? request.title : cursorTitle
   // The URL being typed, and the link it is for: moving to another link (or
   // out of one) drops an unfinished edit.
   const [edit, setEdit] = useState<{ of: string | null; text: string } | null>(null)
@@ -68,23 +75,26 @@ export function LinkMenu({ editor }: { editor: Editor }) {
 
   const apply = () => {
     const value = (draft ?? href ?? '').trim()
+    // A changed address may point somewhere else: a note link's id no longer applies.
+    const linkTitle = value === href ? title : null
     const req = useLinkRequest.getState().request
     close()
     if (!value) {
       editor.commands.focus()
       return
     }
+    const attrs = { href: value, title: linkTitle }
     if (!req) {
-      editor.chain().focus().extendMarkRange('link').setLink({ href: value }).run()
+      editor.chain().focus().extendMarkRange('link').setLink(attrs).run()
     } else if (req.from === req.to) {
       // Nothing selected: the address goes in as its own link text.
       editor
         .chain()
         .focus()
-        .insertContentAt(req.from, { type: 'text', text: value, marks: [{ type: 'link', attrs: { href: value } }] })
+        .insertContentAt(req.from, { type: 'text', text: value, marks: [{ type: 'link', attrs }] })
         .run()
     } else {
-      editor.chain().focus().setTextSelection({ from: req.from, to: req.to }).setLink({ href: value }).run()
+      editor.chain().focus().setTextSelection({ from: req.from, to: req.to }).setLink(attrs).run()
     }
   }
 
@@ -156,7 +166,7 @@ export function LinkMenu({ editor }: { editor: Editor }) {
         aria-label="Open link"
         disabled={!href}
         onMouseDown={(e) => e.preventDefault()}
-        onClick={() => href && openLink(href)}
+        onClick={() => href && openLink(href, title)}
         className={button}
       >
         <ExternalLink size={16} />

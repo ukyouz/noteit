@@ -11,11 +11,13 @@ import StarterKit from '@tiptap/starter-kit'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from 'react'
 import { Selection } from '@tiptap/pm/state'
 import { linkIconType } from '../attachmentPaths'
+import { noteIdFromTitle, parseNoteHref, type LinkMap } from '../noteLinks'
 import { useSettings } from '../settings'
 import { isModKey } from '../shortcuts'
 import { registerEditor, useApp } from '../state'
 import type { LoadedNote } from '../storage/types'
 import { AttachmentBrowser } from './AttachmentBrowser'
+import { Backlinks } from './Backlinks'
 import { AttachmentImage, Attachments } from './attachments'
 import { BlockEditorUI } from './BlockEditor'
 import { CodeBlockWithLanguage } from './codeBlock'
@@ -23,6 +25,9 @@ import { ChangeTracker, resetChanges } from './changeGutter'
 import { ChangeGutter } from './ChangeGutterUI'
 import { SlashCommands } from './slashCommands'
 import { LinkMenu } from './LinkMenu'
+import { NoteLinkClicks } from './noteLinkClicks'
+import { closeNoteSuggest, NoteSuggest } from './noteSuggest'
+import { NoteSuggestMenu } from './NoteSuggestMenu'
 import { PasteLinkOnSelection } from './pasteLink'
 import { repairDocument } from './repairDocument'
 import { TableMenu } from './TableMenu'
@@ -35,16 +40,28 @@ const AUTOSAVE_MS = 1500
 const InlineCode = Code.extend({ addKeyboardShortcuts: () => ({}) })
 
 // Links carry their kind (data-link-type: a kind of file, or a web page) for an icon in front; see index.css.
+// Links to other notes get none.
 const IconLink = Link.extend({
   addAttributes() {
     return {
       ...this.parent?.(),
+      // A link to another note keeps the note's id in its title ("id:…"):
+      // shown as data-note-id for clicks to use, not as a tooltip.
+      title: {
+        default: null,
+        parseHTML: (el) => el.getAttribute('title') ?? (el.dataset.noteId ? `id:${el.dataset.noteId}` : null),
+        renderHTML: (attrs) => {
+          const id = noteIdFromTitle(attrs.title)
+          if (id) return { 'data-note-id': id }
+          return attrs.title ? { title: attrs.title } : {}
+        },
+      },
       fileType: {
         default: null,
         parseHTML: () => null,
         // Worked out from the address each time, so it follows edits to it.
         renderHTML: (attrs) => {
-          const type = linkIconType(attrs.href)
+          const type = parseNoteHref(attrs.href) ? null : linkIconType(attrs.href)
           return type ? { 'data-link-type': type } : {}
         },
       },
@@ -87,9 +104,11 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
       TableKit.configure({ table: { resizable: false } }),
       AttachmentImage,
       Attachments,
+      NoteLinkClicks,
       PasteLinkOnSelection,
       Markdown,
       SlashCommands,
+      NoteSuggest,
       TabKeys,
       ChangeTracker,
       // Hint on the empty line under the cursor, in block style only.
@@ -142,6 +161,29 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
   useLayoutEffect(() => {
     flushRef.current = flush
   }, [flush])
+
+  // Give links new addresses (a linked note moved): an edit while editing; in
+  // view mode only what's shown changes, and the app saves the file itself.
+  const relink = useCallback(
+    (map: LinkMap) => {
+      if (!editor) return
+      const { state } = editor
+      const type = state.schema.marks.link
+      const tr = state.tr
+      state.doc.descendants((node, pos) => {
+        const mark = node.isText ? node.marks.find((m) => m.type === type) : undefined
+        const next = mark && map(mark.attrs.href as string, (mark.attrs.title as string | null) ?? null)
+        if (!mark || !next) return
+        tr.addMark(pos, pos + node.nodeSize, type.create({ ...mark.attrs, ...next }))
+      })
+      if (tr.docChanged) editor.view.dispatch(tr)
+    },
+    [editor],
+  )
+  const relinkRef = useRef(relink)
+  useLayoutEffect(() => {
+    relinkRef.current = relink
+  }, [relink])
 
   useEffect(() => {
     if (!editor) return
@@ -212,9 +254,11 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
         rawEdits.current = null
         dirty.current = false
       },
+      relink: (map) => relinkRef.current(map),
     })
     return () => {
       registerEditor(null)
+      closeNoteSuggest()
       flushRef.current()
     }
   }, [])
@@ -281,8 +325,9 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
           cleanup of the previous mount, and stays hidden until the cursor leaves. */}
       {editor && <TableMenu editor={editor} />}
       {editor && <LinkMenu editor={editor} />}
+      {editing && !raw && <NoteSuggestMenu />}
       <div className={`min-h-0 flex-1 overflow-y-auto ${editing ? 'cursor-text' : ''}`} onMouseDown={raw ? undefined : focusFromBlank}>
-        <div ref={content} className="relative mx-auto max-w-3xl py-8 pr-6 pl-14 md:pr-10">
+        <div ref={content} className="relative mx-auto flex min-h-full max-w-3xl flex-col py-8 pr-6 pl-14 md:pr-10">
           {/* The bars (3px wide, 44–47px left of the text) sit as far left of block
               style's drag grip dots (19–25px) as the dots sit from the text, and
               at the same spot in toolbar style so switching styles doesn't move
@@ -306,6 +351,12 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
           <div hidden={raw}>
             <EditorContent editor={editor} />
           </div>
+          {/* At the bottom of the pane under a short note (the column fills the pane's height). */}
+          {!editing && (
+            <div className="mt-auto pt-12">
+              <Backlinks noteId={note.id} />
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -5,6 +5,7 @@ import { isModKey, modLabel } from '../shortcuts'
 import { useSettings } from '../settings'
 import { pathOf, useApp } from '../state'
 import { NoteEditor } from './NoteEditor'
+import { useNoteSuggest } from './noteSuggest'
 import { useSlash } from './slashCommands'
 
 
@@ -43,7 +44,7 @@ export function NotePane() {
       if (e.key !== 'Escape' || e.isComposing || e.keyCode === 229) return
       const target = e.target instanceof Element ? e.target : null
       if (target?.closest('input, textarea:not([data-raw-markdown]), select, [role="dialog"], [role="alertdialog"]')) return
-      if (document.querySelector('[aria-modal="true"]') || useSlash.getState().rect) return
+      if (document.querySelector('[aria-modal="true"]') || useSlash.getState().rect || useNoteSuggest.getState().rect) return
       e.preventDefault()
       e.stopPropagation()
       void useApp.getState().cancelEditing()

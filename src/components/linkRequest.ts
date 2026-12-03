@@ -6,7 +6,7 @@ import { create } from 'zustand'
  * empty to insert the address itself as the link text) and the address it
  * starts with. Null while the popup only follows the cursor into links.
  */
-export type LinkRequest = { editor: Editor; from: number; to: number; href: string }
+export type LinkRequest = { editor: Editor; from: number; to: number; href: string; title: string | null }
 
 export const useLinkRequest = create<{ request: LinkRequest | null }>(() => ({ request: null }))
 
@@ -18,8 +18,9 @@ export function openLinkMenu(editor: Editor) {
   const { from, to, empty, $from } = state.selection
   const linkType = state.schema.marks.link
   const href = editor.isActive('link') ? ((editor.getAttributes('link').href as string | undefined) ?? '') : ''
+  const title = editor.isActive('link') ? ((editor.getAttributes('link').title as string | null | undefined) ?? null) : null
   const range = empty && href ? getMarkRange($from, linkType) : null
-  useLinkRequest.setState({ request: { editor, from: range?.from ?? from, to: range?.to ?? to, href } })
+  useLinkRequest.setState({ request: { editor, from: range?.from ?? from, to: range?.to ?? to, href, title } })
   // The popup shows on its own for a cursor in a link; this shows it anywhere
   // else, in place of the selection and table menus it would cover.
   editor.view.dispatch(state.tr.setMeta('linkMenu', 'show').setMeta('selectionMenu', 'hide').setMeta('tableMenu', 'hide'))

@@ -2,31 +2,7 @@ import { FileText, Loader2, Search, TextSearch } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { isModKey, modLabel } from '../shortcuts'
 import { allNotes, searchNoteText, useApp, type NoteEntry, type TextHit } from '../state'
-
-const MAX_NAME_MATCHES = 50
-const displayName = (name: string) => name.replace(/\.(md|markdown)$/i, '')
-
-/** Notes whose folder path and name contain every word of the query; name matches first. */
-function matchNames(notes: NoteEntry[], query: string): NoteEntry[] {
-  const q = query.trim().toLowerCase()
-  if (!q) return []
-  const words = q.split(/\s+/)
-  const scored: { entry: NoteEntry; score: number }[] = []
-  for (const entry of notes) {
-    const name = displayName(entry.item.name).toLowerCase()
-    const full = [...entry.path, name].join('/').toLowerCase()
-    if (!words.every((w) => full.includes(w))) continue
-    scored.push({ entry, score: name.startsWith(q) ? 0 : name.includes(q) ? 1 : 2 })
-  }
-  // Array sort is stable, so ties keep sidebar order.
-  return scored.sort((a, b) => a.score - b.score).slice(0, MAX_NAME_MATCHES).map((s) => s.entry)
-}
-
-/** The most recently modified notes: the dropdown's suggestions before anything is typed. */
-function recentNotes(notes: NoteEntry[]): NoteEntry[] {
-  const time = (e: NoteEntry) => (e.item.modifiedTime ? Date.parse(e.item.modifiedTime) : 0)
-  return [...notes].sort((a, b) => time(b) - time(a)).slice(0, MAX_NAME_MATCHES)
-}
+import { displayName, matchNames, recentNotes } from './noteMatch'
 
 type TextSearchState =
   | { status: 'loading'; query: string }
@@ -36,7 +12,7 @@ type TextSearchState =
 const optionClass = (active: boolean) =>
   `flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left ${active ? 'bg-neutral-100 dark:bg-neutral-800' : ''}`
 
-function NoteLabel({ entry }: { entry: NoteEntry }) {
+export function NoteLabel({ entry }: { entry: NoteEntry }) {
   return (
     <span className="min-w-0">
       <span className="block truncate">{displayName(entry.item.name)}</span>

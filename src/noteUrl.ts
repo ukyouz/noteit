@@ -30,6 +30,12 @@ function hashFor(names: string[]): string {
   return '#/' + names.map((n, i) => encodeURIComponent(i === names.length - 1 ? n.replace(NOTE_EXT, '') : n)).join('/')
 }
 
+/** The app's address for a note, to open it in a new tab; null if it isn't in the loaded tree. */
+export function noteAddress(id: string): string | null {
+  const names = pathOf(id)
+  return names ? location.pathname + location.search + hashFor(names) : null
+}
+
 function parseHash(hash: string): string[] {
   return hash
     .replace(/^#\/?/, '')
