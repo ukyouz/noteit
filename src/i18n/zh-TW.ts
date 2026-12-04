@@ -213,6 +213,7 @@ const zhTW: Record<string, string> = {
   "At the top, sliding away as you scroll a note.": "位於頂部，捲動筆記時會滑開隱藏。",
   "Always at the top.": "固定在頂部。",
   "Always at the bottom.": "固定在底部。",
+  "Interface": "介面",
   "Keep deleted notes": "保留已刪除的筆記",
   "{n} days": "{n} 天",
   "Always": "永久",

@@ -213,6 +213,7 @@ const ja: Record<string, string> = {
   "At the top, sliding away as you scroll a note.": "上部に表示し、ノートをスクロールすると隠れます。",
   "Always at the top.": "常に上部に表示します。",
   "Always at the bottom.": "常に下部に表示します。",
+  "Interface": "インターフェース",
   "Keep deleted notes": "削除したノートの保管期間",
   "{n} days": "{n} 日",
   "Always": "無期限",
