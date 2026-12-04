@@ -241,6 +241,19 @@ const versions = new Map<string, string>()
 // Notes opened this session, so switching back to one shows it instantly. Kept
 // up to date by saves; refreshed from storage in the background on open.
 const noteCache = new Map<string, LoadedNote>()
+
+/** Folder listings in flight, so a second ask for the same folder waits on the first. */
+const folderLoads = new Map<string, Promise<void>>()
+
+/**
+ * Load a folder's contents unless they're loaded or being loaded already.
+ * (loadFolder itself always lists again, for after a change.)
+ */
+export function loadFolderOnce(id: string): Promise<void> {
+  const inFlight = folderLoads.get(id)
+  if (inFlight) return inFlight
+  return useApp.getState().children[id] ? Promise.resolve() : useApp.getState().loadFolder(id)
+}
 // Saves queued or running, per note id.
 const savingIds = new Map<string, number>()
 const bump = (id: string, by: number) => {
@@ -601,35 +614,41 @@ export const useApp = create<State>((set, get) => ({
     purgeOldTrash(get().store, folder.id)
   },
 
-  async loadFolder(id) {
-    try {
-      let items: DriveItem[]
+  loadFolder(id) {
+    const load = (async () => {
       try {
-        items = await get().store.listChildren(id)
-        void offline.keepFolder(id, items)
+        let items: DriveItem[]
+        try {
+          items = await get().store.listChildren(id)
+          void offline.keepFolder(id, items)
+        } catch (e) {
+          // Offline: the list as last seen on this device.
+          const kept = isOffline(e) ? await offline.keptFolder(id) : undefined
+          if (!kept) throw e
+          items = kept
+        }
+        // Folders starting with "." (like .noteit) hold the app's own files.
+        items = items.filter((i) => !(i.isFolder && i.name.startsWith('.')))
+        // The root's attachments folder holds uploads, not notes.
+        if (id === get().folder?.id) items = items.filter((i) => !(i.isFolder && i.name === ATTACHMENTS_DIR))
+        set((s) => ({
+          children: { ...s.children, [id]: items },
+          parentOf: { ...s.parentOf, ...Object.fromEntries(items.map((i) => [i.id, id])) },
+        }))
       } catch (e) {
-        // Offline: the list as last seen on this device.
-        const kept = isOffline(e) ? await offline.keptFolder(id) : undefined
-        if (!kept) throw e
-        items = kept
+        set({ error: message(e) })
       }
-      // Folders starting with "." (like .noteit) hold the app's own files.
-      items = items.filter((i) => !(i.isFolder && i.name.startsWith('.')))
-      // The root's attachments folder holds uploads, not notes.
-      if (id === get().folder?.id) items = items.filter((i) => !(i.isFolder && i.name === ATTACHMENTS_DIR))
-      set((s) => ({
-        children: { ...s.children, [id]: items },
-        parentOf: { ...s.parentOf, ...Object.fromEntries(items.map((i) => [i.id, id])) },
-      }))
-    } catch (e) {
-      set({ error: message(e) })
-    }
+    })().finally(() => {
+      if (folderLoads.get(id) === load) folderLoads.delete(id)
+    })
+    folderLoads.set(id, load)
+    return load
   },
 
   toggleFolder(id) {
     const open = !get().expanded[id]
     set((s) => ({ expanded: { ...s.expanded, [id]: open } }))
-    if (open && !get().children[id]) void get().loadFolder(id)
+    if (open) void loadFolderOnce(id)
   },
 
   loadAllFolders() {
@@ -650,7 +669,7 @@ export const useApp = create<State>((set, get) => ({
         if (missing.length === 0) return
         for (const id of missing) tried.add(id)
         for (let i = 0; i < missing.length; i += LOAD_BATCH) {
-          await Promise.all(missing.slice(i, i + LOAD_BATCH).map((id) => get().loadFolder(id)))
+          await Promise.all(missing.slice(i, i + LOAD_BATCH).map((id) => loadFolderOnce(id)))
         }
       }
     })().finally(() => {
@@ -706,6 +725,16 @@ export const useApp = create<State>((set, get) => ({
       realId = await resolveId(item.id)
       // A save in flight means the cached copy is the newest there is.
       if (cached && savingIds.has(realId)) return
+      // Opened before: download it again only if it changed since.
+      const { store } = get()
+      if (cached && store.readNoteMeta) {
+        try {
+          if ((await store.readNoteMeta(realId)).version === cached.version) return
+        } catch (e) {
+          if (isOffline(e)) return // The copy held is all there is.
+          throw e
+        }
+      }
       const note = await readStored({ ...item, id: realId }, early)
       if (!isCurrent(realId)) return
       const shown = get().note
@@ -935,7 +964,12 @@ export const useApp = create<State>((set, get) => ({
           // Only the app writes a tag note's list of notes, so a conflict on
           // one is merged here: these edits, with the list as stored.
           if (!(e instanceof ConflictError) || tagOfItem(id, get()) === null) throw e
-          const remote = await get().store.readNote({ id, name: '', isFolder: false })
+          // The check that found the conflict read the stored version: only its text is needed.
+          const { store } = get()
+          const remote =
+            e.remoteVersion !== undefined && store.readNoteText
+              ? { markdown: await store.readNoteText(id), version: e.remoteVersion }
+              : await store.readNote({ id, name: '', isFolder: false })
           const notes = readNoteIds(splitFrontmatter(remote.markdown).front)
           const merge = (front: string) => setEntries(front, { notes })
           text = withFront(text, merge)
@@ -1354,7 +1388,9 @@ export async function notesContaining(
   for (let i = 0; i < candidates.length; i += READ_BATCH) {
     await Promise.all(
       candidates.slice(i, i + READ_BATCH).map(async (n, j) => {
-        const markdown = noteCache.get(n.item.id)?.markdown ?? (await store.readNote(n.item)).markdown
+        const markdown =
+          noteCache.get(n.item.id)?.markdown ??
+          (store.readNoteText ? await store.readNoteText(n.item.id) : (await store.readNote(n.item)).markdown)
         if (markdown.toLowerCase().includes(q)) found[i + j] = { ...n, markdown }
       }),
     )
@@ -1474,11 +1510,12 @@ async function uploadKept(root: string, e: offline.OutboxEntry): Promise<boolean
  * its text in view mode, the editor's frontmatter while editing. Resolves
  * whether anything changed; throws when the write fails (offline included).
  */
-export function patchFront(id: string, change: (front: string) => string): Promise<boolean> {
+export function patchFront(id: string, change: (front: string) => string, read?: LoadedNote): Promise<boolean> {
   const run = async () => {
     const { store } = useApp.getState()
     for (let attempt = 0; ; attempt++) {
-      const note = await store.readNote({ id, name: '', isFolder: false })
+      // A copy just read by the caller serves the first try; a conflict reads again.
+      const note = attempt === 0 && read ? read : await store.readNote({ id, name: '', isFolder: false })
       const next = withFront(note.markdown, change)
       if (next === note.markdown) return false
       let res: SaveResult

@@ -27,6 +27,7 @@ import {
   findTagNote,
   flushOutbox,
   inTree,
+  loadFolderOnce,
   onPathsChanged,
   patchFront,
   readNoteCached,
@@ -229,17 +230,23 @@ async function apply(batch: JournalEntry[]) {
   const first = batch[0]
   if (first.kind === 'sync') return applySync(first.tag, [...new Set(batch.map((e) => e.noteId))])
   // The note may be gone; nothing to change then.
-  if (!inTree(first.noteId, useApp.getState()) && !(await readIfLive(first.noteId))) return
+  // Not in the loaded folders: read it by id (null if gone), and patch that copy.
+  let read: LoadedNote | undefined
+  if (!inTree(first.noteId, useApp.getState())) {
+    const live = await readIfLive(first.noteId)
+    if (!live) return
+    read = live
+  }
   if (first.kind === 'renameTag') {
     await patchFront(first.noteId, (f) => {
       const tags = readTags(f)
       if (!tags.some((t) => sameTag(t, first.from))) return f
       return setEntries(f, { tags: tags.map((t) => (sameTag(t, first.from) ? first.to : t)), tag: null })
-    })
+    }, read)
   } else if (first.kind === 'renameField') {
-    await patchFront(first.noteId, (f) => renameEntry(f, first.from, first.to))
+    await patchFront(first.noteId, (f) => renameEntry(f, first.from, first.to), read)
   } else {
-    await patchFront(first.noteId, (f) => setEntries(f, { [first.field]: null }))
+    await patchFront(first.noteId, (f) => setEntries(f, { [first.field]: null }), read)
   }
 }
 
@@ -286,9 +293,9 @@ async function loadTagsFolder() {
   const app = useApp.getState()
   const r = app.folder?.id
   if (!r) return
-  if (!useApp.getState().children[r]) await app.loadFolder(r)
+  await loadFolderOnce(r)
   const walk = async (id: string): Promise<void> => {
-    if (!useApp.getState().children[id]) await app.loadFolder(id)
+    await loadFolderOnce(id)
     const folders = (useApp.getState().children[id] ?? []).filter((i) => i.isFolder)
     await Promise.all(folders.map((f) => walk(f.id)))
   }
@@ -321,7 +328,7 @@ export function ensureTagNote(tag: string): Promise<DriveItem> {
       const folder = existing ?? (await app.store.createFolder(folderId, name))
       if (!existing) await useApp.getState().loadFolder(folderId)
       folderId = folder.id
-      if (!useApp.getState().children[folderId]) await useApp.getState().loadFolder(folderId)
+      await loadFolderOnce(folderId)
     }
     const leaf = parts[parts.length - 1]
     const { item } = await app.store.createNote(folderId, `${leaf}.md`, `---\nfields: {}\n---\n\n# ${leaf}\n`)

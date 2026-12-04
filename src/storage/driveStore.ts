@@ -218,6 +218,15 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
 
     readNoteParts,
 
+    async readNoteText(id) {
+      return (await request(`${API}/files/${id}?alt=media`)).text()
+    },
+
+    async readNoteMeta(id) {
+      const m = await getMeta(id)
+      return { id: m.id, name: m.name, version: contentVersion(m), modifiedTime: m.modifiedTime }
+    },
+
     async readLiveNote(rootId, id) {
       const [meta, markdown] = await Promise.all([
         liveMeta(rootId, id),
@@ -241,7 +250,7 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
     async saveNote(id, markdown, baseVersion, force = false): Promise<SaveResult> {
       if (!force) {
         const meta = await getMeta(id)
-        if (contentVersion(meta) !== baseVersion) throw new ConflictError(meta.modifiedTime)
+        if (contentVersion(meta) !== baseVersion) throw new ConflictError(meta.modifiedTime, contentVersion(meta))
       }
       const res = await request(
         `${UPLOAD}/files/${id}?uploadType=media&fields=headRevisionId,md5Checksum,modifiedTime`,

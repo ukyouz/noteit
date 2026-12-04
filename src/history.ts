@@ -25,17 +25,32 @@ type History = {
   restore: () => Promise<void>
 }
 
+// Kept between openings this visit: a revision's text never changes, and a
+// note's list of versions only changes when it's saved (its version changes).
+const textCache = new Map<string, string>()
+const listCache = new Map<string, { version: string; revisions: Revision[] }>()
+
 export const useHistory = create<History>((set, get) => {
   /** Read the shown version and the one before it (for the diff), if not read yet. */
   const loadShown = async () => {
     const { noteId, revisions, index } = get()
     const store = useApp.getState().store
     if (!noteId || !store.readRevision) return
+    // Known already: read earlier, or the newest version, which is the open note's own text.
+    const note = useApp.getState().note
+    const known: Record<string, string> = {}
+    for (const r of [revisions[index], revisions[index - 1]]) {
+      if (!r || get().texts[r.id] !== undefined) continue
+      const text = textCache.get(r.id) ?? (note?.id === noteId && r.id === note.version ? note.markdown : undefined)
+      if (text !== undefined) known[r.id] = text
+    }
+    if (Object.keys(known).length) set((s) => ({ texts: { ...s.texts, ...known } }))
     const wanted = [revisions[index], revisions[index - 1]].filter((r) => r && get().texts[r.id] === undefined)
     if (!wanted.length) return
     set({ loading: true, error: null })
     try {
       const read = await Promise.all(wanted.map(async (r) => [r.id, await store.readRevision!(noteId, r.id)] as const))
+      for (const [id, text] of read) textCache.set(id, text)
       if (get().noteId !== noteId) return
       set((s) => ({ texts: { ...s.texts, ...Object.fromEntries(read) } }))
     } catch (e) {
@@ -59,7 +74,11 @@ export const useHistory = create<History>((set, get) => {
       if (!store.listRevisions) return
       set({ noteId, revisions: [], index: 0, texts: {}, loading: true, error: null })
       try {
-        const revisions = await store.listRevisions(noteId)
+        const version = useApp.getState().note?.id === noteId ? useApp.getState().note?.version : undefined
+        const listed = listCache.get(noteId)
+        const revisions =
+          version && listed?.version === version ? listed.revisions : await store.listRevisions(noteId)
+        if (version) listCache.set(noteId, { version, revisions })
         if (get().noteId !== noteId) return
         set({ revisions, index: Math.max(0, revisions.length - 1) })
       } catch (e) {

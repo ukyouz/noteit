@@ -33,10 +33,13 @@ export type CreatedNote = { item: DriveItem; version: string }
 
 export class ConflictError extends Error {
   remoteModifiedTime?: string
-  constructor(remoteModifiedTime?: string) {
+  /** The stored note's version, when the check that found the conflict read it. */
+  remoteVersion?: string
+  constructor(remoteModifiedTime?: string, remoteVersion?: string) {
     super('This note changed on another device.')
     this.name = 'ConflictError'
     this.remoteModifiedTime = remoteModifiedTime
+    this.remoteVersion = remoteVersion
   }
 }
 
@@ -57,6 +60,10 @@ export interface NoteStore {
    * workspace's .trash, found by its id alone (no folder listing).
    */
   readLiveNote?(rootId: string, id: string): Promise<LoadedNote | null>
+  /** Optional: only the note's text (one request), for reads that don't save. */
+  readNoteText?(id: string): Promise<string>
+  /** Optional: only the note's details, to see whether a copy already held is current. */
+  readNoteMeta?(id: string): Promise<Omit<LoadedNote, 'markdown'>>
   /** Optional: whether the note still exists (not deleted, not directly in .trash), by its id alone. */
   isLive?(rootId: string, id: string): Promise<boolean>
   /**

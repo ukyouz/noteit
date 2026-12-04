@@ -1,4 +1,4 @@
-import { useApp } from './state'
+import { loadFolderOnce, useApp } from './state'
 import type { DriveItem } from './storage/types'
 
 /*
@@ -56,7 +56,7 @@ async function findByPath(names: string[]): Promise<DriveItem | null> {
   if (!app.folder || !names.length) return null
   let folderId = app.folder.id
   const listOf = async (id: string) => {
-    if (!useApp.getState().children[id]) await useApp.getState().loadFolder(id)
+    await loadFolderOnce(id)
     return useApp.getState().children[id] ?? []
   }
   for (const name of names.slice(0, -1)) {
