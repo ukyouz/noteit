@@ -6,7 +6,7 @@ import { useApp } from '../state'
 import { formatTime as format } from '../formatTime'
 
 const barButton =
-  'flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-sm text-neutral-600 hover:bg-neutral-100 disabled:opacity-40 disabled:hover:bg-transparent dark:text-neutral-400 dark:hover:bg-neutral-800'
+  'flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-sm text-amber-900 hover:bg-amber-100 disabled:opacity-40 disabled:hover:bg-transparent dark:text-amber-200 dark:hover:bg-amber-900/50'
 
 /** Opens the open note's history; only where the store keeps past versions, and not while editing. */
 export function HistoryToggle({ noteId, className }: { noteId: string; className: string }) {
@@ -49,10 +49,22 @@ export function RevisionBar() {
       className="flex items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 dark:border-amber-900 dark:bg-amber-950/40"
     >
       <HistoryIcon size={16} className="shrink-0 text-amber-700 dark:text-amber-400" />
-      <button type="button" className={barButton} onClick={() => step(-1)} disabled={index <= 0} title="Older version (←)">
-        <ChevronLeft size={16} />
-        Prev
-      </button>
+      <div className="flex shrink-0 items-center">
+        <button type="button" className={barButton} onClick={() => step(-1)} disabled={index <= 0} title="Older version (←)">
+          <ChevronLeft size={16} />
+          Prev
+        </button>
+        <button
+          type="button"
+          className={barButton}
+          onClick={() => step(1)}
+          disabled={index >= revisions.length - 1}
+          title="Newer version (→)"
+        >
+          Next
+          <ChevronRight size={16} />
+        </button>
+      </div>
       <span className="min-w-0 truncate text-sm text-neutral-800 dark:text-neutral-200" aria-live="polite">
         {revisions.length === 0 ? (
           loading ? 'Loading versions…' : 'No earlier versions'
@@ -64,16 +76,6 @@ export function RevisionBar() {
           </>
         )}
       </span>
-      <button
-        type="button"
-        className={barButton}
-        onClick={() => step(1)}
-        disabled={index >= revisions.length - 1}
-        title="Newer version (→)"
-      >
-        Next
-        <ChevronRight size={16} />
-      </button>
       {loading && <Loader2 size={14} className="animate-spin text-neutral-400" />}
       <span className="mr-auto" />
       <button
