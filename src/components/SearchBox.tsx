@@ -26,12 +26,14 @@ export function NoteLabel({ entry }: { entry: NoteEntry }) {
 /**
  * The top bar's note search: a dropdown of notes whose name or folder matches
  * as you type, and a full-text search over note contents on request.
+ * Collapsed to an icon until asked for (click or Cmd/Ctrl+P).
  */
 export function SearchBox() {
   const children = useApp((s) => s.children)
   const folder = useApp((s) => s.folder)
   const [text, setText] = useState('')
   const [open, setOpen] = useState(false)
+  const [expanded, setExpanded] = useState(false)
   const [active, setActive] = useState(0)
   const [loadingFolders, setLoadingFolders] = useState(false)
   // Full-text results; cleared when the query changes, which goes back to name matches.
@@ -55,6 +57,19 @@ export function SearchBox() {
 
   const close = () => setOpen(false)
 
+  const collapse = () => {
+    searchRun.current++
+    setText('')
+    setTextSearch(null)
+    setOpen(false)
+    setExpanded(false)
+  }
+
+  // Focus the input once it mounts after expanding.
+  useEffect(() => {
+    if (expanded) input.current?.focus()
+  }, [expanded])
+
   useEffect(() => {
     if (!open) return
     const onDown = (e: MouseEvent) => {
@@ -70,6 +85,7 @@ export function SearchBox() {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (!isModKey(e, 'p')) return
       e.preventDefault()
+      setExpanded(true)
       input.current?.focus()
       input.current?.select()
     }
@@ -82,10 +98,7 @@ export function SearchBox() {
   }, [active, open])
 
   const openEntry = ({ item }: NoteEntry) => {
-    searchRun.current++
-    setText('')
-    setTextSearch(null)
-    setOpen(false)
+    collapse()
     input.current?.blur()
     const app = useApp.getState()
     app.revealItem(item.id)
@@ -140,8 +153,8 @@ export function SearchBox() {
       e.preventDefault()
       if (showList) close()
       else {
-        setText('')
-        setTextSearch(null)
+        collapse()
+        input.current?.blur()
       }
     }
   }
@@ -160,9 +173,20 @@ export function SearchBox() {
   )
 
   return (
-    <div ref={box} className="relative z-30 ml-2 max-w-md flex-1">
-      <label className="flex items-center gap-2 rounded-md bg-neutral-100 px-2.5 py-1 text-sm dark:bg-neutral-900">
-        <Search size={15} className="text-neutral-400" />
+    <div ref={box} className="relative z-30 -ml-1 max-w-md flex-1">
+      {/* Collapsed, the box is just its icon; expanding slides the input out to the right. */}
+      <label
+        title={expanded ? undefined : `Search notes (${modLabel}P)`}
+        className={`flex items-center gap-2 overflow-hidden rounded-md px-2.5 py-1 text-sm transition-[width,background-color] duration-200 ease-out ${
+          expanded
+            ? 'w-full bg-neutral-100 dark:bg-neutral-900'
+            : 'w-[35px] cursor-pointer hover:bg-neutral-100 dark:hover:bg-neutral-900'
+        }`}
+      >
+        <Search
+          size={15}
+          className={`shrink-0 transition-colors ${expanded ? 'text-neutral-400' : 'text-neutral-600 dark:text-neutral-300'}`}
+        />
         <input
           ref={input}
           value={text}
@@ -174,9 +198,14 @@ export function SearchBox() {
             setOpen(true)
           }}
           onFocus={() => {
+            setExpanded(true)
             loadEverything()
             setActive(0)
             setOpen(true)
+          }}
+          // Fold back to the icon when focus leaves an empty box.
+          onBlur={(e) => {
+            if (!e.currentTarget.value.trim()) collapse()
           }}
           // Reopen after Escape or picking a note while focus stayed in the box.
           onClick={() => setOpen(true)}
@@ -189,7 +218,7 @@ export function SearchBox() {
           aria-expanded={showList}
           aria-controls={listId}
           aria-activedescendant={showList && optionCount > 0 ? `${listId}-${activeIndex}` : undefined}
-          className="w-full bg-transparent outline-none placeholder:text-neutral-400"
+          className={`w-full min-w-0 bg-transparent outline-none placeholder:text-neutral-400 ${expanded ? '' : 'cursor-pointer'}`}
         />
       </label>
       {showList && (
