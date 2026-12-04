@@ -499,13 +499,9 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
           </aside>
         )}
         <div ref={content} className={`relative col-start-2 flex min-w-0 flex-col bg-white shadow-sm dark:bg-neutral-900 py-8 pr-4 md:pr-10 md:pl-14 ${editing ? 'pl-14' : 'pl-4'}`}>
-          {/* The bars (3px wide, 44–47px left of the text) sit as far left of block
-              style's drag grip dots (19–25px) as the dots sit from the text, and
-              at the same spot in toolbar style so switching styles doesn't move
-              them. The 56px left padding leaves room for both; below medium width
-              view mode, which has neither, uses the room for the text. */}
+          {/* The bars sit on the note's left edge, clear of the drag grip dots. */}
           {editing && !raw && editor && (
-            <ChangeGutter editor={editor} container={content} offset={47} />
+            <ChangeGutter editor={editor} container={content} />
           )}
           {raw && (
             <textarea
