@@ -8,8 +8,8 @@ export const googleConfig = {
     'https://www.googleapis.com/auth/drive.file',
 }
 
-/** No client ID configured: run against the in-memory demo store. */
-export const isDemoMode = !googleConfig.clientId
+/** A Google client ID is configured, so "Sign in with Google" is offered. */
+export const hasGoogle = !!googleConfig.clientId
 
 const scriptCache = new Map<string, Promise<void>>()
 

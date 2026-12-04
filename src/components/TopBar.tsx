@@ -14,17 +14,18 @@ import {
   PanelTop,
   Moon,
   NotebookPen,
+  PenLine,
   Settings,
   Sun,
   UserRoundCog,
   type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useRef, useState, type RefObject } from 'react'
-import type { Account } from '../google/account'
-import { isDemoMode } from '../google/config'
+import type { Account } from '../account'
+import { cloudSources, isCloud, isDemoMode, providers } from '../cloud'
+import { ServiceIcon } from './ServiceIcons'
 import { supportsLocalFolders } from '../localFolder'
 import { TRASH_DAYS_CHOICES, useSettings, type EditorStyle, type TrashDays } from '../settings'
-import { NewNotesFolderForm } from './Welcome'
 import { useApp } from '../state'
 import { SearchBox } from './SearchBox'
 import { useTheme, type Theme } from '../theme'
@@ -73,7 +74,7 @@ function SyncStatus() {
   const autoSave = useSettings((s) => s.autoSave)
   const { icon: Icon, label, className } = syncLook[sync]
   const source = useApp((s) => s.source)
-  const where = source === 'demo' ? 'in this demo' : source === 'local' ? 'to this computer' : 'to Google Drive'
+  const where = isCloud(source) ? `to ${providers[source].label}` : source === 'local' ? 'to this computer' : 'in this demo'
   let title = syncLook[sync].title
   if (sync === 'saved') title = `${title} ${where}`
   else if (sync === 'unsaved') title = autoSave ? `${title}. They’ll save in a moment.` : `${title}. Press ${saveKey} or click Save.`
@@ -242,7 +243,7 @@ function SettingsMenu() {
                 ? "In the workspace's .trash folder, never removed automatically."
                 : source === 'local'
                   ? "In the workspace's .trash folder, then deleted for good. Checked when the workspace opens."
-                  : "In the workspace's .trash folder, then to Google Drive's trash. Checked when the workspace opens."}
+                  : `In the workspace's .trash folder, then to ${isCloud(source) ? providers[source].ownTrash : 'the trash'}. Checked when the workspace opens.`}
             </p>
           </div>
         </div>
@@ -315,9 +316,13 @@ function AccountMenu() {
   const account = useApp((s) => s.account)
   const chooseFolder = useApp((s) => s.chooseFolder)
   const switchAccount = useApp((s) => s.switchAccount)
+  const switchCloud = useApp((s) => s.switchCloud)
+  const renameWorkspace = useApp((s) => s.renameWorkspace)
+  const newWorkspace = useApp((s) => s.newWorkspace)
   const signOut = useApp((s) => s.signOut)
   const [open, setOpen] = useState(false)
-  const [creating, setCreating] = useState(false)
+  /** An inline form in the menu: the open workspace's new name. */
+  const [form, setForm] = useState<'rename' | null>(null)
   const ref = useRef<HTMLDivElement>(null)
   useDismiss(ref, open, () => setOpen(false))
 
@@ -326,6 +331,7 @@ function AccountMenu() {
     setOpen(false)
     void action()
   }
+  const cloud = isCloud(source)
 
   return (
     <div className="relative" ref={ref}>
@@ -333,14 +339,14 @@ function AccountMenu() {
         type="button"
         onClick={() => {
           setOpen(!open)
-          setCreating(false)
+          setForm(null)
         }}
         className="flex rounded-full"
-        aria-label={source === 'drive' ? 'Account menu' : 'Workspace menu'}
+        aria-label={cloud ? 'Account menu' : 'Workspace menu'}
         aria-expanded={open}
-        title={source === 'local' ? folder?.name : account?.email}
+        title={cloud ? account?.email : folder?.name}
       >
-        {source === 'drive' ? (
+        {cloud ? (
           <Avatar account={account} />
         ) : (
           <span className="flex size-7 items-center justify-center rounded-full bg-teal-100 text-teal-700 dark:bg-teal-950 dark:text-teal-300">
@@ -348,7 +354,7 @@ function AccountMenu() {
           </span>
         )}
       </button>
-      {open && source !== 'drive' && (
+      {open && !cloud && (
         <div className={`${popup} w-64`}>
           {source === 'local' && (
             <div className="border-b border-neutral-200 px-2 pt-1.5 pb-2.5 dark:border-neutral-800">
@@ -362,53 +368,107 @@ function AccountMenu() {
                 <FolderSync size={15} /> {source === 'local' ? 'Open another folder' : 'Open a folder on this computer'}
               </button>
             )}
-            {source === 'local' && (
-              <button type="button" className={item} onClick={run(closeLocalFolder)}>
-                <LogOut size={15} /> {isDemoMode ? 'Back to the demo' : 'Use Google Drive'}
-              </button>
-            )}
+            {source === 'local' &&
+              (isDemoMode ? (
+                <button type="button" className={item} onClick={run(closeLocalFolder)}>
+                  <LogOut size={15} /> Back to the demo
+                </button>
+              ) : (
+                cloudSources.map((c) => (
+                  <button key={c} type="button" className={item} onClick={run(() => switchCloud(c))}>
+                    <ServiceIcon source={c} size={15} /> Use {providers[c].label}
+                  </button>
+                ))
+              ))}
           </div>
         </div>
       )}
-      {open && source === 'drive' && (
+      {open && cloud && (
         <div className={`${popup} w-64`}>
           {account && (
-            <div className="flex items-center gap-2.5 border-b border-neutral-200 px-2 pt-1.5 pb-2.5 dark:border-neutral-800">
+            <div className="flex items-center gap-2.5 px-2 pt-1.5 pb-1.5">
               <Avatar account={account} size={32} />
               <div className="min-w-0">
                 <p className="truncate font-medium">{account.name}</p>
-                <p className="truncate text-xs text-neutral-500">{account.email}</p>
+                <p className="flex items-center gap-1 truncate text-xs text-neutral-500">
+                  <ServiceIcon source={source} size={11} /> {account.email}
+                </p>
               </div>
             </div>
           )}
-          <div className="pt-1">
+          <div className="border-b border-neutral-200 py-1 dark:border-neutral-800">
             <button type="button" className={item} onClick={run(switchAccount)}>
               <UserRoundCog size={15} /> Switch account
             </button>
+            <button type="button" className={item} onClick={run(signOut)}>
+              <LogOut size={15} /> Sign out
+            </button>
+          </div>
+          <div className="pt-1">
+            {form === 'rename' && folder ? (
+              <div className="px-2 py-1">
+                <RenameWorkspaceForm
+                  current={folder.name}
+                  onDone={(name) => {
+                    setOpen(false)
+                    if (name) void renameWorkspace(name)
+                  }}
+                />
+              </div>
+            ) : (
+              folder && (
+                <button type="button" className={item} onClick={() => setForm('rename')}>
+                  <PenLine size={15} /> Rename workspace
+                </button>
+              )
+            )}
             <button type="button" className={item} onClick={run(chooseFolder)}>
               <FolderSync size={15} /> Change workspace
             </button>
-            {creating ? (
-              <div className="px-2 py-1">
-                <NewNotesFolderForm autoFocus onDone={() => setOpen(false)} />
-              </div>
-            ) : (
-              <button type="button" className={item} onClick={() => setCreating(true)}>
-                <FolderPlus size={15} /> New workspace
-              </button>
-            )}
+            <button type="button" className={item} onClick={run(newWorkspace)}>
+              <FolderPlus size={15} /> New workspace
+            </button>
             {supportsLocalFolders && (
               <button type="button" className={item} onClick={run(openLocalFolder)}>
                 <HardDrive size={15} /> Open a folder on this computer
               </button>
             )}
-            <button type="button" className={item} onClick={run(signOut)}>
-              <LogOut size={15} /> Sign out
-            </button>
           </div>
         </div>
       )}
     </div>
+  )
+}
+
+/** The open workspace's name, to edit; Escape or an unchanged name leaves it. */
+function RenameWorkspaceForm({ current, onDone }: { current: string; onDone: (name: string | null) => void }) {
+  const [name, setName] = useState(current)
+  const trimmed = name.trim()
+  return (
+    <form
+      className="flex items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault()
+        onDone(trimmed && trimmed !== current ? trimmed : null)
+      }}
+    >
+      <input
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => e.key === 'Escape' && onDone(null)}
+        onFocus={(e) => e.target.select()}
+        autoFocus
+        aria-label="Workspace name"
+        className="min-w-0 flex-1 rounded-md border border-neutral-300 bg-transparent px-2 py-1.5 text-sm outline-none focus:border-teal-500 dark:border-neutral-700"
+      />
+      <button
+        type="submit"
+        disabled={!trimmed}
+        className="shrink-0 rounded-md border border-neutral-300 px-3 py-1.5 text-sm font-medium hover:bg-neutral-100 disabled:opacity-50 dark:border-neutral-700 dark:hover:bg-neutral-800"
+      >
+        Rename
+      </button>
+    </form>
   )
 }
 

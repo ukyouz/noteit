@@ -1,18 +1,13 @@
 import { create } from 'zustand'
-import { fetchAccount, type Account } from './google/account'
-import {
-  getToken,
-  hasValidToken,
-  initAuth,
-  requestToken,
-  SignInCancelled,
-  signOut as gisSignOut,
-} from './google/auth'
-import { isDemoMode } from './google/config'
+import type { Account } from './account'
+import { isCloud, isDemoMode, lastCloud, providers, rememberCloud, type CloudSource } from './cloud'
+import { finishSignIn, isSignInReturn } from './dropbox/auth'
+import { hasDropbox } from './dropbox/config'
+import { initAuth, SignInCancelled } from './google/auth'
+import { hasGoogle } from './google/config'
 import { pickFolder, type PickedFolder } from './google/picker'
 import { useSettings } from './settings'
 import { createDemoStore, DEMO_ROOT } from './storage/demoStore'
-import { createDriveStore } from './storage/driveStore'
 import { openLocalStore } from './storage/localStore'
 import { hasPermission, pickLocalFolder } from './localFolder'
 import { ATTACHMENTS_DIR } from './attachmentPaths'
@@ -23,12 +18,14 @@ import * as offline from './offline'
 import { isOffline } from './offline'
 
 const FOLDER_KEY = 'noteit.folder'
-const folderKey = (email: string) => `${FOLDER_KEY}:${email}`
+/** Each account keeps its workspace; Google's key has no prefix, as before Dropbox. */
+const folderKey = (source: CloudSource, email: string) =>
+  source === 'googleDrive' ? `${FOLDER_KEY}:${email}` : `${FOLDER_KEY}:${source}:${email}`
 
 /** 'reconnect': a folder on this computer was open last time, and the browser wants a click to allow it again. */
 export type Mode = 'loading' | 'signedOut' | 'needsFolder' | 'reconnect' | 'ready'
-/** Where the workspace lives: Google Drive, a folder on this computer, or the in-memory demo. */
-export type Source = 'drive' | 'local' | 'demo'
+/** Where the workspace lives: a cloud service, a folder on this computer, or the in-memory demo. */
+export type Source = CloudSource | 'local' | 'demo'
 /** 'offline': the latest save is kept on this device until it can reach storage. */
 export type SaveStatus = 'idle' | 'unsaved' | 'saving' | 'saved' | 'offline' | 'error'
 
@@ -41,7 +38,7 @@ type State = {
   source: Source
   /** The folder on this computer waiting to be allowed again (mode 'reconnect'). */
   reconnectName: string | null
-  /** Signed-in Google account; null in demo mode or when signed out. */
+  /** Signed-in cloud account; null in demo mode, a local folder, or when signed out. */
   account: Account | null
   folder: PickedFolder | null
   /** Loaded folder contents, keyed by folder id. Folders load when expanded. */
@@ -75,13 +72,26 @@ type State = {
   discardPrompt: { name: string } | null
 
   boot: () => Promise<void>
-  signIn: () => Promise<void>
+  /** Sign in to a cloud service and open that account's workspace. */
+  signIn: (source: CloudSource) => Promise<void>
   signOut: () => Promise<void>
-  /** Sign in with a different Google account; each account keeps its own folder. */
+  /** Sign in with a different account of the same service; each account keeps its own folder. */
   switchAccount: () => Promise<void>
+  /** Move to the other cloud service, signing in there if needed. */
+  switchCloud: (source: CloudSource) => Promise<void>
+  /** Google: its folder picker. Dropbox: the list of workspaces in the app folder. */
   chooseFolder: () => Promise<void>
-  /** Create a new folder at the top of My Drive and use it as the notes folder. */
+  /** The Dropbox workspace list is open. */
+  choosingWorkspace: boolean
+  closeWorkspaceChooser: () => void
+  /** Create a new folder at the top of My Drive (or Dropbox's app folder) and use it as the notes folder. */
   createNotesFolder: (name: string) => Promise<void>
+  /** Show the "choose your notes folder" screen, to pick or start another workspace. */
+  newWorkspace: () => Promise<void>
+  /** Leave that screen for the workspace still open behind it. */
+  backToWorkspace: () => void
+  /** Give the open cloud workspace's folder a new name. */
+  renameWorkspace: (name: string) => Promise<void>
   /** Pick a folder on this computer and open it as the workspace. */
   openLocalFolder: () => Promise<void>
   /** Allow the folder from last time again (mode 'reconnect') and open it. */
@@ -141,16 +151,16 @@ type State = {
 
 export type LeaveChoice = 'save' | 'discard' | 'cancel'
 
-function savedFolder(email: string): PickedFolder | null {
+function savedFolder(source: CloudSource, email: string): PickedFolder | null {
   try {
-    let raw = localStorage.getItem(folderKey(email))
-    // Folders saved before accounts were tracked belong to the first account seen.
+    let raw = localStorage.getItem(folderKey(source, email))
+    // Folders saved before accounts were tracked belong to the first Google account seen.
     const legacy = localStorage.getItem(FOLDER_KEY)
-    if (!raw && legacy) {
+    if (!raw && legacy && source === 'googleDrive') {
       raw = legacy
-      localStorage.setItem(folderKey(email), legacy)
+      localStorage.setItem(folderKey(source, email), legacy)
+      localStorage.removeItem(FOLDER_KEY)
     }
-    localStorage.removeItem(FOLDER_KEY)
     return raw ? (JSON.parse(raw) as PickedFolder) : null
   } catch {
     return null
@@ -340,8 +350,12 @@ const byFolderThenName = (a: DriveItem, b: DriveItem) =>
   Number(b.isFolder) - Number(a.isFolder) ||
   a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
 
-/** The Drive store, or the demo's when no Google client ID is configured. */
-const remoteStore = isDemoMode ? createDemoStore() : createDriveStore(getToken)
+/** The page's one startup, shared by every call to boot(). */
+let booting: Promise<void> | null = null
+
+/** Used when no cloud service is configured. */
+const demoStore = createDemoStore()
+const firstCloud = lastCloud()
 
 /** Open `handle` as the workspace, after what's pending in the current one is saved. */
 async function enterLocalFolder(handle: FileSystemDirectoryHandle) {
@@ -356,22 +370,42 @@ async function enterLocalFolder(handle: FileSystemDirectoryHandle) {
 // storage) without the folder picker, which tests can't drive.
 if (import.meta.env.DEV) (window as unknown as { __openLocal: typeof enterLocalFolder }).__openLocal = enterLocalFolder
 
-/** Start with Google Drive (or the demo), as when no local folder is open. */
-async function bootRemote() {
+/** Use a cloud service's store; its account isn't loaded yet. */
+function useCloud(source: CloudSource) {
+  useApp.setState({ ...emptyWorkspace, store: providers[source].store, source, account: null, reconnectName: null, mode: 'loading' })
+}
+
+/** Start with the cloud service used last (or the demo), as when no local folder is open. */
+async function bootRemote(source = lastCloud()) {
   const { setState, getState } = useApp
-  setState({ ...emptyWorkspace, store: remoteStore, source: isDemoMode ? 'demo' : 'drive', reconnectName: null, mode: 'loading' })
-  if (isDemoMode) {
-    setState({ folder: DEMO_ROOT, mode: 'ready' })
+  if (isDemoMode || !source) {
+    setState({ ...emptyWorkspace, store: demoStore, source: 'demo', reconnectName: null, folder: DEMO_ROOT, mode: 'ready' })
     await getState().loadFolder(DEMO_ROOT.id)
     return
   }
-  try {
-    await initAuth()
-  } catch (e) {
-    setState({ mode: 'signedOut', error: message(e) })
+  // Google's sign-in popup needs its script ready before the click.
+  const googleReady = hasGoogle ? initAuth() : Promise.resolve()
+  if (hasDropbox && isSignInReturn()) {
+    useCloud('dropbox')
+    try {
+      await finishSignIn()
+      rememberCloud('dropbox')
+      await enterAccount()
+    } catch (e) {
+      setState({ mode: 'signedOut', error: message(e) })
+    }
     return
   }
-  if (!hasValidToken()) setState({ mode: 'signedOut' })
+  useCloud(source)
+  try {
+    await googleReady
+  } catch (e) {
+    if (source === 'googleDrive') {
+      setState({ mode: 'signedOut', error: message(e) })
+      return
+    }
+  }
+  if (!providers[source].hasSession()) setState({ mode: 'signedOut' })
   else await enterAccount()
 }
 
@@ -379,8 +413,8 @@ export const useApp = create<State>((set, get) => ({
   mode: 'loading',
   error: null,
   notice: null,
-  store: remoteStore,
-  source: isDemoMode ? 'demo' : 'drive',
+  store: firstCloud ? providers[firstCloud].store : demoStore,
+  source: firstCloud ?? 'demo',
   reconnectName: null,
   account: null,
   folder: null,
@@ -400,22 +434,28 @@ export const useApp = create<State>((set, get) => ({
   pendingWrites: 0,
   offlineWrites: 0,
   conflict: null,
+  choosingWorkspace: false,
   unsavedPrompt: null,
   discardPrompt: null,
 
-  async boot() {
-    const kept = await offline.keptLocalFolder()
-    if (kept) {
-      try {
-        if (await hasPermission(kept.handle, false)) return await enterLocalFolder(kept.handle)
-        set({ mode: 'reconnect', reconnectName: kept.handle.name })
-        return
-      } catch (e) {
-        set({ error: message(e) })
-        await offline.forgetLocalFolder()
+  boot() {
+    // Once per page: React's StrictMode calls it twice in development, and a
+    // second run would race the first (Dropbox's one-time ?code= is spent by then).
+    booting ??= (async () => {
+      const kept = await offline.keptLocalFolder()
+      if (kept) {
+        try {
+          if (await hasPermission(kept.handle, false)) return await enterLocalFolder(kept.handle)
+          set({ mode: 'reconnect', reconnectName: kept.handle.name })
+          return
+        } catch (e) {
+          set({ error: message(e) })
+          await offline.forgetLocalFolder()
+        }
       }
-    }
-    await bootRemote()
+      await bootRemote()
+    })()
+    return booting
   },
 
   async openLocalFolder() {
@@ -446,9 +486,12 @@ export const useApp = create<State>((set, get) => ({
     await bootRemote()
   },
 
-  async signIn() {
+  async signIn(source) {
     try {
-      await requestToken()
+      // Dropbox leaves the page here and comes back through bootRemote.
+      rememberCloud(source)
+      await providers[source].signIn()
+      useCloud(source)
       await enterAccount()
     } catch (e) {
       if (!(e instanceof SignInCancelled)) set({ error: message(e) })
@@ -456,17 +499,19 @@ export const useApp = create<State>((set, get) => ({
   },
 
   async signOut() {
-    if (get().source !== 'drive' || !(await confirmLeave())) return
+    const { source } = get()
+    if (!isCloud(source) || !(await confirmLeave())) return
     await settlePendingSaves()
-    gisSignOut()
+    await providers[source].signOut()
     set({ ...emptyWorkspace, account: null, mode: 'signedOut' })
   },
 
   async switchAccount() {
-    if (get().source !== 'drive' || !(await confirmLeave())) return
+    const { source } = get()
+    if (!isCloud(source) || !(await confirmLeave())) return
     await settlePendingSaves()
     try {
-      await requestToken('select_account')
+      await providers[source].chooseAccount()
     } catch (e) {
       if (!(e instanceof SignInCancelled)) set({ error: message(e) })
       return
@@ -475,18 +520,37 @@ export const useApp = create<State>((set, get) => ({
     await enterAccount()
   },
 
+  async switchCloud(source) {
+    if (!(await confirmLeave())) return
+    await settlePendingSaves()
+    forgetNotes()
+    if (get().source === 'local') await offline.forgetLocalFolder()
+    rememberCloud(source)
+    await bootRemote(source)
+  },
+
   async chooseFolder() {
-    if (get().source !== 'drive' || !(await confirmLeave())) return
+    const { source } = get()
+    if (!isCloud(source)) return
+    if (source === 'dropbox') {
+      set({ choosingWorkspace: true })
+      return
+    }
+    if (!(await confirmLeave())) return
     try {
-      const folder = await pickFolder(await getToken())
+      const folder = await pickFolder(await providers.googleDrive.getToken())
       if (folder) await get().openWorkspace(folder)
     } catch (e) {
       set({ error: message(e) })
     }
   },
 
+  closeWorkspaceChooser() {
+    set({ choosingWorkspace: false })
+  },
+
   async createNotesFolder(name) {
-    if (get().source !== 'drive' || !(await confirmLeave())) return
+    if (!isCloud(get().source) || !(await confirmLeave())) return
     try {
       const created = await get().store.createFolder('root', name)
       await get().openWorkspace({ id: created.id, name: created.name })
@@ -495,12 +559,40 @@ export const useApp = create<State>((set, get) => ({
     }
   },
 
+  async newWorkspace() {
+    if (!isCloud(get().source) || !(await confirmLeave())) return
+    await settlePendingSaves()
+    set({ mode: 'needsFolder', editing: false })
+  },
+
+  backToWorkspace() {
+    if (get().folder) set({ mode: 'ready' })
+  },
+
+  async renameWorkspace(name) {
+    const { source, folder, store, account } = get()
+    const trimmed = name.trim()
+    if (!isCloud(source) || !folder || !trimmed || trimmed === folder.name) return
+    if (/[\\/]/.test(trimmed)) {
+      set({ error: 'A workspace name can’t contain “/” or “\\”.' })
+      return
+    }
+    try {
+      await store.renameItem(folder.id, trimmed)
+      const renamed = { ...folder, name: trimmed }
+      set({ folder: renamed })
+      if (account) localStorage.setItem(folderKey(source, account.email), JSON.stringify(renamed))
+    } catch (e) {
+      set({ error: message(e) })
+    }
+  },
+
   async openWorkspace(folder) {
     await settlePendingSaves()
     forgetNotes()
-    const email = get().account?.email
-    if (email) localStorage.setItem(folderKey(email), JSON.stringify(folder))
-    set({ ...emptyWorkspace, folder, mode: 'ready', error: null })
+    const { source, account } = get()
+    if (account && isCloud(source)) localStorage.setItem(folderKey(source, account.email), JSON.stringify(folder))
+    set({ ...emptyWorkspace, folder, mode: 'ready', error: null, choosingWorkspace: false })
     await get().loadFolder(folder.id)
     purgeOldTrash(get().store, folder.id)
   },
@@ -1120,7 +1212,6 @@ export function trackUpload(upload: Promise<unknown>) {
     })
 }
 
-/** After a token is obtained: load who it belongs to and that account's folder. */
 /** Send what has sat in the workspace's .trash longer than the setting to Drive's own trash. */
 function purgeOldTrash(store: NoteStore, rootId: string) {
   const days = useSettings.getState().trashDays
@@ -1129,16 +1220,33 @@ function purgeOldTrash(store: NoteStore, rootId: string) {
   store.purgeTrash(rootId, before).catch((e: unknown) => console.warn('Emptying .trash failed:', e))
 }
 
+/**
+ * After a token is obtained: load who it belongs to and that account's folder,
+ * or the service's default workspace (made if missing) when none is saved.
+ */
 async function enterAccount() {
   const { setState, getState } = useApp
+  const { source } = getState()
+  if (!isCloud(source)) return
+  const provider = providers[source]
+  let account: Account
   try {
-    const account = await fetchAccount(await getToken())
-    forgetNotes()
-    const folder = savedFolder(account.email)
-    setState({ ...emptyWorkspace, account, folder, mode: folder ? 'ready' : 'needsFolder', error: null })
-    if (folder) await getState().loadFolder(folder.id)
+    account = await provider.fetchAccount(await provider.getToken())
   } catch (e) {
     setState({ mode: 'signedOut', error: message(e) })
+    return
+  }
+  forgetNotes()
+  const folder = savedFolder(source, account.email)
+  setState({ ...emptyWorkspace, account, folder, mode: folder ? 'ready' : 'loading', error: null })
+  if (folder) return getState().loadFolder(folder.id)
+  try {
+    const name = provider.defaultWorkspace
+    const found = (await provider.store.listChildren('root')).find((i) => i.isFolder && i.name === name)
+    const made = found ?? (await provider.store.createFolder('root', name))
+    await getState().openWorkspace({ id: made.id, name: made.name })
+  } catch (e) {
+    setState({ mode: 'needsFolder', error: message(e) })
   }
 }
 

@@ -1,5 +1,7 @@
 import { FolderOpen, FolderPlus, HardDrive, Loader2, NotebookPen } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
+import { cloudSources, isCloud, isDemoMode, lastCloud, providers } from '../cloud'
+import { ServiceIcon } from './ServiceIcons'
 import { supportsLocalFolders } from '../localFolder'
 import { useApp } from '../state'
 
@@ -12,12 +14,16 @@ function Screen({ children, iconClassName }: { children: ReactNode; iconClassNam
   )
 }
 
+/** Outlined, on the page's own background: the quieter choice beside a primary one. */
+const secondaryLook = 'border-neutral-300 hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800'
+
 const primary = 'rounded-md bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700 dark:bg-teal-600 dark:hover:bg-teal-500'
 
-/** A name field and button that create a new notes folder in My Drive and open it. */
-export function NewNotesFolderForm({ onDone, autoFocus }: { onDone?: () => void; autoFocus?: boolean }) {
+/** A name field and button that create a new notes folder (in My Drive, or Dropbox's app folder) and open it. */
+export function NewNotesFolderForm({ onDone, autoFocus, primary: isPrimary }: { onDone?: () => void; autoFocus?: boolean; primary?: boolean }) {
   const createNotesFolder = useApp((s) => s.createNotesFolder)
-  const [name, setName] = useState('Notes')
+  const source = useApp((s) => s.source)
+  const [name, setName] = useState(isCloud(source) ? providers[source].defaultWorkspace : 'Notes')
   const [busy, setBusy] = useState(false)
   const trimmed = name.trim()
 
@@ -39,6 +45,7 @@ export function NewNotesFolderForm({ onDone, autoFocus }: { onDone?: () => void;
         value={name}
         onChange={(e) => setName(e.target.value)}
         autoFocus={autoFocus}
+        onFocus={(e) => e.target.select()}
         aria-label="New workspace name"
         placeholder="Folder name"
         className="min-w-0 flex-1 rounded-md border border-neutral-300 bg-transparent px-2 py-1.5 text-sm outline-none focus:border-teal-500 dark:border-neutral-700"
@@ -46,7 +53,7 @@ export function NewNotesFolderForm({ onDone, autoFocus }: { onDone?: () => void;
       <button
         type="submit"
         disabled={!trimmed || busy}
-        className="flex shrink-0 items-center gap-1.5 rounded-md border border-neutral-300 px-3 py-1.5 text-sm font-medium hover:bg-neutral-100 disabled:opacity-50 dark:border-neutral-700 dark:hover:bg-neutral-800"
+        className={`flex shrink-0 items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium disabled:opacity-50 ${isPrimary ? 'border-teal-600 bg-teal-600 text-white hover:bg-teal-700 dark:hover:bg-teal-500' : secondaryLook}`}
       >
         {busy ? <Loader2 size={15} className="animate-spin" /> : <FolderPlus size={15} />} Create
       </button>
@@ -72,6 +79,7 @@ export function ReconnectScreen() {
   const reopen = useApp((s) => s.reopenLocalFolder)
   const openLocalFolder = useApp((s) => s.openLocalFolder)
   const close = useApp((s) => s.closeLocalFolder)
+  const cloud = lastCloud()
   return (
     <Screen iconClassName="text-teal-700 dark:text-teal-400">
       <div>
@@ -86,7 +94,7 @@ export function ReconnectScreen() {
           Choose another folder
         </button>
         <button type="button" className={link} onClick={() => void close()}>
-          Use Google Drive instead
+          {isDemoMode || !cloud ? 'Use the demo instead' : `Use ${providers[cloud].label} instead`}
         </button>
       </div>
     </Screen>
@@ -107,11 +115,21 @@ export function SignInScreen() {
     <Screen iconClassName="text-teal-700 dark:text-teal-400">
       <div>
         <h1 className="text-2xl font-semibold text-teal-700 dark:text-teal-400">noteit</h1>
-        <p className="mt-1 text-neutral-500">Markdown notes, kept in your Google Drive.</p>
+        <p className="mt-1 text-neutral-500">Markdown notes, kept in your own cloud storage.</p>
       </div>
-      <button type="button" className={primary} onClick={() => void signIn()}>
-        Sign in with Google
-      </button>
+      <div className="flex flex-wrap justify-center gap-3">
+        {cloudSources.map((source) => (
+          <button
+            key={source}
+            type="button"
+            onClick={() => void signIn(source)}
+            className="flex w-36 flex-col items-center gap-2 rounded-lg border border-neutral-300 px-4 py-4 text-sm font-medium hover:border-teal-500 hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-800"
+          >
+            <ServiceIcon source={source} size={32} />
+            {providers[source].label}
+          </button>
+        ))}
+      </div>
       <LocalFolderLink />
     </Screen>
   )
@@ -121,22 +139,42 @@ export function ChooseFolderScreen() {
   const chooseFolder = useApp((s) => s.chooseFolder)
   const switchAccount = useApp((s) => s.switchAccount)
   const account = useApp((s) => s.account)
+  const source = useApp((s) => s.source)
+  const folder = useApp((s) => s.folder)
+  const back = useApp((s) => s.backToWorkspace)
+  const label = isCloud(source) ? providers[source].label : 'Google Drive'
   return (
     <Screen>
       <div>
-        <h1 className="text-xl font-semibold">Choose your notes folder</h1>
+        <h1 className="text-xl font-semibold">Create a note workspace</h1>
         <p className="mt-1 max-w-sm text-neutral-500">
-          Pick the Google Drive folder that holds your <code>.md</code> files, or create a new one. You can change it later.
+          A workspace is simply a folder in your {source === 'dropbox' ? 'Dropbox, under Apps,' : label} that holds your <code>.md</code> files. You can rename it or switch
+          workspaces any time later.
         </p>
       </div>
-      <button type="button" className={`${primary} flex items-center gap-2`} onClick={() => void chooseFolder()}>
-        <FolderOpen size={16} /> Choose folder
-      </button>
+      {/* Most people arrive with no notes yet, so starting a folder comes first. */}
       <div className="w-full max-w-xs">
-        <p className="mb-2 text-sm text-neutral-500">or start a new folder in My Drive</p>
-        <NewNotesFolderForm />
+        <p className="mb-1.5 text-left text-xs font-semibold text-neutral-500">
+          New folder name
+        </p>
+        <NewNotesFolderForm autoFocus primary />
+      </div>
+      <div className="mt-2 flex w-full max-w-md flex-col items-center gap-2 border-t border-neutral-200 pt-6 dark:border-neutral-800">
+        <p className="text-sm text-neutral-500">or use a folder you already have</p>
+        <button
+          type="button"
+          className={`rounded-md border bg-white px-4 py-2 text-sm font-medium dark:bg-neutral-900 ${secondaryLook} flex items-center gap-2`}
+          onClick={() => void chooseFolder()}
+        >
+          <FolderOpen size={16} /> Choose folder
+        </button>
       </div>
       <LocalFolderLink />
+      {folder && (
+        <button type="button" className={link} onClick={back}>
+          Back to “{folder.name}”
+        </button>
+      )}
       {account && (
         <p className="text-sm text-neutral-500">
           Signed in as {account.email}.{' '}

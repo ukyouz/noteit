@@ -1,8 +1,8 @@
 # noteit
 
-Markdown notes stored as plain `.md` files in a Google Drive folder you choose.
+Markdown notes stored as plain `.md` files in Google Drive, Dropbox, or a folder on your computer.
 Notes open in a rendered, read-only view; **Edit** makes the same rendered page
-editable in place, and **Done** saves it back to Drive.
+editable in place, and **Done** saves it back to where it came from.
 
 ## Stack
 
@@ -10,6 +10,7 @@ editable in place, and **Done** saves it back to Drive.
 - [Tiptap](https://tiptap.dev) with `@tiptap/markdown` for rendered view and edit
 - Tailwind CSS + `@tailwindcss/typography`
 - Google Identity Services (browser OAuth), Google Picker, Drive API v3
+- Dropbox API v2 (browser OAuth with PKCE)
 - Zustand for app state
 
 No backend: the app runs entirely in the browser.
@@ -21,7 +22,7 @@ npm install
 npm run dev
 ```
 
-Without Google settings the app runs in **demo mode** with sample notes kept in
+Without Google or Dropbox settings the app runs in **demo mode** with sample notes kept in
 memory (changes are lost on reload). The notes start from the `.md` files in
 `demo-notes/`, read the same way as files from Drive, so copying a Drive note there
 reproduces how it behaves.
@@ -39,6 +40,9 @@ reproduces how it behaves.
 4. Copy `.env.example` to `.env.local` and fill in the client ID, API key and the project
    **number** (`VITE_GOOGLE_APP_ID`, shown on the project dashboard).
 5. Restart `npm run dev`.
+
+The first sign-in opens a folder called **noteit** at the top of My Drive (made if missing).
+Rename it, pick another folder or start a new one from the account menu.
 
 ### About the Drive scope
 
@@ -64,9 +68,38 @@ the note's current text, a new version, so nothing is lost. Drive merges or drop
 versions after about 30 days. A folder on this computer keeps no history, so the button
 is hidden there.
 
+## Connect Dropbox
+
+1. In the [Dropbox App Console](https://www.dropbox.com/developers/apps), create an app with
+   **Scoped access** and **App folder** access.
+2. Under *Permissions*, turn on `files.metadata.read`, `files.metadata.write`,
+   `files.content.read`, `files.content.write` and `account_info.read`, and submit.
+3. Under *Settings*, add `http://localhost:5173/` to *Redirect URIs* (and your site's address
+   when you deploy it). It has to match the page's address, with the path.
+4. Put the app key in `.env.local` as `VITE_DROPBOX_APP_KEY`. There is no secret: sign-in
+   uses PKCE. Restart `npm run dev`.
+
+With both Google and Dropbox set up, the sign-in screen offers both, and the account menu
+switches between them. Sign-in leaves for Dropbox and comes back; a refresh token is kept in
+this browser, so it stays signed in.
+
+- **Workspaces** are folders in `Dropbox/Apps/noteit`. The first sign-in makes and opens
+  **Main Workspace**. *Rename workspace*, *Change workspace* and *New workspace* are in the
+  account menu.
+- **Trash:** deleted notes go to the workspace's `.trash` folder. Where each came from and
+  when is kept on the file itself, as Dropbox file properties (a `noteit-trash` template
+  the app adds to your account). Past the *Keep deleted notes* setting, they go on to
+  Dropbox's deleted files, which it keeps for 30 days or more.
+- **History** comes from Dropbox's own versions (`files/list_revisions`), kept for 30 days
+  or more depending on the plan.
+- **Conflicts:** a save names the revision it started from, and Dropbox refuses it if the file
+  changed since.
+- **Search** uses Dropbox's search, which matches file contents only on some plans; the app
+  reads the notes itself to check.
+
 ## Local folders
 
-In Chrome, Edge and other Chromium browsers, **Open a folder on this computer** (on the sign-in screen, or in the account menu) uses a folder on disk as the workspace instead of Drive. Notes are read and saved in place; deleted ones go to the folder's `.trash`, then are deleted for good.
+In Chrome, Edge and other Chromium browsers, **Open a folder on this computer** (on the sign-in screen, or in the account menu) uses a folder on disk as the workspace instead of the cloud. Notes are read and saved in place; deleted ones go to the folder's `.trash`, then are deleted for good.
 
 - Safari and Firefox can't write to a folder from a web page, so the option is hidden there.
 - The folder opens again next time; the browser may ask for a click to allow it.
@@ -85,8 +118,11 @@ The app icons come from `public/pwa-icon.svg`: after changing it, run `npx pwa-a
 |---|---|
 | `src/storage/types.ts` | `NoteStore` interface the whole app uses |
 | `src/storage/driveStore.ts` | Google Drive implementation (list, read, save with conflict check, create) |
+| `src/storage/dropboxStore.ts` | Dropbox implementation, in the app folder |
 | `src/storage/demoStore.ts` | In-memory implementation for demo mode, seeded from the `.md` files in `demo-notes/` |
-| `src/google/` | Sign-in (token renewal), folder picker, config |
+| `src/google/` | Google sign-in (token renewal), folder picker, config |
+| `src/dropbox/` | Dropbox sign-in (PKCE, refresh token), config |
+| `src/cloud.ts` | The cloud services behind one shape, and which one was used last |
 | `src/state.ts` | App state and actions (Zustand) |
 | `src/components/NoteEditor.tsx` | One Tiptap editor for both modes; autosaves 1.5 s after typing stops |
 
@@ -96,7 +132,7 @@ an `attachments/` folder at the top of the notes folder (in `YYYY/MM/` subfolder
 `/attachments/2026/12/photo-3f9a1c.png`, so moving a note doesn't break its links. *Insert from attachments* (toolbar, or
 `/` in block style) puts an earlier upload into the note.
 
-**Conflicts:** each save first checks the file's Drive `version`. If the file changed
+**Conflicts:** each save first checks the file's Drive revision (or Dropbox's `rev`). If the file changed
 elsewhere, a dialog offers *Keep mine*, *Load theirs*, or *Save mine as a copy*.
 
 **Markdown fidelity:** the editor re-serializes markdown on save, so formatting may be

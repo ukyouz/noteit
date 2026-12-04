@@ -1,11 +1,15 @@
-import { X } from 'lucide-react'
-import { useEffect } from 'react'
+import { Folder, Loader2, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { isCloud, providers } from '../cloud'
+import type { DriveItem } from '../storage/types'
 import { useSettings } from '../settings'
 import { useApp } from '../state'
+import { NewNotesFolderForm } from './Welcome'
 
 export function ConflictDialog() {
   const conflict = useApp((s) => s.conflict)
   const resolve = useApp((s) => s.resolveConflict)
+  const source = useApp((s) => s.source)
   if (!conflict) return null
   const btn = 'rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800'
   return (
@@ -13,7 +17,7 @@ export function ConflictDialog() {
       <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl dark:bg-neutral-900">
         <h2 id="conflict-title" className="text-base font-semibold">This note changed on another device</h2>
         <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">
-          Someone saved a newer version in Google Drive while you were editing. Choose which version to keep.
+          Someone saved a newer version {isCloud(source) ? `in ${providers[source].label}` : 'of this note'} while you were editing. Choose which version to keep.
         </p>
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <button type="button" className={btn} onClick={() => void resolve('theirs')}>Load theirs</button>
@@ -176,6 +180,76 @@ export function DiscardChangesDialog() {
           >
             Discard
           </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Dropbox's workspaces: the folders in the app's folder under Apps, to open one or start another. */
+export function WorkspaceChooser() {
+  const choosing = useApp((s) => s.choosingWorkspace)
+  const close = useApp((s) => s.closeWorkspaceChooser)
+  const store = useApp((s) => s.store)
+  const current = useApp((s) => s.folder)
+  const openWorkspace = useApp((s) => s.openWorkspace)
+  const [folders, setFolders] = useState<DriveItem[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!choosing) return
+    let live = true
+    setFolders(null)
+    setError(null)
+    store
+      .listChildren('root')
+      .then((items) => live && setFolders(items.filter((i) => i.isFolder && !i.name.startsWith('.'))))
+      .catch((e: unknown) => live && setError(e instanceof Error ? e.message : String(e)))
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
+    window.addEventListener('keydown', onKey)
+    return () => {
+      live = false
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [choosing, store, close])
+
+  if (!choosing) return null
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="workspaces-title"
+      onClick={(e) => e.target === e.currentTarget && close()}
+    >
+      <div className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl dark:bg-neutral-900">
+        <h2 id="workspaces-title" className="text-base font-semibold">Workspaces</h2>
+        <p className="mt-1 text-xs text-neutral-500">
+          A workspace is simply a folder in your Dropbox, under Apps, that holds your <code>.md</code> files. You can rename
+          it or switch workspaces any time later.
+        </p>
+        <div className="mt-3 max-h-64 overflow-y-auto">
+          {error ? (
+            <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+          ) : !folders ? (
+            <Loader2 size={16} className="animate-spin text-neutral-400" />
+          ) : (
+            folders.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => void openWorkspace({ id: f.id, name: f.name })}
+                aria-current={f.id === current?.id || undefined}
+                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-neutral-100 aria-[current]:font-medium aria-[current]:text-teal-700 dark:hover:bg-neutral-800 dark:aria-[current]:text-teal-400"
+              >
+                <Folder size={15} /> <span className="truncate">{f.name}</span>
+              </button>
+            ))
+          )}
+        </div>
+        <div className="mt-3 border-t border-neutral-200 pt-3 dark:border-neutral-800">
+          <p className="mb-2 text-sm text-neutral-500">New workspace</p>
+          <NewNotesFolderForm />
         </div>
       </div>
     </div>

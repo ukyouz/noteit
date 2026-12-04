@@ -18,7 +18,7 @@ export default defineConfig({
       manifest: {
         name: 'noteit',
         short_name: 'noteit',
-        description: 'Markdown notes, kept in Google Drive or a folder on your computer.',
+        description: 'Markdown notes, kept in Google Drive, Dropbox or a folder on your computer.',
         theme_color: '#0f766e',
         background_color: '#ffffff',
         display: 'standalone',

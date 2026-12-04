@@ -2,6 +2,7 @@ import { FileText, Folder, RotateCcw, Trash } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useSettings } from '../settings'
+import { isCloud, providers } from '../cloud'
 import { useApp } from '../state'
 import type { TrashedItem } from '../storage/types'
 
@@ -133,7 +134,7 @@ function TrashDialog({ onClose }: { onClose: () => void }) {
               ? "Kept in the workspace's .trash folder; never removed automatically."
               : source === 'local'
                 ? `Kept in the workspace's .trash folder for ${trashDays} days, then deleted for good.`
-                : `Kept in the workspace's .trash folder for ${trashDays} days, then moved to Google Drive's trash.`}
+                : `Kept in the workspace's .trash folder for ${trashDays} days, then moved to ${isCloud(source) ? providers[source].ownTrash : 'the trash'}.`}
         </p>
         <div className="mt-3 min-h-16 overflow-y-auto">
           {error ? (

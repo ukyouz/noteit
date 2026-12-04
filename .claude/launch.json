@@ -36,6 +36,20 @@
         "VITE_GOOGLE_CLIENT_ID= npx vite build && npx vite preview --port 4174 --strictPort"
       ],
       "port": 4174
+    },
+    {
+      "name": "noteit-dropbox-ui",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "VITE_DROPBOX_APP_KEY=dummy-key",
+        "npx",
+        "vite",
+        "--port",
+        "5175",
+        "--strictPort",
+        "--bypass-lock"
+      ],
+      "port": 5175
     }
   ]
 }

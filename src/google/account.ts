@@ -1,4 +1,4 @@
-export type Account = { email: string; name: string; photoUrl?: string }
+import type { Account } from '../account'
 
 /** Who the current token belongs to. Drive's about endpoint works with any Drive scope. */
 export async function fetchAccount(token: string): Promise<Account> {

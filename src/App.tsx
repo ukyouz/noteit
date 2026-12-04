@@ -1,5 +1,5 @@
 import { useEffect, type CSSProperties } from 'react'
-import { ConflictDialog, DiscardChangesDialog, ErrorToast, NoticeToast, UnsavedChangesDialog } from './components/Dialogs'
+import { ConflictDialog, DiscardChangesDialog, ErrorToast, NoticeToast, UnsavedChangesDialog, WorkspaceChooser } from './components/Dialogs'
 import { NotePane } from './components/NotePane'
 import { Sidebar } from './components/Sidebar'
 import { SidebarResizeHandle } from './components/SidebarResizeHandle'
@@ -70,6 +70,7 @@ export default function App() {
       {mode === 'reconnect' && <ReconnectScreen />}
       {mode === 'ready' && <MainLayout />}
       <ConflictDialog />
+      <WorkspaceChooser />
       <UnsavedChangesDialog />
       <DiscardChangesDialog />
       <ErrorToast />
