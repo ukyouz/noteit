@@ -51,6 +51,15 @@
         "--bypass-lock"
       ],
       "port": 5175
+    },
+    {
+      "name": "noteit-build",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "npx vite build && npx vite preview --port 4175 --strictPort"
+      ],
+      "port": 4175
     }
   ]
 }
