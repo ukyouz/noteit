@@ -13,8 +13,15 @@ const TOC_OPEN_KEY = 'noteit.tocOpen'
 const TOC_WIDTH_KEY = 'noteit.tocWidth'
 const TRASH_DAYS_KEY = 'noteit.trashDays'
 
-/** Days deleted notes stay in .trash, by default. */
-export const TRASH_DAYS_DEFAULT = 30
+/** How long deleted notes may stay in .trash, in days; 0 keeps them until deleted by hand. */
+export const TRASH_DAYS_CHOICES = [7, 14, 30, 0] as const
+export type TrashDays = (typeof TRASH_DAYS_CHOICES)[number]
+export const TRASH_DAYS_DEFAULT: TrashDays = 30
+
+/** A stored choice, or the default for anything else (nothing stored, an old free-typed number). */
+function toTrashDays(value: unknown): TrashDays {
+  return TRASH_DAYS_CHOICES.find((d) => String(d) === String(value)) ?? TRASH_DAYS_DEFAULT
+}
 
 export const PANEL_MIN_WIDTH = 200
 export const PANEL_MAX_WIDTH = 560
@@ -93,10 +100,11 @@ type Settings = {
   setPanelFloating: (open: boolean) => void
   /**
    * Days a deleted note stays in the workspace's .trash folder before it goes
-   * to Drive's own trash (deleted for good in a local folder), checked when the workspace opens. 30 by default.
+   * to Drive's own trash (deleted for good in a local folder), checked when
+   * the workspace opens: 7, 14 or 30 (the default), or 0 to keep it always.
    */
-  trashDays: number
-  setTrashDays: (days: number) => void
+  trashDays: TrashDays
+  setTrashDays: (days: TrashDays) => void
 }
 
 export const useSettings = create<Settings>((set) => ({
@@ -158,9 +166,9 @@ export const useSettings = create<Settings>((set) => ({
   setPanelFloating(panelFloating) {
     set({ panelFloating })
   },
-  trashDays: Math.max(1, Math.round(Number(localStorage.getItem(TRASH_DAYS_KEY)))) || TRASH_DAYS_DEFAULT,
+  trashDays: toTrashDays(localStorage.getItem(TRASH_DAYS_KEY)),
   setTrashDays(days) {
-    const trashDays = Math.max(1, Math.round(days)) || TRASH_DAYS_DEFAULT
+    const trashDays = toTrashDays(days)
     if (trashDays === TRASH_DAYS_DEFAULT) localStorage.removeItem(TRASH_DAYS_KEY)
     else localStorage.setItem(TRASH_DAYS_KEY, String(trashDays))
     set({ trashDays })

@@ -129,9 +129,11 @@ function TrashDialog({ onClose }: { onClose: () => void }) {
         <p className="mt-1 text-xs text-neutral-500">
           {source === 'demo'
             ? 'Deleted demo notes stay here until the page reloads.'
-            : source === 'local'
-              ? `Kept in the workspace's .trash folder for ${trashDays} ${trashDays === 1 ? 'day' : 'days'}, then deleted for good.`
-              : `Kept in the workspace's .trash folder for ${trashDays} ${trashDays === 1 ? 'day' : 'days'}, then moved to Google Drive's trash.`}
+            : !trashDays
+              ? "Kept in the workspace's .trash folder; never removed automatically."
+              : source === 'local'
+                ? `Kept in the workspace's .trash folder for ${trashDays} days, then deleted for good.`
+                : `Kept in the workspace's .trash folder for ${trashDays} days, then moved to Google Drive's trash.`}
         </p>
         <div className="mt-3 min-h-16 overflow-y-auto">
           {error ? (

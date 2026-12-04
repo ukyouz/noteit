@@ -1123,7 +1123,9 @@ export function trackUpload(upload: Promise<unknown>) {
 /** After a token is obtained: load who it belongs to and that account's folder. */
 /** Send what has sat in the workspace's .trash longer than the setting to Drive's own trash. */
 function purgeOldTrash(store: NoteStore, rootId: string) {
-  const before = new Date(Date.now() - useSettings.getState().trashDays * 86400_000).toISOString()
+  const days = useSettings.getState().trashDays
+  if (!days) return // Kept always.
+  const before = new Date(Date.now() - days * 86400_000).toISOString()
   store.purgeTrash(rootId, before).catch((e: unknown) => console.warn('Emptying .trash failed:', e))
 }
 

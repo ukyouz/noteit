@@ -23,7 +23,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { Account } from '../google/account'
 import { isDemoMode } from '../google/config'
 import { supportsLocalFolders } from '../localFolder'
-import { useSettings, type EditorStyle } from '../settings'
+import { TRASH_DAYS_CHOICES, useSettings, type EditorStyle, type TrashDays } from '../settings'
 import { NewNotesFolderForm } from './Welcome'
 import { useApp } from '../state'
 import { SearchBox } from './SearchBox'
@@ -107,7 +107,7 @@ const themes: { value: Theme; label: string; icon: LucideIcon }[] = [
 
 const editorStyles: { value: EditorStyle; label: string; icon: LucideIcon; desc: string }[] = [
   { value: 'toolbar', label: 'Toolbar', icon: PanelTop, desc: 'Formatting buttons above the note.' },
-  { value: 'blocks', label: 'Blocks', icon: LayoutList, desc: 'Type / for commands, select text to format, drag blocks to move them.' },
+  { value: 'blocks', label: 'Blocks', icon: LayoutList, desc: 'A Notion-like editor.' },
 ]
 
 function SettingsMenu() {
@@ -146,7 +146,7 @@ function SettingsMenu() {
             aria-hidden
             className="absolute -top-1.5 right-2 size-3 rotate-45 border-t border-l border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900"
           />
-          <p id="theme-label" className="mb-2 text-xs font-medium text-neutral-500">
+          <p id="theme-label" className="mb-2 text-sm font-medium">
             Color theme
           </p>
           <div
@@ -161,14 +161,14 @@ function SettingsMenu() {
                 role="radio"
                 aria-checked={theme === value}
                 onClick={() => setTheme(value)}
-                className={`flex flex-col items-center gap-1 rounded px-2 py-1.5 text-xs ${theme === value ? 'bg-white text-neutral-900 shadow-sm dark:bg-neutral-950 dark:text-white' : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'}`}
+                className={`flex items-center justify-center gap-1.5 rounded px-2 py-1 text-[11px] ${theme === value ? 'bg-white text-neutral-900 shadow-sm dark:bg-neutral-950 dark:text-white' : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'}`}
               >
                 <Icon size={16} />
                 {label}
               </button>
             ))}
           </div>
-          <p id="editor-style-label" className="mt-3 mb-2 border-t border-neutral-200 pt-3 text-xs font-medium text-neutral-500 dark:border-neutral-800">
+          <p id="editor-style-label" className="mt-3 mb-2 border-t border-neutral-200 pt-3 text-sm font-medium dark:border-neutral-800">
             Editor style
           </p>
           <div
@@ -184,7 +184,7 @@ function SettingsMenu() {
                 role="radio"
                 aria-checked={editorStyle === value}
                 onClick={() => setEditorStyle(value)}
-                className={`flex flex-col items-center gap-1 rounded px-2 py-1.5 text-xs ${editorStyle === value ? 'bg-white text-neutral-900 shadow-sm dark:bg-neutral-950 dark:text-white' : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'}`}
+                className={`flex items-center justify-center gap-1.5 rounded px-2 py-1 text-[11px] ${editorStyle === value ? 'bg-white text-neutral-900 shadow-sm dark:bg-neutral-950 dark:text-white' : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'}`}
               >
                 <Icon size={16} />
                 {label}
@@ -219,27 +219,31 @@ function SettingsMenu() {
             on={attachmentsByMonth}
             onChange={setAttachmentsByMonth}
           />
-          <div className="mt-3 flex items-start justify-between gap-3 border-t border-neutral-200 pt-3 dark:border-neutral-800">
-            <div>
+          {/* The label and its menu on one line, the description below at full width. */}
+          <div className="mt-3 border-t border-neutral-200 pt-3 dark:border-neutral-800">
+            <div className="flex items-center justify-between gap-3">
               <label htmlFor="trash-days" className="text-sm font-medium">Keep deleted notes</label>
-              <p id="trash-days-desc" className="mt-0.5 text-xs text-neutral-500">
-                {source === 'local'
+              <select
+                id="trash-days"
+                value={trashDays}
+                onChange={(e) => setTrashDays(Number(e.target.value) as TrashDays)}
+                aria-describedby="trash-days-desc"
+                className="shrink-0 rounded-md border border-neutral-300 bg-transparent px-1.5 py-0.5 text-sm outline-none focus:border-teal-500 dark:border-neutral-700 dark:bg-neutral-900"
+              >
+                {TRASH_DAYS_CHOICES.map((d) => (
+                  <option key={d} value={d}>
+                    {d ? `${d} days` : 'Always'}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <p id="trash-days-desc" className="mt-0.5 text-xs text-neutral-500">
+              {!trashDays
+                ? "In the workspace's .trash folder, never removed automatically."
+                : source === 'local'
                   ? "In the workspace's .trash folder, then deleted for good. Checked when the workspace opens."
                   : "In the workspace's .trash folder, then to Google Drive's trash. Checked when the workspace opens."}
-              </p>
-            </div>
-            <div className="flex shrink-0 items-center gap-1 text-sm">
-              <input
-                id="trash-days"
-                type="number"
-                min={1}
-                value={trashDays}
-                onChange={(e) => e.target.value && setTrashDays(Number(e.target.value))}
-                aria-describedby="trash-days-desc"
-                className="w-14 rounded-md border border-neutral-300 bg-transparent px-1.5 py-0.5 text-right outline-none focus:border-teal-500 dark:border-neutral-700"
-              />
-              days
-            </div>
+            </p>
           </div>
         </div>
       )}
@@ -255,24 +259,25 @@ const thisMonth = () => {
 function SettingSwitch(props: { id: string; label: string; desc: string; on: boolean; onChange: (on: boolean) => void }) {
   const { id, label, desc, on, onChange } = props
   return (
-    <div className="mt-3 flex items-start justify-between gap-3 border-t border-neutral-200 pt-3 dark:border-neutral-800">
-      <div>
+    // The label and its switch on one line, the description below at full width.
+    <div className="mt-3 border-t border-neutral-200 pt-3 dark:border-neutral-800">
+      <div className="flex items-center justify-between gap-3">
         <p id={`${id}-label`} className="text-sm font-medium">{label}</p>
-        <p id={`${id}-desc`} className="mt-0.5 text-xs text-neutral-500">{desc}</p>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on}
+          aria-labelledby={`${id}-label`}
+          aria-describedby={`${id}-desc`}
+          onClick={() => onChange(!on)}
+          className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${on ? 'bg-teal-600' : 'bg-neutral-300 dark:bg-neutral-700'}`}
+        >
+          <span
+            className={`absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-4' : ''}`}
+          />
+        </button>
       </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={on}
-        aria-labelledby={`${id}-label`}
-        aria-describedby={`${id}-desc`}
-        onClick={() => onChange(!on)}
-        className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors ${on ? 'bg-teal-600' : 'bg-neutral-300 dark:bg-neutral-700'}`}
-      >
-        <span
-          className={`absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-4' : ''}`}
-        />
-      </button>
+      <p id={`${id}-desc`} className="mt-0.5 text-xs text-neutral-500">{desc}</p>
     </div>
   )
 }
