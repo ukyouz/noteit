@@ -609,13 +609,20 @@ export const useApp = create<State>((set, get) => ({
       set({ error: 'A workspace name can’t contain “/” or “\\”.' })
       return
     }
+    const remember = (f: typeof folder) => account && localStorage.setItem(folderKey(source, account.email), JSON.stringify(f))
+    // Show the new name right away; put the old one back if storage refuses.
+    const renamed = { ...folder, name: trimmed }
+    set({ folder: renamed })
+    remember(renamed)
     try {
       await store.renameItem(folder.id, trimmed)
-      const renamed = { ...folder, name: trimmed }
-      set({ folder: renamed })
-      if (account) localStorage.setItem(folderKey(source, account.email), JSON.stringify(renamed))
     } catch (e) {
-      set({ error: message(e) })
+      // Unless the user has since moved on to another workspace or name.
+      if (get().folder === renamed) {
+        set({ folder })
+        remember(folder)
+      }
+      set({ error: `Couldn't rename “${folder.name}”: ${message(e)}` })
     }
   },
 
