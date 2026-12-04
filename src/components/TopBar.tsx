@@ -178,7 +178,7 @@ function SettingsMenu() {
         <Settings size={17} />
       </button>
       {open && (
-        <div className={`${popup} ${menuSide(atBottom)} w-64 p-0!`}>
+        <div className={`${popup} ${menuSide(atBottom)} w-[23rem] max-w-[calc(100vw-1rem)] p-0!`}>
           <MenuPointer />
           {/* Scrolls when the window is too short for it; the pointer stays outside. */}
           <div className="max-h-[calc(100dvh-4.5rem)] overflow-y-auto rounded-lg p-3">
@@ -197,78 +197,84 @@ function SettingsMenu() {
               ))}
             </select>
           </div>
-          <p id="theme-label" className="mt-3 mb-2 text-sm font-medium">
-            {t('Color theme')}
-          </p>
-          <div
-            role="radiogroup"
-            aria-labelledby="theme-label"
-            className="grid grid-cols-3 gap-1 rounded-md bg-neutral-100 p-1 dark:bg-neutral-800"
-          >
-            {themes.map(({ value, label, icon: Icon }) => (
-              <button
-                key={value}
-                type="button"
-                role="radio"
-                aria-checked={theme === value}
-                onClick={() => setTheme(value)}
-                className={`flex items-center justify-center gap-1.5 rounded px-2 py-1 text-[11px] ${theme === value ? 'bg-white text-neutral-900 shadow-sm dark:bg-neutral-950 dark:text-white' : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'}`}
-              >
-                <Icon size={16} />
-                {t(label)}
-              </button>
-            ))}
+          <div className="mt-3 flex items-center justify-between gap-3">
+            <p id="theme-label" className="text-sm font-medium">
+              {t('Color theme')}
+            </p>
+            <div
+              role="radiogroup"
+              aria-labelledby="theme-label"
+              className="flex shrink-0 gap-1 rounded-md bg-neutral-100 p-1 dark:bg-neutral-800"
+            >
+              {themes.map(({ value, label, icon: Icon }) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={theme === value}
+                  onClick={() => setTheme(value)}
+                  className={`flex items-center justify-center gap-1.5 rounded px-1 py-1 text-[11px] ${theme === value ? 'bg-white text-neutral-900 shadow-sm dark:bg-neutral-950 dark:text-white' : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'}`}
+                >
+                  <Icon size={16} />
+                  {t(label)}
+                </button>
+              ))}
+            </div>
           </div>
-          <p id="nav-position-label" className="mt-3 mb-2 text-sm font-medium">
-            {t('Navigation bar')}
-          </p>
-          <div
-            role="radiogroup"
-            aria-labelledby="nav-position-label"
-            aria-describedby="nav-position-desc"
-            className="grid grid-cols-3 gap-1 rounded-md bg-neutral-100 p-1 dark:bg-neutral-800"
-          >
-            {navPositions.map(({ value, label, icon: Icon }) => (
-              <button
-                key={value}
-                type="button"
-                role="radio"
-                aria-checked={navPosition === value}
-                onClick={() => setNavPosition(value)}
-                className={`flex items-center justify-center gap-1 rounded px-1.5 py-1 text-[11px] ${navPosition === value ? 'bg-white text-neutral-900 shadow-sm dark:bg-neutral-950 dark:text-white' : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'}`}
-              >
-                <Icon size={16} />
-                {t(label)}
-              </button>
-            ))}
+          <div className="mt-3 flex items-center justify-between gap-3">
+            <p id="nav-position-label" className="text-sm font-medium">
+              {t('Navigation bar')}
+            </p>
+            <div
+              role="radiogroup"
+              aria-labelledby="nav-position-label"
+              aria-describedby="nav-position-desc"
+              className="flex shrink-0 gap-1 rounded-md bg-neutral-100 p-1 dark:bg-neutral-800"
+            >
+              {navPositions.map(({ value, label, icon: Icon }) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={navPosition === value}
+                  onClick={() => setNavPosition(value)}
+                  className={`flex items-center justify-center gap-1 rounded px-1 py-1 text-[11px] ${navPosition === value ? 'bg-white text-neutral-900 shadow-sm dark:bg-neutral-950 dark:text-white' : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'}`}
+                >
+                  <Icon size={16} />
+                  {t(label)}
+                </button>
+              ))}
+            </div>
           </div>
           <p id="nav-position-desc" className="mt-1.5 text-xs text-neutral-500">
             {t(navPositions.find((p) => p.value === navPosition)?.desc ?? '')}
           </p>
           <div className="-mx-3 my-3 border-t border-neutral-200 dark:border-neutral-800" />
           <p className="mb-2 text-xs font-semibold text-neutral-500">{t('Notes')}</p>
-          <p id="editor-style-label" className="mb-2 text-sm font-medium">
-            {t('Editor style')}
-          </p>
-          <div
-            role="radiogroup"
-            aria-labelledby="editor-style-label"
-            aria-describedby="editor-style-desc"
-            className="grid grid-cols-2 gap-1 rounded-md bg-neutral-100 p-1 dark:bg-neutral-800"
-          >
-            {editorStyles.map(({ value, label, icon: Icon }) => (
-              <button
-                key={value}
-                type="button"
-                role="radio"
-                aria-checked={editorStyle === value}
-                onClick={() => setEditorStyle(value)}
-                className={`flex items-center justify-center gap-1.5 rounded px-2 py-1 text-[11px] ${editorStyle === value ? 'bg-white text-neutral-900 shadow-sm dark:bg-neutral-950 dark:text-white' : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'}`}
-              >
-                <Icon size={16} />
-                {t(label)}
-              </button>
-            ))}
+          <div className="flex items-center justify-between gap-3">
+            <p id="editor-style-label" className="text-sm font-medium">
+              {t('Editor style')}
+            </p>
+            <div
+              role="radiogroup"
+              aria-labelledby="editor-style-label"
+              aria-describedby="editor-style-desc"
+              className="flex shrink-0 gap-1 rounded-md bg-neutral-100 p-1 dark:bg-neutral-800"
+            >
+              {editorStyles.map(({ value, label, icon: Icon }) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={editorStyle === value}
+                  onClick={() => setEditorStyle(value)}
+                  className={`flex items-center justify-center gap-1.5 rounded px-1 py-1 text-[11px] ${editorStyle === value ? 'bg-white text-neutral-900 shadow-sm dark:bg-neutral-950 dark:text-white' : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'}`}
+                >
+                  <Icon size={16} />
+                  {t(label)}
+                </button>
+              ))}
+            </div>
           </div>
           <p id="editor-style-desc" className="mt-1.5 text-xs text-neutral-500">
             {t(editorStyles.find((s) => s.value === editorStyle)?.desc ?? '')}
