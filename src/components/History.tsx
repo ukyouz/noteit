@@ -1,7 +1,8 @@
-import { ChevronLeft, ChevronRight, History as HistoryIcon, Loader2, RotateCcw, X } from 'lucide-react'
-import { useEffect, useMemo } from 'react'
+import { ChevronLeft, ChevronRight, Columns2, History as HistoryIcon, Loader2, RotateCcw, Rows2, X } from 'lucide-react'
+import { Fragment, useEffect, useMemo } from 'react'
 import { useHistory } from '../history'
-import { foldUnchanged, lineDiff } from '../lineDiff'
+import { foldUnchanged, lineDiff, sideBySide, type DiffLine } from '../lineDiff'
+import { useSettings } from '../settings'
 import { useApp } from '../state'
 import { formatTime as format } from '../formatTime'
 
@@ -78,6 +79,7 @@ export function RevisionBar() {
       </span>
       {loading && <Loader2 size={14} className="animate-spin text-neutral-400" />}
       <span className="mr-auto" />
+      <LayoutToggle />
       <button
         type="button"
         onClick={() => void restore()}
@@ -98,6 +100,7 @@ export function RevisionBar() {
 /** The body while history is open: what the shown version changed from the one before it. */
 export function RevisionDiff() {
   const { revisions, index, texts, error } = useHistory()
+  const sideBySideDiff = useSettings((s) => s.sideBySideDiff)
   const rev = revisions[index]
   const prev = revisions[index - 1]
   const after = rev ? texts[rev.id] : undefined
@@ -118,7 +121,7 @@ export function RevisionDiff() {
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto bg-neutral-50 dark:bg-neutral-950">
-      <div className="mx-auto flex min-h-full max-w-3xl flex-col bg-white px-4 py-6 shadow-sm md:px-10 dark:bg-neutral-900">
+      <div className={`mx-auto flex min-h-full ${sideBySideDiff ? 'max-w-6xl' : 'max-w-3xl'} flex-col bg-white px-4 py-6 shadow-sm md:px-10 dark:bg-neutral-900`}>
         {error ? (
           <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
         ) : !rows ? (
@@ -136,34 +139,71 @@ export function RevisionDiff() {
               <span className="text-red-700 dark:text-red-400">−{counts.removed}</span>
             </p>
             {counts.added + counts.removed === 0 && <p className="text-sm text-neutral-500">No changes to the text.</p>}
-            <div className="overflow-x-auto rounded-md border border-neutral-200 font-mono text-[13px] leading-6 dark:border-neutral-800">
-              {rows.map((r, k) =>
-                r.kind === 'fold' ? (
-                  <div key={k} className="bg-neutral-50 px-3 text-xs leading-7 text-neutral-400 dark:bg-neutral-800/50">
-                    ⋯ {r.count} unchanged {r.count === 1 ? 'line' : 'lines'}
-                  </div>
-                ) : (
-                  <div
-                    key={k}
-                    className={`flex whitespace-pre-wrap break-words ${
-                      r.kind === 'added'
-                        ? 'bg-green-50 text-green-900 dark:bg-green-950/60 dark:text-green-200'
-                        : r.kind === 'removed'
-                          ? 'bg-red-50 text-red-900 line-through decoration-red-400/60 dark:bg-red-950/60 dark:text-red-200'
-                          : 'text-neutral-700 dark:text-neutral-300'
-                    }`}
-                  >
-                    <span className="w-6 shrink-0 text-center text-neutral-400 select-none">
-                      {r.kind === 'added' ? '+' : r.kind === 'removed' ? '−' : ''}
-                    </span>
-                    <span className="min-w-0 flex-1 pr-3">{r.text || ' '}</span>
-                  </div>
-                ),
-              )}
-            </div>
+            {sideBySideDiff ? (
+              <div className="grid grid-cols-2 overflow-hidden rounded-md border border-neutral-200 font-mono text-[13px] leading-6 dark:border-neutral-800">
+                {sideBySide(rows).map((r, k) =>
+                  r.kind === 'fold' ? (
+                    <Fold key={k} count={r.count} />
+                  ) : (
+                    <Fragment key={k}>
+                      <Line line={r.left} />
+                      <Line line={r.right} className="border-l border-neutral-200 dark:border-neutral-800" />
+                    </Fragment>
+                  ),
+                )}
+              </div>
+            ) : (
+              <div className="overflow-x-auto rounded-md border border-neutral-200 font-mono text-[13px] leading-6 dark:border-neutral-800">
+                {rows.map((r, k) => (r.kind === 'fold' ? <Fold key={k} count={r.count} /> : <Line key={k} line={r} />))}
+              </div>
+            )}
           </>
         )}
       </div>
+    </div>
+  )
+}
+
+/** Switches the diff between one column and two (before, after). */
+function LayoutToggle() {
+  const on = useSettings((s) => s.sideBySideDiff)
+  const setOn = useSettings((s) => s.setSideBySideDiff)
+  const option = (active: boolean) => `${barButton} ${active ? 'bg-amber-200/70 dark:bg-amber-900/70' : ''}`
+  return (
+    <div role="group" aria-label="Diff layout" className="flex shrink-0 items-center">
+      <button type="button" className={option(!on)} aria-pressed={!on} onClick={() => setOn(false)} title="Inline diff">
+        <Rows2 size={16} />
+      </button>
+      <button type="button" className={option(on)} aria-pressed={on} onClick={() => setOn(true)} title="Side-by-side diff">
+        <Columns2 size={16} />
+      </button>
+    </div>
+  )
+}
+
+function Fold({ count }: { count: number }) {
+  return (
+    <div className="col-span-2 bg-neutral-50 px-3 text-xs leading-7 text-neutral-400 dark:bg-neutral-800/50">
+      ⋯ {count} unchanged {count === 1 ? 'line' : 'lines'}
+    </div>
+  )
+}
+
+/** One line of the diff; with no line (the other side of a side-by-side change), an empty grey cell. */
+function Line({ line, className = '' }: { line?: DiffLine; className?: string }) {
+  if (!line) return <div className={`bg-neutral-50 dark:bg-neutral-800/40 ${className}`} />
+  const tone =
+    line.kind === 'added'
+      ? 'bg-green-50 text-green-900 dark:bg-green-950/60 dark:text-green-200'
+      : line.kind === 'removed'
+        ? 'bg-red-50 text-red-900 line-through decoration-red-400/60 dark:bg-red-950/60 dark:text-red-200'
+        : 'text-neutral-700 dark:text-neutral-300'
+  return (
+    <div className={`flex min-w-0 whitespace-pre-wrap break-words ${tone} ${className}`}>
+      <span className="w-6 shrink-0 text-center text-neutral-400 select-none">
+        {line.kind === 'added' ? '+' : line.kind === 'removed' ? '−' : ''}
+      </span>
+      <span className="min-w-0 flex-1 pr-3">{line.text || ' '}</span>
     </div>
   )
 }

@@ -9,6 +9,7 @@ const PANEL_WIDTH_KEY = 'noteit.panelWidth'
 const PANEL_OPEN_KEY = 'noteit.panelOpen'
 const TAG_PANEL_WIDTH_KEY = 'noteit.tagPanelWidth'
 const INFO_OPEN_KEY = 'noteit.infoOpen'
+const SIDE_DIFF_KEY = 'noteit.sideBySideDiff'
 const TOC_OPEN_KEY = 'noteit.tocOpen'
 const TOC_WIDTH_KEY = 'noteit.tocWidth'
 const TRASH_DAYS_KEY = 'noteit.trashDays'
@@ -86,6 +87,9 @@ type Settings = {
   /** Show the note's info (created and modified times) at the bottom of the panel. Folded by default. */
   infoOpen: boolean
   setInfoOpen: (open: boolean) => void
+  /** Show a version's changes in two columns (before, after) instead of one. Off by default. */
+  sideBySideDiff: boolean
+  setSideBySideDiff: (on: boolean) => void
   /** Show the table of contents in a column left of the note (wide windows). On by default. */
   tocOpen: boolean
   setTocOpen: (open: boolean) => void
@@ -144,6 +148,12 @@ export const useSettings = create<Settings>((set) => ({
     if (infoOpen) localStorage.setItem(INFO_OPEN_KEY, 'on')
     else localStorage.removeItem(INFO_OPEN_KEY)
     set({ infoOpen })
+  },
+  sideBySideDiff: localStorage.getItem(SIDE_DIFF_KEY) === 'on',
+  setSideBySideDiff(sideBySideDiff) {
+    if (sideBySideDiff) localStorage.setItem(SIDE_DIFF_KEY, 'on')
+    else localStorage.removeItem(SIDE_DIFF_KEY)
+    set({ sideBySideDiff })
   },
   tocOpen: localStorage.getItem(TOC_OPEN_KEY) !== 'off',
   setTocOpen(tocOpen) {

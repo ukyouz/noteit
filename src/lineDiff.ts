@@ -58,3 +58,30 @@ export function foldUnchanged(lines: DiffLine[], context = 3): DiffRow[] {
   if (folded) rows.push({ kind: 'fold', count: folded })
   return rows
 }
+
+/** One row of a side-by-side diff: the old line on the left, the new one on the right (either may be missing). */
+export type SideRow =
+  | { kind: 'pair'; left?: DiffLine; right?: DiffLine }
+  | { kind: 'fold'; count: number }
+
+/** Lay diff rows out in two columns: unchanged lines on both sides, removed lines facing the added lines that replace them. */
+export function sideBySide(rows: DiffRow[]): SideRow[] {
+  const out: SideRow[] = []
+  let removed: DiffLine[] = []
+  let added: DiffLine[] = []
+  const flush = () => {
+    for (let k = 0; k < Math.max(removed.length, added.length); k++) out.push({ kind: 'pair', left: removed[k], right: added[k] })
+    removed = []
+    added = []
+  }
+  for (const r of rows) {
+    if (r.kind === 'removed') removed.push(r)
+    else if (r.kind === 'added') added.push(r)
+    else {
+      flush()
+      out.push(r.kind === 'fold' ? r : { kind: 'pair', left: r, right: r })
+    }
+  }
+  flush()
+  return out
+}
