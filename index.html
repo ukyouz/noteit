@@ -9,6 +9,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>noteit</title>
     <script>
+      // Don't run inside another site's frame (a host header should block
+      // this too; see public/_headers): break out, or show nothing.
+      if (window.top !== window.self) {
+        try { window.top.location.href = window.location.href } catch {}
+        window.stop()
+        document.documentElement.replaceChildren()
+      }
       // Apply the saved color theme before the app loads (see src/theme.ts).
       ;(() => {
         const t = localStorage.getItem('noteit.theme')
