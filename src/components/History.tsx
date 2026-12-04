@@ -146,7 +146,16 @@ export function RevisionDiff() {
             </p>
             {counts.added + counts.removed === 0 && <p className="text-sm text-neutral-500">No changes to the text.</p>}
             {sideBySideDiff ? (
-              <div className="grid grid-cols-2 overflow-hidden rounded-md border border-neutral-200 font-mono text-[13px] leading-6 dark:border-neutral-800">
+              <div className="grid grid-cols-2 overflow-clip rounded-md border border-neutral-200 font-mono text-[13px] leading-6 dark:border-neutral-800">
+                <ColumnHeader
+                  label={prev ? `Version ${index}` : 'Before'}
+                  time={prev ? format(prev.modifiedTime) : 'empty'}
+                />
+                <ColumnHeader
+                  label={`Version ${index + 1}`}
+                  time={format(rev?.modifiedTime)}
+                  className="border-l border-neutral-200 dark:border-neutral-800"
+                />
                 {sideBySide(rows).map((r, k) =>
                   r.kind === 'fold' ? (
                     <Fold key={k} count={r.count} />
@@ -202,6 +211,18 @@ function LayoutToggle() {
       <button type="button" className={option(on)} aria-pressed={on} onClick={() => setOn(true)} title="Side-by-side diff">
         <Columns2 size={16} />
       </button>
+    </div>
+  )
+}
+
+/** The top of a side-by-side column: which version it shows, and when it was saved. */
+function ColumnHeader({ label, time, className = '' }: { label: string; time: string; className?: string }) {
+  return (
+    <div
+      className={`sticky top-0 truncate border-b border-neutral-200 bg-neutral-100 px-3 py-1 font-sans text-xs text-neutral-600 dark:border-neutral-800 dark:bg-neutral-800 dark:text-neutral-300 ${className}`}
+    >
+      <span className="font-medium text-neutral-800 dark:text-neutral-100">{label}</span>
+      <span className="text-neutral-500"> · {time}</span>
     </div>
   )
 }
