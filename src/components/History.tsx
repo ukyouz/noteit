@@ -85,7 +85,11 @@ export function RevisionBar() {
         type="button"
         onClick={() => void restore()}
         disabled={latest || !rev || texts[rev.id] === undefined || restoring}
-        title="Make this version the note's current text (saved as a new version)"
+        title={
+          latest
+            ? 'This is the current version'
+            : `Restore version ${index + 1} (${format(rev?.modifiedTime)}) as the note's current text, saved as a new version`
+        }
         className="flex shrink-0 items-center gap-1.5 rounded-md border border-teal-600 bg-teal-600 px-3 py-1 text-sm text-white hover:border-teal-700 hover:bg-teal-700 disabled:opacity-40 disabled:hover:bg-teal-600"
       >
         {restoring ? <Loader2 size={15} className="animate-spin" /> : <RotateCcw size={15} />}
