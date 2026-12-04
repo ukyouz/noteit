@@ -4,6 +4,7 @@ import { isModKey, modLabel } from '../shortcuts'
 import { allNotes, searchNoteText, useApp, type NoteEntry, type TextHit } from '../state'
 import { displayName, matchNames, recentNotes } from './noteMatch'
 import { useT } from '../i18n'
+import { menuSide, useNavAtBottom } from './navPlacement'
 
 type TextSearchState =
   | { status: 'loading'; query: string }
@@ -31,6 +32,7 @@ export function NoteLabel({ entry }: { entry: NoteEntry }) {
  */
 export function SearchBox() {
   const t = useT()
+  const atBottom = useNavAtBottom()
   const children = useApp((s) => s.children)
   const folder = useApp((s) => s.folder)
   const [text, setText] = useState('')
@@ -231,7 +233,7 @@ export function SearchBox() {
           aria-label={textSearch ? t('Notes containing the text') : query ? t('Matching notes') : t('Recent notes')}
           // Keep focus in the input while clicking options.
           onMouseDown={(e) => e.preventDefault()}
-          className="absolute left-0 z-20 mt-2 max-h-[min(28rem,70vh)] w-full min-w-72 overflow-y-auto rounded-lg border border-neutral-200 bg-white p-1 text-sm shadow-lg dark:border-neutral-800 dark:bg-neutral-900"
+          className={`absolute left-0 z-20 ${menuSide(atBottom)} max-h-[min(28rem,70vh)] w-full min-w-72 overflow-y-auto rounded-lg border border-neutral-200 bg-white p-1 text-sm shadow-lg dark:border-neutral-800 dark:bg-neutral-900`}
         >
           {textSearch ? (
             <>

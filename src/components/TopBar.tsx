@@ -11,7 +11,9 @@ import {
   Menu,
   LayoutList,
   Monitor,
+  PanelBottom,
   PanelTop,
+  PanelTopDashed,
   Moon,
   NotebookPen,
   PenLine,
@@ -25,7 +27,8 @@ import type { Account } from '../account'
 import { cloudSources, isCloud, isDemoMode, providers } from '../cloud'
 import { ServiceIcon } from './ServiceIcons'
 import { supportsLocalFolders } from '../localFolder'
-import { TRASH_DAYS_CHOICES, useSettings, type EditorStyle, type TrashDays } from '../settings'
+import { TRASH_DAYS_CHOICES, useSettings, type EditorStyle, type NavPosition, type TrashDays } from '../settings'
+import { NavAtBottom, menuSide, useNavAtBottom } from './navPlacement'
 import { useApp } from '../state'
 import { SearchBox } from './SearchBox'
 import { useTheme, type Theme } from '../theme'
@@ -53,7 +56,7 @@ function useDismiss(ref: RefObject<HTMLElement | null>, open: boolean, close: ()
 }
 
 const popup =
-  'absolute right-0 z-20 mt-2 rounded-lg border border-neutral-200 bg-white p-1 text-sm shadow-lg dark:border-neutral-800 dark:bg-neutral-900'
+  'absolute right-0 z-20 rounded-lg border border-neutral-200 bg-white p-1 text-sm shadow-lg dark:border-neutral-800 dark:bg-neutral-900'
 
 type Sync = 'saved' | 'unsaved' | 'saving' | 'offline' | 'error'
 
@@ -116,6 +119,12 @@ const themes: { value: Theme; label: string; icon: LucideIcon }[] = [
   { value: 'dark', label: 'Dark', icon: Moon },
 ]
 
+const navPositions: { value: NavPosition; label: string; icon: LucideIcon; desc: string }[] = [
+  { value: 'floating', label: 'Floating', icon: PanelTopDashed, desc: 'At the top, sliding away as you scroll a note.' },
+  { value: 'top', label: 'Top', icon: PanelTop, desc: 'Always at the top.' },
+  { value: 'bottom', label: 'Bottom', icon: PanelBottom, desc: 'Always at the bottom.' },
+]
+
 const editorStyles: { value: EditorStyle; label: string; icon: LucideIcon; desc: string }[] = [
   { value: 'toolbar', label: 'Toolbar', icon: PanelTop, desc: 'Formatting buttons above the note.' },
   { value: 'blocks', label: 'Blocks', icon: LayoutList, desc: 'A Notion-like editor.' },
@@ -123,15 +132,19 @@ const editorStyles: { value: EditorStyle; label: string; icon: LucideIcon; desc:
 
 /** The small triangle on a menu's top edge, pointing up at the button (aligned for a ~28px button at the right). */
 function MenuPointer() {
+  const atBottom = useNavAtBottom()
   return (
     <span
       aria-hidden
-      className="absolute -top-1.5 right-2 size-3 rotate-45 border-t border-l border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900"
+      className={`absolute right-2 size-3 rotate-45 border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900 ${atBottom ? '-bottom-1.5 border-r border-b' : '-top-1.5 border-t border-l'}`}
     />
   )
 }
 
 function SettingsMenu() {
+  const atBottom = useNavAtBottom()
+  const navPosition = useSettings((s) => s.navPosition)
+  const setNavPosition = useSettings((s) => s.setNavPosition)
   const editorStyle = useSettings((s) => s.editorStyle)
   const setEditorStyle = useSettings((s) => s.setEditorStyle)
   const theme = useTheme((s) => s.theme)
@@ -165,8 +178,10 @@ function SettingsMenu() {
         <Settings size={17} />
       </button>
       {open && (
-        <div className={`${popup} w-64 p-3`}>
+        <div className={`${popup} ${menuSide(atBottom)} w-64 p-0!`}>
           <MenuPointer />
+          {/* Scrolls when the window is too short for it; the pointer stays outside. */}
+          <div className="max-h-[calc(100dvh-4.5rem)] overflow-y-auto rounded-lg p-3">
           <p id="theme-label" className="mb-2 text-sm font-medium">
             {t('Color theme')}
           </p>
@@ -229,6 +244,32 @@ function SettingsMenu() {
           <p id="editor-style-desc" className="mt-1.5 text-xs text-neutral-500">
             {t(editorStyles.find((s) => s.value === editorStyle)?.desc ?? '')}
           </p>
+          <p id="nav-position-label" className="mt-3 mb-2 text-sm font-medium">
+            {t('Navigation bar')}
+          </p>
+          <div
+            role="radiogroup"
+            aria-labelledby="nav-position-label"
+            aria-describedby="nav-position-desc"
+            className="grid grid-cols-3 gap-1 rounded-md bg-neutral-100 p-1 dark:bg-neutral-800"
+          >
+            {navPositions.map(({ value, label, icon: Icon }) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={navPosition === value}
+                onClick={() => setNavPosition(value)}
+                className={`flex items-center justify-center gap-1 rounded px-1.5 py-1 text-[11px] ${navPosition === value ? 'bg-white text-neutral-900 shadow-sm dark:bg-neutral-950 dark:text-white' : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'}`}
+              >
+                <Icon size={16} />
+                {t(label)}
+              </button>
+            ))}
+          </div>
+          <p id="nav-position-desc" className="mt-1.5 text-xs text-neutral-500">
+            {t(navPositions.find((p) => p.value === navPosition)?.desc ?? '')}
+          </p>
           <SettingSwitch
             id="full-width"
             label={t('Full-width notes')}
@@ -283,6 +324,7 @@ function SettingsMenu() {
             </p>
           </div>
           <AppVersion />
+          </div>
         </div>
       )}
     </div>
@@ -399,6 +441,7 @@ export function Avatar({ account, size = 28 }: { account: Account | null; size?:
 }
 
 function AccountMenu() {
+  const atBottom = useNavAtBottom()
   const source = useApp((s) => s.source)
   const folder = useApp((s) => s.folder)
   const openLocalFolder = useApp((s) => s.openLocalFolder)
@@ -446,7 +489,7 @@ function AccountMenu() {
         )}
       </button>
       {open && !cloud && (
-        <div className={`${popup} w-64`}>
+        <div className={`${popup} ${menuSide(atBottom)} w-64`}>
           <MenuPointer />
           {source === 'local' && (
             <div className="border-b border-neutral-200 px-2 pt-1.5 pb-2.5 dark:border-neutral-800">
@@ -476,7 +519,7 @@ function AccountMenu() {
         </div>
       )}
       {open && cloud && (
-        <div className={`${popup} w-64`}>
+        <div className={`${popup} ${menuSide(atBottom)} w-64`}>
           <MenuPointer />
           {account && (
             <div className="flex items-center gap-2.5 px-2 pt-1.5 pb-1.5">
@@ -568,13 +611,17 @@ function RenameWorkspaceForm({ current, onDone }: { current: string; onDone: (na
 
 /** The site header. `minimal` (the sign-in screen) keeps only the brand and Settings. */
 export function TopBar({ minimal = false }: { minimal?: boolean }) {
+  const atBottom = useSettings((s) => s.navPosition === 'bottom') && !minimal
   const source = useApp((s) => s.source)
   const sidebarOpen = useApp((s) => s.sidebarOpen)
   const setSidebarOpen = useApp((s) => s.setSidebarOpen)
   const t = useT()
 
   return (
-    <header className="flex items-center gap-3 border-b border-neutral-200 px-3 py-2 dark:border-neutral-800">
+    <NavAtBottom.Provider value={atBottom}>
+    <header
+      className={`flex items-center gap-3 border-neutral-200 bg-white px-3 py-2 dark:border-neutral-800 dark:bg-neutral-950 ${atBottom ? 'border-t' : 'border-b'}`}
+    >
       {!minimal && (
         <button
           type="button"
@@ -602,5 +649,6 @@ export function TopBar({ minimal = false }: { minimal?: boolean }) {
         <SettingsMenu />
       </div>
     </header>
+    </NavAtBottom.Provider>
   )
 }

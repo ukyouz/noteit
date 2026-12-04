@@ -14,6 +14,7 @@ const SHOW_UNCHANGED_KEY = 'noteit.showUnchanged'
 const TOC_OPEN_KEY = 'noteit.tocOpen'
 const TOC_WIDTH_KEY = 'noteit.tocWidth'
 const TRASH_DAYS_KEY = 'noteit.trashDays'
+const NAV_POSITION_KEY = 'noteit.navPosition'
 
 /** How long deleted notes may stay in .trash, in days; 0 keeps them until deleted by hand. */
 export const TRASH_DAYS_CHOICES = [7, 14, 30, 0] as const
@@ -58,6 +59,15 @@ function loadSidebarWidth() {
  */
 export type EditorStyle = 'toolbar' | 'blocks'
 
+/**
+ * Where the site navbar sits.
+ * floating: at the top, sliding away as a note scrolls down (the note's name bar stays).
+ * top: always at the top.
+ * bottom: always at the bottom.
+ */
+export type NavPosition = 'floating' | 'top' | 'bottom'
+const toNavPosition = (value: unknown): NavPosition => (value === 'floating' || value === 'bottom' ? value : 'top')
+
 type Settings = {
   /**
    * Save while typing. Off by default: notes then save on Cmd/Ctrl+S, the
@@ -67,6 +77,8 @@ type Settings = {
   setAutoSave: (on: boolean) => void
   editorStyle: EditorStyle
   setEditorStyle: (style: EditorStyle) => void
+  navPosition: NavPosition
+  setNavPosition: (position: NavPosition) => void
   /** Desktop sidebar width in px, set by dragging its edge. */
   sidebarWidth: number
   setSidebarWidth: (width: number) => void
@@ -127,6 +139,12 @@ export const useSettings = create<Settings>((set) => ({
     if (editorStyle === 'blocks') localStorage.setItem(EDITOR_STYLE_KEY, 'blocks')
     else localStorage.removeItem(EDITOR_STYLE_KEY)
     set({ editorStyle })
+  },
+  navPosition: toNavPosition(localStorage.getItem(NAV_POSITION_KEY)),
+  setNavPosition(navPosition) {
+    if (navPosition === 'top') localStorage.removeItem(NAV_POSITION_KEY)
+    else localStorage.setItem(NAV_POSITION_KEY, navPosition)
+    set({ navPosition })
   },
   sidebarWidth: loadSidebarWidth(),
   setSidebarWidth(width) {
