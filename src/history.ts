@@ -19,6 +19,8 @@ type History = {
   error: string | null
   open: (noteId: string) => Promise<void>
   step: (by: number) => void
+  /** Show the version at `index` (oldest first). */
+  goTo: (index: number) => void
   close: () => void
   restore: () => Promise<void>
 }
@@ -69,8 +71,12 @@ export const useHistory = create<History>((set, get) => {
     },
 
     step(by) {
+      get().goTo(get().index + by)
+    },
+
+    goTo(to) {
       const { revisions, index, noteId } = get()
-      const next = Math.min(revisions.length - 1, Math.max(0, index + by))
+      const next = Math.min(revisions.length - 1, Math.max(0, to))
       if (!noteId || next === index) return
       set({ index: next, error: null })
       void loadShown()

@@ -1,5 +1,5 @@
-import { ChevronLeft, ChevronRight, Columns2, FoldVertical, UnfoldVertical, History as HistoryIcon, Loader2, RotateCcw, Rows2, X } from 'lucide-react'
-import { Fragment, useEffect, useMemo } from 'react'
+import { ChevronDown, ChevronLeft, ChevronRight, Columns2, FoldVertical, UnfoldVertical, History as HistoryIcon, Loader2, RotateCcw, Rows2, X } from 'lucide-react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useHistory } from '../history'
 import { foldUnchanged, lineDiff, sideBySide, type DiffLine } from '../lineDiff'
 import { useSettings } from '../settings'
@@ -66,17 +66,18 @@ export function RevisionBar() {
           <ChevronRight size={16} />
         </button>
       </div>
-      <span className="min-w-0 truncate text-sm text-neutral-800 dark:text-neutral-200" aria-live="polite">
-        {revisions.length === 0 ? (
-          loading ? 'Loading versions…' : 'No earlier versions'
-        ) : (
-          <>
-            Version {index + 1} of {revisions.length}
-            <span className="text-neutral-500"> · {format(rev?.modifiedTime)}</span>
-            {latest && <span className="ml-1.5 rounded bg-teal-600 px-1.5 py-0.5 text-xs text-white">Current</span>}
-          </>
-        )}
-      </span>
+      {revisions.length === 0 ? (
+        <span className="min-w-0 truncate text-sm text-neutral-800 dark:text-neutral-200">
+          {loading ? 'Loading versions…' : 'No earlier versions'}
+        </span>
+      ) : (
+        <div className="flex min-w-0 items-center gap-1 text-sm text-neutral-800 dark:text-neutral-200">
+          <VersionPicker />
+          <span className="shrink-0">of {revisions.length}</span>
+          <span className="min-w-0 truncate text-neutral-500">· {format(rev?.modifiedTime)}</span>
+          {latest && <span className="ml-1 shrink-0 rounded bg-teal-600 px-1.5 py-0.5 text-xs text-white">Current</span>}
+        </div>
+      )}
       {loading && <Loader2 size={14} className="animate-spin text-neutral-400" />}
       <span className="mr-auto" />
       <UnchangedToggle />
@@ -179,6 +180,92 @@ export function RevisionDiff() {
           </>
         )}
       </div>
+    </div>
+  )
+}
+
+/** "Version N" as a button: opens a list of every version (newest first) to jump to one. */
+function VersionPicker() {
+  const revisions = useHistory((s) => s.revisions)
+  const index = useHistory((s) => s.index)
+  const goTo = useHistory((s) => s.goTo)
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  const list = useRef<HTMLUListElement>(null)
+
+  // Close on a click elsewhere; on opening, focus the version shown.
+  useEffect(() => {
+    if (!open) return
+    list.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus()
+    const onDown = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false)
+    }
+    window.addEventListener('pointerdown', onDown)
+    return () => window.removeEventListener('pointerdown', onDown)
+  }, [open])
+
+  const pick = (k: number) => {
+    goTo(k)
+    setOpen(false)
+    root.current?.querySelector<HTMLElement>('button')?.focus()
+  }
+  // Inside the list, ↑/↓ move between versions and Esc closes it (not the history).
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') setOpen(false)
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const items = [...(list.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])]
+      const at = items.indexOf(document.activeElement as HTMLElement)
+      items[Math.min(items.length - 1, Math.max(0, at + (e.key === 'ArrowDown' ? 1 : -1)))]?.focus()
+    } else if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
+  return (
+    <div ref={root} className="relative shrink-0" onKeyDown={open ? onKey : undefined}>
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        title="Jump to a version"
+        className="flex items-center gap-1 rounded-md border border-amber-300 bg-white px-2 py-0.5 font-medium hover:bg-amber-100 dark:border-amber-800 dark:bg-neutral-900 dark:hover:bg-amber-900/50"
+      >
+        Version {index + 1}
+        <ChevronDown size={14} className="text-neutral-500" />
+      </button>
+      {open && (
+        <ul
+          ref={list}
+          role="listbox"
+          aria-label="Versions"
+          className="absolute top-full left-0 z-30 mt-1 max-h-80 w-64 overflow-y-auto rounded-md border border-neutral-200 bg-white py-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
+        >
+          {revisions
+            .map((r, k) => ({ r, k }))
+            .reverse()
+            .map(({ r, k }) => (
+              <li
+                key={r.id}
+                role="option"
+                aria-selected={k === index}
+                tabIndex={-1}
+                onClick={() => pick(k)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    pick(k)
+                  }
+                }}
+                className={`flex cursor-pointer items-baseline gap-2 px-3 py-1 text-sm outline-none hover:bg-amber-50 focus:bg-amber-100 dark:hover:bg-amber-950/40 dark:focus:bg-amber-900/50 ${k === index ? 'font-medium text-amber-900 dark:text-amber-200' : 'text-neutral-800 dark:text-neutral-200'}`}
+              >
+                <span className="w-20 shrink-0">Version {k + 1}</span>
+                <span className="min-w-0 truncate text-xs text-neutral-500">{format(r.modifiedTime)}</span>
+                {k === revisions.length - 1 && <span className="ml-auto shrink-0 text-xs text-teal-700 dark:text-teal-400">Current</span>}
+              </li>
+            ))}
+        </ul>
+      )}
     </div>
   )
 }
