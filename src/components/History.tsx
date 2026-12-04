@@ -239,7 +239,7 @@ function VersionPicker() {
           ref={list}
           role="listbox"
           aria-label="Versions"
-          className="absolute top-full left-0 z-30 mt-1 max-h-80 w-64 overflow-y-auto rounded-md border border-neutral-200 bg-white py-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
+          className="absolute top-full left-0 z-30 mt-1 max-h-80 w-max max-w-[calc(100vw-2rem)] min-w-56 overflow-y-auto rounded-md border border-neutral-200 bg-white py-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
         >
           {revisions
             .map((r, k) => ({ r, k }))
@@ -259,9 +259,9 @@ function VersionPicker() {
                 }}
                 className={`flex cursor-pointer items-baseline gap-2 px-3 py-1 text-sm outline-none hover:bg-amber-50 focus:bg-amber-100 dark:hover:bg-amber-950/40 dark:focus:bg-amber-900/50 ${k === index ? 'font-medium text-amber-900 dark:text-amber-200' : 'text-neutral-800 dark:text-neutral-200'}`}
               >
-                <span className="w-20 shrink-0">Version {k + 1}</span>
-                <span className="min-w-0 truncate text-xs text-neutral-500">{format(r.modifiedTime)}</span>
-                {k === revisions.length - 1 && <span className="ml-auto shrink-0 text-xs text-teal-700 dark:text-teal-400">Current</span>}
+                <span className="w-20 shrink-0 whitespace-nowrap">Version {k + 1}</span>
+                <span className="text-xs whitespace-nowrap text-neutral-500">{format(r.modifiedTime)}</span>
+                {k === revisions.length - 1 && <span className="ml-auto shrink-0 pl-2 text-xs text-teal-700 dark:text-teal-400">Current</span>}
               </li>
             ))}
         </ul>
