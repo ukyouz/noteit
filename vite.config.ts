@@ -1,8 +1,34 @@
+import { execSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+
+// Which build this is: the commit it was built from, and when. Shown on
+// hover in Settings, and written to version.json (left out of the offline cache) so a
+// running copy can ask the server whether a newer build is out.
+const gitHash = () => {
+  try {
+    return execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim()
+  } catch {
+    return 'unknown'
+  }
+}
+const BUILD = { version: gitHash(), time: new Date().toISOString() }
+// The release number people see, from package.json (raise it with `npm version`).
+const { version: RELEASE } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }
+
+function versionFile(): Plugin {
+  return {
+    name: 'noteit-version',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify(BUILD) })
+    },
+  }
+}
 
 // Content-Security-Policy for the built app: only our own scripts and the
 // Google and Dropbox services the app talks to may run or be reached, so a
@@ -41,11 +67,17 @@ function contentSecurityPolicy(): Plugin {
   }
 }
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
+  define: {
+    __APP_RELEASE__: JSON.stringify(RELEASE),
+    __APP_VERSION__: JSON.stringify(command === 'build' ? BUILD.version : 'dev'),
+    __BUILD_TIME__: JSON.stringify(command === 'build' ? BUILD.time : ''),
+  },
   plugins: [
     react(),
     tailwindcss(),
     contentSecurityPolicy(),
+    versionFile(),
     // Installable app: a manifest, and a service worker that keeps the app
     // itself so it opens offline (notes are kept by src/offline.ts). A new
     // version takes over in the background and loads on the next reload, so
@@ -81,4 +113,4 @@ export default defineConfig({
       },
     }),
   ],
-})
+}))

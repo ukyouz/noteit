@@ -65,7 +65,14 @@ export default function App() {
   return (
     <>
       {mode === 'loading' && <LoadingScreen />}
-      {mode === 'signedOut' && <SignInScreen />}
+      {mode === 'signedOut' && (
+        <div className="flex h-full flex-col">
+          <TopBar minimal />
+          <div className="min-h-0 flex-1 overflow-auto">
+            <SignInScreen />
+          </div>
+        </div>
+      )}
       {mode === 'needsFolder' && <ChooseFolderScreen />}
       {mode === 'reconnect' && <ReconnectScreen />}
       {mode === 'ready' && <MainLayout />}

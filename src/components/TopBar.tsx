@@ -30,6 +30,7 @@ import { useApp } from '../state'
 import { SearchBox } from './SearchBox'
 import { useTheme, type Theme } from '../theme'
 import { languages, useLang, useT, type LangChoice } from '../i18n'
+import { APP_RELEASE, APP_VERSION, BUILD_TIME, checkForUpdate, type UpdateCheck } from '../version'
 
 const saveKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘S' : 'Ctrl+S'
 
@@ -120,6 +121,15 @@ const editorStyles: { value: EditorStyle; label: string; icon: LucideIcon; desc:
   { value: 'blocks', label: 'Blocks', icon: LayoutList, desc: 'A Notion-like editor.' },
 ]
 
+/** The small triangle on a menu's top edge, pointing up at the button (aligned for a ~28px button at the right). */
+function MenuPointer() {
+  return (
+    <span
+      aria-hidden
+      className="absolute -top-1.5 right-2 size-3 rotate-45 border-t border-l border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900"
+    />
+  )
+}
 
 function SettingsMenu() {
   const editorStyle = useSettings((s) => s.editorStyle)
@@ -156,10 +166,7 @@ function SettingsMenu() {
       </button>
       {open && (
         <div className={`${popup} w-64 p-3`}>
-          <span
-            aria-hidden
-            className="absolute -top-1.5 right-2 size-3 rotate-45 border-t border-l border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900"
-          />
+          <MenuPointer />
           <p id="theme-label" className="mb-2 text-sm font-medium">
             {t('Color theme')}
           </p>
@@ -182,7 +189,7 @@ function SettingsMenu() {
               </button>
             ))}
           </div>
-          <div className="mt-3 flex items-center justify-between gap-3 border-t border-neutral-200 pt-3 dark:border-neutral-800">
+          <div className="mt-3 flex items-center justify-between gap-3">
             <label htmlFor="ui-lang" className="text-sm font-medium">{t('Language')}</label>
             <select
               id="ui-lang"
@@ -196,7 +203,7 @@ function SettingsMenu() {
               ))}
             </select>
           </div>
-          <p id="editor-style-label" className="mt-3 mb-2 border-t border-neutral-200 pt-3 text-sm font-medium dark:border-neutral-800">
+          <p id="editor-style-label" className="mt-3 mb-2 text-sm font-medium">
             {t('Editor style')}
           </p>
           <div
@@ -248,7 +255,7 @@ function SettingsMenu() {
             onChange={setAttachmentsByMonth}
           />
           {/* The label and its menu on one line, the description below at full width. */}
-          <div className="mt-3 border-t border-neutral-200 pt-3 dark:border-neutral-800">
+          <div className="mt-3">
             <div className="flex items-center justify-between gap-3">
               <label htmlFor="trash-days" className="text-sm font-medium">{t('Keep deleted notes')}</label>
               <select
@@ -275,12 +282,65 @@ function SettingsMenu() {
                     })}
             </p>
           </div>
+          <AppVersion />
         </div>
       )}
     </div>
   )
 }
 
+/** Which build is running, and a way to fetch the newest one. */
+function AppVersion() {
+  const t = useT()
+  const [check, setCheck] = useState<UpdateCheck | 'checking' | null>(null)
+  const built = BUILD_TIME ? new Date(BUILD_TIME).toLocaleDateString() : ''
+  return (
+    <div className="-mx-3 mt-3 -mb-3 rounded-b-[7px] border-t border-neutral-200 bg-neutral-50 px-3 pt-3 pb-3 dark:border-neutral-800 dark:bg-neutral-950">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm font-medium">{t('Version')}</span>
+        <span className="text-xs text-neutral-500" title={built ? `${APP_VERSION} · ${built}` : APP_VERSION}>
+          {APP_RELEASE}
+        </span>
+      </div>
+      {APP_VERSION !== 'dev' && (
+        <div className="mt-1.5 flex items-center justify-between gap-3">
+          <p className="text-xs text-neutral-500" aria-live="polite">
+            {check === 'checking'
+              ? t('Checking…')
+              : check === 'latest'
+                ? t('You have the latest version.')
+                : check === 'ready'
+                  ? t('A new version is ready.')
+                  : check === 'offline'
+                    ? t("Couldn't check for updates.")
+                    : ''}
+          </p>
+          {check === 'ready' ? (
+            <button
+              type="button"
+              onClick={() => location.reload()}
+              className="shrink-0 rounded-md bg-teal-600 px-2 py-0.5 text-sm text-white hover:bg-teal-700"
+            >
+              {t('Reload')}
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={check === 'checking'}
+              onClick={async () => {
+                setCheck('checking')
+                setCheck(await checkForUpdate())
+              }}
+              className="shrink-0 rounded-md border border-neutral-300 px-2 py-0.5 text-sm hover:bg-neutral-100 disabled:opacity-50 dark:border-neutral-700 dark:hover:bg-neutral-800"
+            >
+              {t('Check for updates')}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
 
 const thisMonth = () => {
   const now = new Date()
@@ -291,7 +351,7 @@ function SettingSwitch(props: { id: string; label: string; desc: string; on: boo
   const { id, label, desc, on, onChange } = props
   return (
     // The label and its switch on one line, the description below at full width.
-    <div className="mt-3 border-t border-neutral-200 pt-3 dark:border-neutral-800">
+    <div className="mt-3">
       <div className="flex items-center justify-between gap-3">
         <p id={`${id}-label`} className="text-sm font-medium">{label}</p>
         <button
@@ -387,6 +447,7 @@ function AccountMenu() {
       </button>
       {open && !cloud && (
         <div className={`${popup} w-64`}>
+          <MenuPointer />
           {source === 'local' && (
             <div className="border-b border-neutral-200 px-2 pt-1.5 pb-2.5 dark:border-neutral-800">
               <p className="truncate font-medium">{folder?.name}</p>
@@ -416,6 +477,7 @@ function AccountMenu() {
       )}
       {open && cloud && (
         <div className={`${popup} w-64`}>
+          <MenuPointer />
           {account && (
             <div className="flex items-center gap-2.5 px-2 pt-1.5 pb-1.5">
               <Avatar account={account} size={32} />
@@ -504,7 +566,8 @@ function RenameWorkspaceForm({ current, onDone }: { current: string; onDone: (na
   )
 }
 
-export function TopBar() {
+/** The site header. `minimal` (the sign-in screen) keeps only the brand and Settings. */
+export function TopBar({ minimal = false }: { minimal?: boolean }) {
   const source = useApp((s) => s.source)
   const sidebarOpen = useApp((s) => s.sidebarOpen)
   const setSidebarOpen = useApp((s) => s.setSidebarOpen)
@@ -512,28 +575,30 @@ export function TopBar() {
 
   return (
     <header className="flex items-center gap-3 border-b border-neutral-200 px-3 py-2 dark:border-neutral-800">
-      <button
-        type="button"
-        className="rounded-md p-1 hover:bg-neutral-100 md:hidden dark:hover:bg-neutral-800"
-        onClick={() => setSidebarOpen(!sidebarOpen)}
-        aria-label={t('Toggle sidebar')}
-      >
-        <Menu size={18} />
-      </button>
+      {!minimal && (
+        <button
+          type="button"
+          className="rounded-md p-1 hover:bg-neutral-100 md:hidden dark:hover:bg-neutral-800"
+          onClick={() => setSidebarOpen(!sidebarOpen)}
+          aria-label={t('Toggle sidebar')}
+        >
+          <Menu size={18} />
+        </button>
+      )}
       {/* The brand, in the accent color (teal), like the tab icon. */}
       <div className="flex items-center gap-2 font-semibold text-teal-700 dark:text-teal-400">
         <NotebookPen size={18} />
         <span>noteit</span>
       </div>
-      <SearchBox />
+      {!minimal && <SearchBox />}
       <div className="ml-auto flex items-center gap-2">
-        {source === 'demo' && (
+        {!minimal && source === 'demo' && (
           <span className="rounded-md bg-amber-50 px-2 py-0.5 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-300">
             {t('Demo mode')}
           </span>
         )}
-        <SyncStatus />
-        {(source !== 'demo' || supportsLocalFolders) && <AccountMenu />}
+        {!minimal && <SyncStatus />}
+        {!minimal && (source !== 'demo' || supportsLocalFolders) && <AccountMenu />}
         <SettingsMenu />
       </div>
     </header>
