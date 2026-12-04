@@ -221,14 +221,26 @@ function Line({ line, className = '' }: { line?: DiffLine; className?: string })
     line.kind === 'added'
       ? 'bg-green-50 text-green-900 dark:bg-green-950/60 dark:text-green-200'
       : line.kind === 'removed'
-        ? 'bg-red-50 text-red-900 line-through decoration-red-400/60 dark:bg-red-950/60 dark:text-red-200'
+        ? 'bg-red-50 text-red-900 dark:bg-red-950/60 dark:text-red-200'
         : 'text-neutral-700 dark:text-neutral-300'
   return (
     <div className={`flex min-w-0 whitespace-pre-wrap break-words ${tone} ${className}`}>
       <span className="w-6 shrink-0 text-center text-neutral-400 select-none">
         {line.kind === 'added' ? '+' : line.kind === 'removed' ? '−' : ''}
       </span>
-      <span className="min-w-0 flex-1 pr-3">{line.text || ' '}</span>
+      <span className="min-w-0 flex-1 pr-3">
+        {line.parts
+          ? line.parts.map((p, k) =>
+              p.changed ? (
+                <mark key={k} className={`rounded-sm text-inherit ${line.kind === 'added' ? 'bg-green-200 dark:bg-green-800/70' : 'bg-red-200 dark:bg-red-800/70'}`}>
+                  {p.text}
+                </mark>
+              ) : (
+                p.text
+              ),
+            )
+          : line.text || ' '}
+      </span>
     </div>
   )
 }

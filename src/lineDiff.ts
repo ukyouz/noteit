@@ -1,11 +1,14 @@
-export type DiffLine = { kind: 'same' | 'added' | 'removed'; text: string }
+/** A piece of a changed line; `changed` marks the words that differ from the line it pairs with. */
+export type LinePart = { text: string; changed: boolean }
+/** `parts`: on a changed line paired with the line it replaced (or replaces), its words split by what changed. */
+export type DiffLine = { kind: 'same' | 'added' | 'removed'; text: string; parts?: LinePart[] }
 /** A diff line, or a run of unchanged lines folded away. */
 export type DiffRow = DiffLine | { kind: 'fold'; count: number }
 
-/** Line-by-line diff of two texts: the common start and end are skipped, then LCS on what's left. */
-export function lineDiff(oldText: string, newText: string): DiffLine[] {
-  const old = oldText ? oldText.split('\n') : []
-  const cur = newText ? newText.split('\n') : []
+type Op<T> = { kind: 'same' | 'added' | 'removed'; item: T }
+
+/** Diff two sequences: the common start and end are skipped, then LCS on what's left. */
+function diffSeq<T>(old: T[], cur: T[]): Op<T>[] {
   let start = 0
   while (start < old.length && start < cur.length && old[start] === cur[start]) start++
   let endO = old.length
@@ -22,21 +25,68 @@ export function lineDiff(oldText: string, newText: string): DiffLine[] {
   for (let i = n - 1; i >= 0; i--)
     for (let j = m - 1; j >= 0; j--) lcs[i][j] = a[i] === b[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1])
 
-  const out: DiffLine[] = old.slice(0, start).map((text) => ({ kind: 'same', text }))
+  const out: Op<T>[] = old.slice(0, start).map((item) => ({ kind: 'same', item }))
   let i = 0
   let j = 0
   while (i < n || j < m) {
     if (i < n && j < m && a[i] === b[j]) {
-      out.push({ kind: 'same', text: a[i++] })
+      out.push({ kind: 'same', item: a[i++] })
       j++
     } else if (i < n && (j >= m || lcs[i + 1][j] >= lcs[i][j + 1])) {
-      out.push({ kind: 'removed', text: a[i++] })
+      out.push({ kind: 'removed', item: a[i++] })
     } else {
-      out.push({ kind: 'added', text: b[j++] })
+      out.push({ kind: 'added', item: b[j++] })
     }
   }
-  for (const text of old.slice(endO)) out.push({ kind: 'same', text })
+  for (const item of old.slice(endO)) out.push({ kind: 'same', item })
   return out
+}
+
+/** Line-by-line diff of two texts, with the words that changed marked on lines that replace each other. */
+export function lineDiff(oldText: string, newText: string): DiffLine[] {
+  const lines: DiffLine[] = diffSeq(oldText ? oldText.split('\n') : [], newText ? newText.split('\n') : []).map(
+    ({ kind, item }) => ({ kind, text: item }),
+  )
+  // In each run of changes, the k-th removed line pairs with the k-th added line.
+  for (let k = 0; k < lines.length; ) {
+    if (lines[k].kind === 'same') {
+      k++
+      continue
+    }
+    const removed: DiffLine[] = []
+    const added: DiffLine[] = []
+    for (; k < lines.length && lines[k].kind !== 'same'; k++) (lines[k].kind === 'removed' ? removed : added).push(lines[k])
+    for (let p = 0; p < Math.min(removed.length, added.length); p++) markWords(removed[p], added[p])
+  }
+  return lines
+}
+
+// Words, single CJK characters (those scripts don't space words), runs of spaces, or any other single character.
+const TOKEN = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]|[\p{L}\p{N}_]+|\s+|./gsu
+
+/** Split a removed line and the added line replacing it into parts, marking the words that differ. */
+function markWords(old: DiffLine, cur: DiffLine) {
+  const a = old.text.match(TOKEN) ?? []
+  const b = cur.text.match(TOKEN) ?? []
+  if (a.length * b.length > 250_000) return
+  const ops = diffSeq(a, b)
+  // Lines that share little are rewrites: marking nearly every word would only add noise.
+  const kept = ops.filter((o) => o.kind === 'same' && o.item.trim()).length
+  const words = Math.max(a.filter((t) => t.trim()).length, b.filter((t) => t.trim()).length)
+  if (!kept || kept < words * 0.3) return
+  const parts = (side: 'removed' | 'added') => {
+    const out: LinePart[] = []
+    for (const o of ops) {
+      if (o.kind !== 'same' && o.kind !== side) continue
+      const changed = o.kind !== 'same'
+      const last = out[out.length - 1]
+      if (last && last.changed === changed) last.text += o.item
+      else out.push({ text: o.item, changed })
+    }
+    return out
+  }
+  old.parts = parts('removed')
+  cur.parts = parts('added')
 }
 
 /** Fold runs of unchanged lines, keeping `context` lines next to each change. */
