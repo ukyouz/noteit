@@ -1463,10 +1463,19 @@ async function fetchVersionThenEdit(id: string) {
 async function readStored(item: DriveItem, textOnly = false): Promise<LoadedNote> {
   try {
     const { store } = useApp.getState()
-    const note: LoadedNote =
-      textOnly && store.readNoteText
-        ? { id: item.id, name: item.name, markdown: await store.readNoteText(item.id), version: '', modifiedTime: item.modifiedTime }
-        : await store.readNote(item)
+    let note: LoadedNote
+    if (textOnly && store.readNoteText) {
+      const [markdown, kept] = await Promise.all([
+        store.readNoteText(item.id),
+        offline.keptNote(item.id).catch(() => undefined),
+      ])
+      // Unchanged since this device kept it: that copy's version still holds,
+      // so it stays editable (offline too) without asking for the version.
+      const version = kept?.markdown === markdown ? kept.version : ''
+      note = { id: item.id, name: item.name, markdown, version, modifiedTime: item.modifiedTime }
+    } else {
+      note = await store.readNote(item)
+    }
     void offline.keepNote(note)
     return note
   } catch (e) {
