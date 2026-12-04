@@ -27,6 +27,15 @@
         "--bypass-lock"
       ],
       "port": 5174
+    },
+    {
+      "name": "noteit-pwa",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "VITE_GOOGLE_CLIENT_ID= npx vite build && npx vite preview --port 4174 --strictPort"
+      ],
+      "port": 4174
     }
   ]
 }

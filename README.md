@@ -64,6 +64,12 @@ In Chrome, Edge and other Chromium browsers, **Open a folder on this computer** 
 - Files have no ids of their own, so noteit keeps them in `.noteit/ids.json`. Renames and moves made in noteit keep pins and tags; a note renamed outside noteit counts as a new note.
 - In development, `window.__openLocal(handle)` opens any directory handle, such as `await navigator.storage.getDirectory()`, without the picker.
 
+## Install as an app
+
+noteit is a PWA: in Chrome or Edge, use *Install noteit* in the address bar (Safari: *Add to Dock*). It opens in its own window and starts offline; a new version loads on the next reload. Installed in Chrome, it can also keep access to a local folder ("Allow on every visit"). `npm run build && npm run preview` serves it with the service worker, which `npm run dev` leaves out.
+
+The app icons come from `public/pwa-icon.svg`: after changing it, run `npx pwa-assets-generator`.
+
 ## How it works
 
 | Path | What it does |
