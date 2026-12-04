@@ -53,6 +53,18 @@ export interface NoteStore {
   listChildren(folderId: string): Promise<DriveItem[]>
   readNote(file: DriveItem): Promise<LoadedNote>
   /**
+   * Optional: the note as stored, or null when it's deleted or directly in the
+   * workspace's .trash, found by its id alone (no folder listing).
+   */
+  readLiveNote?(rootId: string, id: string): Promise<LoadedNote | null>
+  /** Optional: whether the note still exists (not deleted, not directly in .trash), by its id alone. */
+  isLive?(rootId: string, id: string): Promise<boolean>
+  /**
+   * Optional: the note's text and its details (version, name, time) as
+   * separate requests, so the text can be shown before the details arrive.
+   */
+  readNoteParts?(file: DriveItem): { markdown: Promise<string>; meta: Promise<Omit<LoadedNote, 'markdown'>> }
+  /**
    * Overwrite a note. Throws ConflictError if the remote version is no longer
    * `baseVersion`, unless `force` is set.
    */

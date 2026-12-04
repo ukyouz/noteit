@@ -18,6 +18,7 @@ export function NotePane() {
   const noteLoading = useApp((s) => s.noteLoading)
   const pendingNote = useApp((s) => !!s.pendingNote)
   const editing = useApp((s) => s.editing)
+  const noteReadOnly = useApp((s) => s.noteReadOnly)
   const setEditing = useApp((s) => s.setEditing)
   const cancelEditing = useApp((s) => s.cancelEditing)
   const rawMode = useApp((s) => s.rawMode)
@@ -112,9 +113,11 @@ export function NotePane() {
         <button
           type="button"
           onClick={() => setEditing(!editing)}
-          title={editing ? `Save (${modLabel}S)` : `Edit (${modLabel}E)`}
+          // Saves need the note's version, which loads after its text.
+          disabled={!editing && (noteLoading || noteReadOnly)}
+          title={editing ? `Save (${modLabel}S)` : noteReadOnly ? "Can't edit: this note's details didn't load" : `Edit (${modLabel}E)`}
           // Teal: the main action (Edit, then Save).
-          className="flex shrink-0 items-center gap-1.5 rounded-md border border-teal-600 bg-teal-600 px-3 py-1 text-sm text-white hover:border-teal-700 hover:bg-teal-700 dark:border-teal-600 dark:bg-teal-600 dark:hover:border-teal-500 dark:hover:bg-teal-500"
+          className="flex shrink-0 items-center gap-1.5 rounded-md border border-teal-600 bg-teal-600 px-3 py-1 text-sm text-white hover:border-teal-700 hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-teal-600 dark:bg-teal-600 dark:hover:border-teal-500 dark:hover:bg-teal-500"
         >
           {editing ? <Save size={15} /> : <Pencil size={15} />}
           {editing ? 'Save' : 'Edit'}

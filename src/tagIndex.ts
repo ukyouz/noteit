@@ -37,7 +37,7 @@ import {
   useApp,
   type TreeSnapshot,
 } from './state'
-import type { DriveItem } from './storage/types'
+import type { DriveItem, LoadedNote } from './storage/types'
 
 type Base = { id: string; noteId: string; at: number }
 export type JournalEntry =
@@ -55,6 +55,8 @@ type NewEntry = JournalEntry extends infer E ? (E extends JournalEntry ? Omit<E,
 const DEVICE_KEY = 'noteit.deviceId'
 const journalKey = (root: string) => `noteit.tagJournal:${root}`
 const appliedKey = (root: string) => `noteit.tagJournal.applied:${root}`
+/** Other devices' journals as last read in full: file name -> its modified time. */
+const seenKey = (root: string) => `noteit.tagJournal.seen:${root}`
 const JOURNAL_DIR = ['.noteit', 'journal']
 
 function deviceId(): string {
@@ -121,23 +123,35 @@ async function upload() {
   }
 }
 
-/** Entries other devices left in their journals that this device hasn't applied yet. */
-async function othersEntries(r: string): Promise<JournalEntry[]> {
+/**
+ * Entries other devices left in their journals that this device hasn't applied
+ * yet, and each journal's modified time, to save once they're all applied.
+ * A journal unchanged since then isn't downloaded again.
+ */
+async function othersEntries(r: string): Promise<{ entries: JournalEntry[]; seen: Record<string, string> }> {
   const { store: s } = useApp.getState()
   const files = await s.listAttachments(r, JOURNAL_DIR[0])
   const applied = new Set(readJson<string[]>(appliedKey(r), []))
+  const before = readJson<Record<string, string>>(seenKey(r), {})
+  const seen: Record<string, string> = {}
   const mine = `${deviceId()}.json`
   const out: JournalEntry[] = []
   for (const f of files) {
     if (f.path.length !== 3 || f.path[1] !== JOURNAL_DIR[1] || f.path[2] === mine) continue
+    const name = f.path[2]
+    if (f.modifiedTime && before[name] === f.modifiedTime) {
+      seen[name] = f.modifiedTime
+      continue
+    }
     try {
       const list = JSON.parse(await (await s.readAttachment(r, f.path)).text()) as JournalEntry[]
       out.push(...list.filter((e) => !applied.has(e.id)))
+      if (f.modifiedTime) seen[name] = f.modifiedTime
     } catch {
       // A journal that can't be read is left for its own device.
     }
   }
-  return out
+  return { entries: out, seen }
 }
 
 function markApplied(r: string, ids: string[]) {
@@ -184,13 +198,15 @@ async function work() {
       store(r, entries)
     }
     if (checkOthers) {
-      const others = await othersEntries(r)
+      const { entries: others, seen } = await othersEntries(r)
       while (others.length) {
         const batch = nextBatch(others)
         await apply(batch)
         markApplied(r, batch.map((e) => e.id))
         others.splice(0, others.length, ...others.filter((e) => !batch.includes(e)))
       }
+      // All applied: these journals needn't be read again until they change.
+      localStorage.setItem(seenKey(r), JSON.stringify(seen))
       checkOthers = false
     }
     if (uploadNeeded) await upload()
@@ -213,8 +229,7 @@ async function apply(batch: JournalEntry[]) {
   const first = batch[0]
   if (first.kind === 'sync') return applySync(first.tag, [...new Set(batch.map((e) => e.noteId))])
   // The note may be gone; nothing to change then.
-  if (!inTree(first.noteId, useApp.getState())) await useApp.getState().loadAllFolders()
-  if (!inTree(first.noteId, useApp.getState())) return
+  if (!inTree(first.noteId, useApp.getState()) && !(await readIfLive(first.noteId))) return
   if (first.kind === 'renameTag') {
     await patchFront(first.noteId, (f) => {
       const tags = readTags(f)
@@ -230,23 +245,17 @@ async function apply(batch: JournalEntry[]) {
 
 /** Put each note in or out of the tag's list, by the tags the note has now. */
 async function applySync(tag: string, noteIds: string[]) {
-  const app = useApp.getState()
   // The note's own save goes first, so its stored tags are the ones to follow.
   await afterSaves()
   const kept = new Set((await outbox(root() ?? '')).map((e) => e.id))
   if (noteIds.some((id) => kept.has(id))) throw new TypeError('A note’s save is still waiting on this device.')
-  await app.loadAllFolders()
   const want = new Map<string, boolean>()
   for (const id of noteIds) {
-    const s = useApp.getState()
-    const item = itemOf(id, s)
-    if (!item) {
-      want.set(id, false) // Deleted.
-      continue
-    }
-    const note = await app.store.readNote(item)
-    want.set(id, readTags(splitFrontmatter(note.markdown).front).some((t) => sameTag(t, tag)))
+    const note = await readIfLive(id)
+    // Deleted: out of the list.
+    want.set(id, !!note && readTags(splitFrontmatter(note.markdown).front).some((t) => sameTag(t, tag)))
   }
+  await loadTagsFolder()
   let tagNote = findTagNote(tag, useApp.getState())
   if (!tagNote) {
     if (![...want.values()].some(Boolean)) return
@@ -257,6 +266,34 @@ async function applySync(tag: string, noteIds: string[]) {
     for (const [id, yes] of want) if (yes && !ids.includes(id)) ids.push(id)
     return setEntries(f, { notes: ids })
   })
+}
+
+/**
+ * The note as stored, or null when it's deleted (or in the workspace's .trash).
+ * Asked by id where the store can; otherwise every folder is loaded to look.
+ */
+async function readIfLive(id: string): Promise<LoadedNote | null> {
+  const app = useApp.getState()
+  const r = root()
+  if (app.store.readLiveNote && r) return app.store.readLiveNote(r, id)
+  if (!inTree(id, useApp.getState())) await app.loadAllFolders()
+  const item = itemOf(id, useApp.getState())
+  return item ? app.store.readNote(item) : null
+}
+
+/** Load the tags folder and every folder under it (all tag notes are there), not the rest. */
+async function loadTagsFolder() {
+  const app = useApp.getState()
+  const r = app.folder?.id
+  if (!r) return
+  if (!useApp.getState().children[r]) await app.loadFolder(r)
+  const walk = async (id: string): Promise<void> => {
+    if (!useApp.getState().children[id]) await app.loadFolder(id)
+    const folders = (useApp.getState().children[id] ?? []).filter((i) => i.isFolder)
+    await Promise.all(folders.map((f) => walk(f.id)))
+  }
+  const tags = useApp.getState().children[r]?.find((i) => i.isFolder && i.name.toLowerCase() === TAGS_DIR)
+  if (tags) await walk(tags.id)
 }
 
 function itemOf(id: string, s: TreeSnapshot): DriveItem | undefined {
@@ -272,7 +309,7 @@ let creating: Promise<unknown> = Promise.resolve()
 export function ensureTagNote(tag: string): Promise<DriveItem> {
   const step = creating.then(async () => {
     const app = useApp.getState()
-    await app.loadAllFolders()
+    await loadTagsFolder()
     const found = findTagNote(tag, useApp.getState())
     if (found) return found
     const r = useApp.getState().folder?.id
@@ -335,7 +372,7 @@ async function fieldProblem(tagNoteId: string, name: string, kind: FieldKind): P
   if (RESERVED_KEYS.includes(name.toLowerCase())) return `“${name}” is used by the app; pick another name.`
   if (/[:#[\]{},]|^\s|\s$/.test(name)) return 'A field name can’t have “:”, “#”, “,” or brackets.'
   if (Array.isArray(kind) && !kind.length) return 'A choice needs at least one option.'
-  await useApp.getState().loadAllFolders()
+  await loadTagsFolder()
   for (const { item, tag } of tagNotes(useApp.getState())) {
     if (item.id === tagNoteId) continue
     const other = readFields(await tagFront(item).catch(() => '')).find(([n]) => n === name)
@@ -350,9 +387,24 @@ const fieldMap = (fields: Fields) => Object.fromEntries(fields.map(([n, k]) => [
 
 /** The ids in a tag note's list that are still notes. */
 async function listedNotes(tagNote: DriveItem): Promise<string[]> {
-  await useApp.getState().loadAllFolders()
-  const s = useApp.getState()
-  return readNoteIds(await tagFront(tagNote)).filter((id) => inTree(id, s))
+  const ids = readNoteIds(await tagFront(tagNote))
+  const { store } = useApp.getState()
+  const r = root()
+  if (!store.isLive || !r) {
+    await useApp.getState().loadAllFolders()
+    const s = useApp.getState()
+    return ids.filter((id) => inTree(id, s))
+  }
+  // Those in the loaded folders exist; the rest are asked about by id, a few at a time.
+  const isLive = store.isLive.bind(store)
+  const live = new Set(ids.filter((id) => inTree(id, useApp.getState())))
+  const rest = ids.filter((id) => !live.has(id))
+  for (let i = 0; i < rest.length; i += 6) {
+    const batch = rest.slice(i, i + 6)
+    const found = await Promise.all(batch.map((id) => isLive(r, id)))
+    batch.forEach((id, j) => found[j] && live.add(id))
+  }
+  return ids.filter((id) => live.has(id))
 }
 
 export async function addField(tagNote: DriveItem, name: string, kind: FieldKind): Promise<string | null> {

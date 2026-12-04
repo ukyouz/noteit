@@ -56,6 +56,8 @@ type State = {
   /** Bumped whenever a note is (re)loaded from storage, so the editor remounts. */
   loadKey: number
   noteLoading: boolean
+  /** The open note's text loaded but its version didn't, so it can't be edited (saves need the version). */
+  noteReadOnly: boolean
   editing: boolean
   /** While editing: show the note's markdown as plain text instead of the rich editor. */
   rawMode: boolean
@@ -178,6 +180,7 @@ const emptyWorkspace = {
   selectedId: null,
   note: null,
   noteLoading: false,
+  noteReadOnly: false,
   editing: false,
   saveStatus: 'idle' as SaveStatus,
   conflict: null,
@@ -428,6 +431,7 @@ export const useApp = create<State>((set, get) => ({
   note: null,
   loadKey: 0,
   noteLoading: false,
+  noteReadOnly: false,
   editing: false,
   rawMode: false,
   saveStatus: 'idle',
@@ -680,20 +684,39 @@ export const useApp = create<State>((set, get) => ({
       sidebarOpen: false,
       conflict: null,
       saveStatus: 'idle',
+      noteReadOnly: false,
       ...(cached ? { note: cached, loadKey: s.loadKey + 1, noteLoading: false } : { note: null, noteLoading: true }),
     }))
     // A note still being created is selected under its temporary id, which is
     // swapped for the real one when creation finishes.
     const isCurrent = (realId: string) => get().selectedId === item.id || get().selectedId === realId
     let realId = item.id
+    let shownEarly = false
+    // Not opened before: show its text as soon as that arrives, and keep it
+    // read-only (noteLoading) until its version arrives too.
+    const early = cached
+      ? undefined
+      : (markdown: string) => {
+          if (!isCurrent(realId)) return
+          shownEarly = true
+          const note = { id: realId, name: item.name, markdown, version: '', modifiedTime: item.modifiedTime }
+          set((s) => ({ note, loadKey: s.loadKey + 1 }))
+        }
     try {
       realId = await resolveId(item.id)
       // A save in flight means the cached copy is the newest there is.
       if (cached && savingIds.has(realId)) return
-      const note = await readStored({ ...item, id: realId })
+      const note = await readStored({ ...item, id: realId }, early)
       if (!isCurrent(realId)) return
       const shown = get().note
       if (shown?.id === note.id && shown.version === note.version) return // Cache was current.
+      // Its text is already on screen: fill in the details without remounting the editor.
+      if (shownEarly && shown?.id === note.id && shown.markdown === note.markdown) {
+        noteCache.set(note.id, note)
+        versions.set(note.id, note.version)
+        set({ note })
+        return
+      }
       // Started editing the cached copy meanwhile: keep it. Its save will
       // report a conflict if the file really changed elsewhere.
       if (shown?.id === note.id && (get().editing || get().saveStatus !== 'idle')) return
@@ -701,14 +724,22 @@ export const useApp = create<State>((set, get) => ({
       versions.set(note.id, note.version)
       set((s) => ({ note, loadKey: s.loadKey + 1, saveStatus: 'idle' }))
     } catch (e) {
-      set({ error: message(e) })
+      if (shownEarly && isCurrent(realId)) {
+        set({ error: `Couldn't load this note's details, so it can't be edited. Open it again to retry. (${message(e)})`, noteReadOnly: true })
+      } else {
+        set({ error: message(e) })
+      }
     } finally {
       if (isCurrent(realId)) set({ noteLoading: false })
     }
   },
 
   // Edit mode always starts in the rich editor.
-  setEditing: (editing) => set({ editing, rawMode: false }),
+  setEditing: (editing) => {
+    // Saves need the note's version, which may still be loading.
+    if (editing && !get().editing && (get().noteLoading || get().noteReadOnly)) return
+    set({ editing, rawMode: false })
+  },
   setRawMode: (rawMode) => set({ rawMode }),
 
   async cancelEditing() {
@@ -1344,9 +1375,19 @@ export async function searchNoteText(query: string, notes: NoteEntry[]): Promise
 export const afterSaves = () => saveChain.then(() => {})
 
 /** Read a note from storage, or (offline) as last seen on this device. */
-async function readStored(item: DriveItem): Promise<LoadedNote> {
+async function readStored(item: DriveItem, early?: (markdown: string) => void): Promise<LoadedNote> {
   try {
-    const note = await useApp.getState().store.readNote(item)
+    const { store } = useApp.getState()
+    let note: LoadedNote
+    if (early && store.readNoteParts) {
+      const parts = store.readNoteParts(item)
+      parts.meta.catch(() => {}) // Reported below, once the text is in.
+      const markdown = await parts.markdown
+      early(markdown)
+      note = { ...(await parts.meta), markdown }
+    } else {
+      note = await store.readNote(item)
+    }
     void offline.keepNote(note)
     return note
   } catch (e) {

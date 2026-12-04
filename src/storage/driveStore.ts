@@ -40,6 +40,43 @@ const AT_KEY = 'noteitTrashedAt'
 const contentVersion = (f: { headRevisionId?: string; md5Checksum?: string }) =>
   f.headRevisionId ?? f.md5Checksum ?? ''
 
+/** A Drive request that got an error response, with its HTTP status. */
+class DriveError extends Error {
+  readonly status: number
+  constructor(message: string, status: number) {
+    super(message)
+    this.status = status
+  }
+}
+
+/** The file is gone (deleted, or no longer this app's to see). Not 403: that's also a rate limit. */
+const isGone = (e: unknown) => e instanceof DriveError && e.status === 404
+
+// Ids of the app's own files (pins, journals, attachments) by "rootId/path",
+// kept between visits so reading one by name is a single download.
+const FILE_IDS_KEY = 'noteit:driveFileIds'
+const fileIds = new Map<string, string>(
+  (() => {
+    try {
+      return Object.entries(JSON.parse(localStorage.getItem(FILE_IDS_KEY) ?? '{}') as Record<string, string>)
+    } catch {
+      return []
+    }
+  })(),
+)
+function rememberFileId(key: string, id: string | undefined) {
+  if (id) fileIds.set(key, id)
+  else fileIds.delete(key)
+  try {
+    localStorage.setItem(FILE_IDS_KEY, JSON.stringify(Object.fromEntries(fileIds)))
+  } catch {
+    // Storage full or blocked: the ids are still used for this visit.
+  }
+}
+
+/** In Drive's trash, or directly in the workspace's .trash folder. */
+const inTrash = (f: DriveFile, trashId: string | undefined) => !!f.trashed || (!!trashId && !!f.parents?.includes(trashId))
+
 export function createDriveStore(getToken: () => Promise<string>): NoteStore {
   async function request(url: string, init: RequestInit = {}): Promise<Response> {
     const token = await getToken()
@@ -48,7 +85,7 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
       headers: { ...(init.headers as Record<string, string>), Authorization: `Bearer ${token}` },
     })
     if (!res.ok) {
-      throw new Error(`Google Drive request failed (${res.status}): ${await res.text()}`)
+      throw new DriveError(`Google Drive request failed (${res.status}): ${await res.text()}`, res.status)
     }
     return res
   }
@@ -81,6 +118,32 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
     return data.files[0]?.id
   }
 
+  // Whether each note checked by id still exists, so later checks this visit
+  // reuse the answer. Kept in step with this app's own trash and restore.
+  const liveIds = new Map<string, boolean>()
+
+  /**
+   * The note's details, or null when it's deleted or in the trash: the one
+   * request every check by id makes. Its answer is kept in liveIds.
+   */
+  async function liveMeta(rootId: string, id: string): Promise<DriveFile | null> {
+    try {
+      const [meta, trash] = await Promise.all([
+        request(`${API}/files/${id}?fields=id,name,headRevisionId,md5Checksum,modifiedTime,trashed,parents`).then(
+          (r) => r.json() as Promise<DriveFile>,
+        ),
+        resolveFolder(rootId, [TRASH_FOLDER], false),
+      ])
+      const live = !inTrash(meta, trash)
+      liveIds.set(id, live)
+      return live ? meta : null
+    } catch (e) {
+      if (!isGone(e)) throw e
+      liveIds.set(id, false)
+      return null
+    }
+  }
+
   // Attachment folder ids by "rootId/name/name…". Folder creation runs one at
   // a time so parallel uploads don't each create their own "2026" folder.
   const folderIds = new Map<string, string>()
@@ -106,6 +169,17 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
       id = next
     }
     return id
+  }
+
+  function readNoteParts(file: DriveItem) {
+    const markdown = request(`${API}/files/${file.id}?alt=media`).then((r) => r.text())
+    const meta = getMeta(file.id).then((m) => ({
+      id: m.id,
+      name: m.name,
+      version: contentVersion(m),
+      modifiedTime: m.modifiedTime,
+    }))
+    return { markdown, meta }
   }
 
   return {
@@ -136,18 +210,32 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
     },
 
     async readNote(file) {
-      const [meta, body] = await Promise.all([
-        getMeta(file.id),
-        request(`${API}/files/${file.id}?alt=media`).then((r) => r.text()),
-      ])
-      const note: LoadedNote = {
-        id: meta.id,
-        name: meta.name,
-        markdown: body,
-        version: contentVersion(meta),
-        modifiedTime: meta.modifiedTime,
-      }
+      const parts = readNoteParts(file)
+      const [meta, markdown] = await Promise.all([parts.meta, parts.markdown])
+      const note: LoadedNote = { ...meta, markdown }
       return note
+    },
+
+    readNoteParts,
+
+    async readLiveNote(rootId, id) {
+      const [meta, markdown] = await Promise.all([
+        liveMeta(rootId, id),
+        request(`${API}/files/${id}?alt=media`)
+          .then((r) => r.text())
+          .catch((e: unknown) => {
+            if (isGone(e)) return ''
+            throw e
+          }),
+      ])
+      if (!meta) return null
+      return { id: meta.id, name: meta.name, markdown, version: contentVersion(meta), modifiedTime: meta.modifiedTime }
+    },
+
+    async isLive(rootId, id) {
+      const known = liveIds.get(id)
+      if (known !== undefined) return known
+      return !!(await liveMeta(rootId, id))
     },
 
     async saveNote(id, markdown, baseVersion, force = false): Promise<SaveResult> {
@@ -181,31 +269,61 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
         file,
         `\r\n--${boundary}--`,
       ])
-      await request(`${UPLOAD}/files?uploadType=multipart&fields=id`, {
+      const res = await request(`${UPLOAD}/files?uploadType=multipart&fields=id`, {
         method: 'POST',
         headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
         body,
       })
+      const { id }: { id: string } = await res.json()
+      rememberFileId([rootId, ...path].join('/'), id)
     },
 
     async putFile(rootId, path, file) {
+      const key = [rootId, ...path].join('/')
+      const overwrite = async (id: string) => {
+        const res = await request(`${UPLOAD}/files/${id}?uploadType=media&fields=id,trashed`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': file.type || 'application/octet-stream' },
+          body: file,
+        })
+        return !((await res.json()) as { trashed?: boolean }).trashed
+      }
+      const cached = fileIds.get(key)
+      if (cached) {
+        // Gone or in Drive's trash since: look it up by name instead.
+        const done = await overwrite(cached).catch((e: unknown) => {
+          if (isGone(e)) return false
+          throw e
+        })
+        if (done) return
+        rememberFileId(key, undefined)
+      }
       const parent = await resolveFolder(rootId, path.slice(0, -1), true)
       const id = parent && (await findChild(parent, path[path.length - 1], false))
       if (!id) return this.writeAttachment(rootId, path, file)
-      await request(`${UPLOAD}/files/${id}?uploadType=media&fields=id`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': file.type || 'application/octet-stream' },
-        body: file,
-      })
+      await overwrite(id)
+      rememberFileId(key, id)
     },
 
     async readAttachment(rootId, path) {
+      const key = [rootId, ...path].join('/')
+      const cached = fileIds.get(key)
+      if (cached) {
+        try {
+          return (await request(`${API}/files/${cached}?alt=media`)).blob()
+        } catch (e) {
+          if (!isGone(e)) throw e
+          rememberFileId(key, undefined) // Gone: look it up by name instead.
+        }
+      }
       const missing = () => new Error(`Attachment not found: ${path.join('/')}`)
       const parent = await resolveFolder(rootId, path.slice(0, -1), false)
       if (!parent) throw missing()
       const id = await findChild(parent, path[path.length - 1], false)
       if (!id) throw missing()
-      return (await request(`${API}/files/${id}?alt=media`)).blob()
+      const blob = await (await request(`${API}/files/${id}?alt=media`)).blob()
+      rememberFileId(key, id)
+      return blob
     },
 
     async listAttachments(rootId, dir) {
@@ -254,6 +372,7 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
         headers: { 'Content-Type': 'application/json; charset=UTF-8' },
         body: JSON.stringify({ appProperties: { [FROM_KEY]: parentId, [AT_KEY]: new Date().toISOString() } }),
       })
+      liveIds.set(id, false)
     },
 
     async listTrash(rootId) {
@@ -300,6 +419,7 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
         headers: { 'Content-Type': 'application/json; charset=UTF-8' },
         body: JSON.stringify({ appProperties: { [FROM_KEY]: null, [AT_KEY]: null } }),
       })
+      liveIds.set(item.id, true)
       return to
     },
 
@@ -400,6 +520,7 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
         },
       )
       const f: DriveFile = await res.json()
+      liveIds.set(f.id, true)
       return {
         item: { id: f.id, name: f.name, isFolder: false, createdTime: f.createdTime, modifiedTime: f.modifiedTime },
         version: contentVersion(f),
