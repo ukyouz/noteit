@@ -80,8 +80,9 @@ export async function getToken(): Promise<string> {
   return requestToken('')
 }
 
+// Only forgets the token locally. Revoking would drop the user's grant and
+// force the consent screen again on the next sign-in.
 export function signOut(): void {
-  if (token) google.accounts.oauth2.revoke(token.value, () => {})
   token = null
   sessionStorage.removeItem(TOKEN_KEY)
 }

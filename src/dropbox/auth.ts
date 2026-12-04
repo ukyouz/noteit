@@ -105,16 +105,12 @@ export async function getToken(): Promise<string> {
   return refreshing
 }
 
+// Only forgets the tokens locally. Revoking would unlink the app and force the
+// approval screen again on the next sign-in.
 export async function signOut(): Promise<void> {
-  const token = access?.value
   access = null
   sessionStorage.removeItem(ACCESS_KEY)
   localStorage.removeItem(REFRESH_KEY)
-  if (token)
-    await fetch('https://api.dropboxapi.com/2/auth/token/revoke', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-    }).catch(() => {})
 }
 
 /** Who the current token belongs to. */
