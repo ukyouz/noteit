@@ -121,6 +121,8 @@ export interface NoteStore {
   readAttachment(rootId: string, path: string[]): Promise<Blob>
   /** Every file under the root's `dir` folder and its subfolders; empty if there is none. */
   listAttachments(rootId: string, dir: string): Promise<AttachmentFile[]>
+  /** Optional: the files directly in one folder of the app's own, by its path (no walk of the rest). */
+  listFolderFiles?(rootId: string, path: string[]): Promise<AttachmentFile[]>
 }
 
 /** The folder, at the workspace's top level, that deleted notes and folders go to. */

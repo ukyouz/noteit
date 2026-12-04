@@ -344,6 +344,21 @@ function addToTree(s: Tree, folderId: string, item: DriveItem): Tree {
   }
 }
 
+/** Show an item just created in storage in its (loaded) folder, without listing the folder again. */
+export function showCreated(folderId: string, item: DriveItem) {
+  useApp.setState((s) => {
+    const tree = addToTree(s, folderId, item)
+    // A new folder is empty: nothing to list.
+    return item.isFolder ? { ...tree, children: { ...tree.children, [item.id]: [] } } : tree
+  })
+}
+
+/** The note as this device last saved or read it, if that's still the version it knows of. */
+export function heldNote(id: string): LoadedNote | undefined {
+  const held = noteCache.get(id)
+  return held && held.version === versions.get(id) ? held : undefined
+}
+
 /** Whether an item other than `exceptId` in `siblings` is already called `name` (case ignored). */
 const nameTaken = (siblings: DriveItem[] | undefined, name: string, exceptId?: string) =>
   !!siblings?.some((i) => i.id !== exceptId && i.name.toLowerCase() === name.toLowerCase())
@@ -725,17 +740,24 @@ export const useApp = create<State>((set, get) => ({
       realId = await resolveId(item.id)
       // A save in flight means the cached copy is the newest there is.
       if (cached && savingIds.has(realId)) return
-      // Opened before: download it again only if it changed since.
+      // Opened before: download it again only if it changed since, and then
+      // only its text (the check just read its details).
       const { store } = get()
+      let changed: LoadedNote | undefined
       if (cached && store.readNoteMeta) {
         try {
-          if ((await store.readNoteMeta(realId)).version === cached.version) return
+          const meta = await store.readNoteMeta(realId)
+          if (meta.version === cached.version) return
+          if (store.readNoteText) {
+            changed = { ...meta, markdown: await store.readNoteText(realId) }
+            void offline.keepNote(changed)
+          }
         } catch (e) {
           if (isOffline(e)) return // The copy held is all there is.
           throw e
         }
       }
-      const note = await readStored({ ...item, id: realId }, early)
+      const note = changed ?? (await readStored({ ...item, id: realId }, early))
       if (!isCurrent(realId)) return
       const shown = get().note
       if (shown?.id === note.id && shown.version === note.version) return // Cache was current.
@@ -1039,8 +1061,8 @@ export const useApp = create<State>((set, get) => ({
       const folderId = get().parentOf[note.id]
       if (folderId) {
         const base = note.name.replace(/\.(md|markdown)$/i, '')
-        await get().store.createNote(folderId, `${base} (conflict copy).md`, conflict.markdown)
-        await get().loadFolder(folderId)
+        const { item: copy } = await get().store.createNote(folderId, `${base} (conflict copy).md`, conflict.markdown)
+        showCreated(folderId, copy)
       }
     }
     // 'theirs' and 'copy': reload the remote version.
@@ -1493,8 +1515,8 @@ async function uploadKept(root: string, e: offline.OutboxEntry): Promise<boolean
     } else {
       const title = e.name.replace(/\.(md|markdown)$/i, '') || 'Note'
       const folderId = s.parentOf[e.id] ?? root
-      await store.createNote(folderId, `${title} (conflict copy).md`, e.markdown)
-      await s.loadFolder(folderId)
+      const { item: copy } = await store.createNote(folderId, `${title} (conflict copy).md`, e.markdown)
+      showCreated(folderId, copy)
       useApp.setState({
         error: `“${title}” changed on another device while you were offline. Your offline edits are in “${title} (conflict copy)”.`,
       })

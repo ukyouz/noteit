@@ -27,10 +27,12 @@ import {
   findTagNote,
   flushOutbox,
   inTree,
+  heldNote,
   loadFolderOnce,
   onPathsChanged,
   patchFront,
   readNoteCached,
+  showCreated,
   TAGS_DIR,
   tagHooks,
   tagNotes,
@@ -131,7 +133,7 @@ async function upload() {
  */
 async function othersEntries(r: string): Promise<{ entries: JournalEntry[]; seen: Record<string, string> }> {
   const { store: s } = useApp.getState()
-  const files = await s.listAttachments(r, JOURNAL_DIR[0])
+  const files = s.listFolderFiles ? await s.listFolderFiles(r, JOURNAL_DIR) : await s.listAttachments(r, JOURNAL_DIR[0])
   const applied = new Set(readJson<string[]>(appliedKey(r), []))
   const before = readJson<Record<string, string>>(seenKey(r), {})
   const seen: Record<string, string> = {}
@@ -258,7 +260,9 @@ async function applySync(tag: string, noteIds: string[]) {
   if (noteIds.some((id) => kept.has(id))) throw new TypeError('A note’s save is still waiting on this device.')
   const want = new Map<string, boolean>()
   for (const id of noteIds) {
-    const note = await readIfLive(id)
+    // Just saved by this device, as it still knows it: no need to read it back.
+    const held = inTree(id, useApp.getState()) ? heldNote(id) : undefined
+    const note = held ?? (await readIfLive(id))
     // Deleted: out of the list.
     want.set(id, !!note && readTags(splitFrontmatter(note.markdown).front).some((t) => sameTag(t, tag)))
   }
@@ -326,13 +330,13 @@ export function ensureTagNote(tag: string): Promise<DriveItem> {
     for (const name of [TAGS_DIR, ...parts.slice(0, -1)]) {
       const existing = useApp.getState().children[folderId]?.find((i) => i.isFolder && i.name.toLowerCase() === name.toLowerCase())
       const folder = existing ?? (await app.store.createFolder(folderId, name))
-      if (!existing) await useApp.getState().loadFolder(folderId)
+      if (!existing) showCreated(folderId, folder)
       folderId = folder.id
       await loadFolderOnce(folderId)
     }
     const leaf = parts[parts.length - 1]
     const { item } = await app.store.createNote(folderId, `${leaf}.md`, `---\nfields: {}\n---\n\n# ${leaf}\n`)
-    await useApp.getState().loadFolder(folderId)
+    showCreated(folderId, item)
     return item
   })
   creating = step.catch(() => {})

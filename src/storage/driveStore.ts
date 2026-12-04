@@ -335,6 +335,31 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
       return blob
     },
 
+    async listFolderFiles(rootId, path) {
+      const folder = await resolveFolder(rootId, path, false)
+      if (!folder) return []
+      const files: AttachmentFile[] = []
+      let pageToken: string | undefined
+      do {
+        const params = new URLSearchParams({
+          q: `'${folder}' in parents and trashed = false and mimeType != '${FOLDER_MIME}'`,
+          fields: 'nextPageToken, files(id, name, modifiedTime, size)',
+          pageSize: '1000',
+        })
+        if (pageToken) params.set('pageToken', pageToken)
+        const res = await request(`${API}/files?${params}`)
+        const data: { files: DriveFile[]; nextPageToken?: string } = await res.json()
+        for (const f of data.files) {
+          files.push({ path: [...path, f.name], modifiedTime: f.modifiedTime, size: f.size ? Number(f.size) : undefined })
+          // Reading one by name next is then a single download.
+          const key = [rootId, ...path, f.name].join('/')
+          if (fileIds.get(key) !== f.id) rememberFileId(key, f.id)
+        }
+        pageToken = data.nextPageToken
+      } while (pageToken)
+      return files
+    },
+
     async listAttachments(rootId, dir) {
       const top = await resolveFolder(rootId, [dir], false)
       if (!top) return []
