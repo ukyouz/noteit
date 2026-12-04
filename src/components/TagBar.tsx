@@ -32,6 +32,7 @@ export function TagBar({
   editing,
   onChange,
   side = false,
+  visible = true,
 }: {
   noteId: string
   front: string
@@ -39,6 +40,8 @@ export function TagBar({
   onChange: (front: string) => void
   /** In the column beside the note: names above values, no box. */
   side?: boolean
+  /** False while it's mounted but hidden (the closed side panel): its tags' fields aren't read then. */
+  visible?: boolean
 }) {
   // Beside the note there's no room for names and values side by side.
   const pairs = side ? 'flex flex-col gap-y-0.5 [&_dd]:mb-1.5' : 'grid grid-cols-[max-content_1fr] gap-x-4 gap-y-0.5'
@@ -51,12 +54,13 @@ export function TagBar({
 
   // Each tag's fields, from its tag note (read again when editing starts).
   useEffect(() => {
+    if (!visible) return
     let current = true
     void fieldsOf(tagsKey ? tagsKey.split('\n') : []).then((f) => current && setFields(f))
     return () => {
       current = false
     }
-  }, [tagsKey, editing, knownTags.length])
+  }, [tagsKey, editing, knownTags.length, visible])
 
   // Fields of all the note's tags; a name two tags share shows once.
   const allFields: Fields = []

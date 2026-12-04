@@ -550,7 +550,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
                 {(front || editing || isTagNote) && (
                   <div className="sticky top-0 py-8 pr-6 pl-5">
                     <h2 className="mb-3 text-xs font-medium tracking-wide text-neutral-500 uppercase">Tag &amp; attributes</h2>
-                    <TagBar noteId={note.id} front={front} editing={editing} onChange={onFrontChange} side />
+                    <TagBar noteId={note.id} front={front} editing={editing} onChange={onFrontChange} side visible={panelOpen} />
                   </div>
                 )}
                 {/* Kept at the bottom of the panel, in view while the note scrolls. */}
