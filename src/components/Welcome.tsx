@@ -4,6 +4,7 @@ import { cloudSources, isCloud, isDemoMode, lastCloud, providers } from '../clou
 import { ServiceIcon } from './ServiceIcons'
 import { supportsLocalFolders } from '../localFolder'
 import { useApp } from '../state'
+import { useT } from '../i18n'
 
 function Screen({ children, iconClassName }: { children: ReactNode; iconClassName?: string }) {
   return (
@@ -25,6 +26,7 @@ export function NewNotesFolderForm({ onDone, autoFocus, primary: isPrimary }: { 
   const source = useApp((s) => s.source)
   const [name, setName] = useState(isCloud(source) ? providers[source].defaultWorkspace : 'Notes')
   const [busy, setBusy] = useState(false)
+  const t = useT()
   const trimmed = name.trim()
 
   const submit = async (e: FormEvent) => {
@@ -46,8 +48,8 @@ export function NewNotesFolderForm({ onDone, autoFocus, primary: isPrimary }: { 
         onChange={(e) => setName(e.target.value)}
         autoFocus={autoFocus}
         onFocus={(e) => e.target.select()}
-        aria-label="New workspace name"
-        placeholder="Folder name"
+        aria-label={t('New workspace name')}
+        placeholder={t('Folder name')}
         className="min-w-0 flex-1 rounded-md border border-neutral-300 bg-transparent px-2 py-1.5 text-sm outline-none focus:border-teal-500 dark:border-neutral-700"
       />
       <button
@@ -55,7 +57,7 @@ export function NewNotesFolderForm({ onDone, autoFocus, primary: isPrimary }: { 
         disabled={!trimmed || busy}
         className={`flex shrink-0 items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium disabled:opacity-50 ${isPrimary ? 'border-teal-600 bg-teal-600 text-white hover:bg-teal-700 dark:hover:bg-teal-500' : secondaryLook}`}
       >
-        {busy ? <Loader2 size={15} className="animate-spin" /> : <FolderPlus size={15} />} Create
+        {busy ? <Loader2 size={15} className="animate-spin" /> : <FolderPlus size={15} />} {t('Create')}
       </button>
     </form>
   )
@@ -66,10 +68,11 @@ const link = 'text-sm text-teal-700 hover:underline dark:text-teal-400'
 /** A link that opens a folder on this computer as the workspace; nothing where the browser can't. */
 export function LocalFolderLink() {
   const openLocalFolder = useApp((s) => s.openLocalFolder)
+  const t = useT()
   if (!supportsLocalFolders) return null
   return (
     <button type="button" className={`${link} flex items-center gap-1.5`} onClick={() => void openLocalFolder()}>
-      <HardDrive size={15} /> Open a folder on this computer
+      <HardDrive size={15} /> {t('Open a folder on this computer')}
     </button>
   )
 }
@@ -80,21 +83,22 @@ export function ReconnectScreen() {
   const openLocalFolder = useApp((s) => s.openLocalFolder)
   const close = useApp((s) => s.closeLocalFolder)
   const cloud = lastCloud()
+  const t = useT()
   return (
     <Screen iconClassName="text-teal-700 dark:text-teal-400">
       <div>
-        <h1 className="text-xl font-semibold">Open “{name}” again?</h1>
-        <p className="mt-1 max-w-sm text-neutral-500">Your browser asks before noteit can use a folder on this computer again.</p>
+        <h1 className="text-xl font-semibold">{t('Open “{name}” again?', { name: name ?? '' })}</h1>
+        <p className="mt-1 max-w-sm text-neutral-500">{t('Your browser asks before noteit can use a folder on this computer again.')}</p>
       </div>
       <button type="button" className={`${primary} flex items-center gap-2`} onClick={() => void reopen()}>
-        <HardDrive size={16} /> Open “{name}”
+        <HardDrive size={16} /> {t('Open “{name}”', { name: name ?? '' })}
       </button>
       <div className="flex gap-4">
         <button type="button" className={link} onClick={() => void openLocalFolder()}>
-          Choose another folder
+          {t('Choose another folder')}
         </button>
         <button type="button" className={link} onClick={() => void close()}>
-          {isDemoMode || !cloud ? 'Use the demo instead' : `Use ${providers[cloud].label} instead`}
+          {isDemoMode || !cloud ? t('Use the demo instead') : t('Use {service} instead', { service: providers[cloud].label })}
         </button>
       </div>
     </Screen>
@@ -111,11 +115,12 @@ export function LoadingScreen() {
 
 export function SignInScreen() {
   const signIn = useApp((s) => s.signIn)
+  const t = useT()
   return (
     <Screen iconClassName="text-teal-700 dark:text-teal-400">
       <div>
         <h1 className="text-2xl font-semibold text-teal-700 dark:text-teal-400">noteit</h1>
-        <p className="mt-1 text-neutral-500">Markdown notes, kept in your own cloud storage.</p>
+        <p className="mt-1 text-neutral-500">{t('Markdown notes, kept in your own cloud storage.')}</p>
       </div>
       <div className="flex flex-wrap justify-center gap-3">
         {cloudSources.map((source) => (
@@ -143,43 +148,45 @@ export function ChooseFolderScreen() {
   const folder = useApp((s) => s.folder)
   const back = useApp((s) => s.backToWorkspace)
   const label = isCloud(source) ? providers[source].label : 'Google Drive'
+  const t = useT()
   return (
     <Screen>
       <div>
-        <h1 className="text-xl font-semibold">Create a note workspace</h1>
+        <h1 className="text-xl font-semibold">{t('Create a note workspace')}</h1>
         <p className="mt-1 max-w-sm text-neutral-500">
-          A workspace is simply a folder in your {source === 'dropbox' ? 'Dropbox, under Apps,' : label} that holds your <code>.md</code> files. You can rename it or switch
-          workspaces any time later.
+          {source === 'dropbox'
+            ? t('A workspace is simply a folder in your Dropbox, under Apps, that holds your .md files. You can rename it or switch workspaces any time later.')
+            : t('A workspace is simply a folder in your {service} that holds your .md files. You can rename it or switch workspaces any time later.', { service: label })}
         </p>
       </div>
       {/* Most people arrive with no notes yet, so starting a folder comes first. */}
       <div className="w-full max-w-xs">
         <p className="mb-1.5 text-left text-xs font-semibold text-neutral-500">
-          New folder name
+          {t('New folder name')}
         </p>
         <NewNotesFolderForm autoFocus primary />
       </div>
       <div className="mt-2 flex w-full max-w-md flex-col items-center gap-2 border-t border-neutral-200 pt-6 dark:border-neutral-800">
-        <p className="text-sm text-neutral-500">or use a folder you already have</p>
+        <p className="text-sm text-neutral-500">{t('or use a folder you already have')}</p>
         <button
           type="button"
           className={`rounded-md border bg-white px-4 py-2 text-sm font-medium dark:bg-neutral-900 ${secondaryLook} flex items-center gap-2`}
           onClick={() => void chooseFolder()}
         >
-          <FolderOpen size={16} /> Choose folder
+          <FolderOpen size={16} /> {t('Choose folder')}
         </button>
       </div>
       <LocalFolderLink />
       {folder && (
         <button type="button" className={link} onClick={back}>
-          Back to “{folder.name}”
+          {t('Back to “{name}”', { name: folder.name })}
         </button>
       )}
       {account && (
         <p className="text-sm text-neutral-500">
-          Signed in as {account.email}.{' '}
+          {t('Signed in as {email}.', { email: account.email })}{' '}
           <button type="button" className="text-teal-700 hover:underline dark:text-teal-400" onClick={() => void switchAccount()}>
-            Use another account
+            {t('Use another account')}
           </button>
         </p>
       )}

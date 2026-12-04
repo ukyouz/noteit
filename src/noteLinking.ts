@@ -9,6 +9,7 @@ import {
   type LinkMap,
 } from './noteLinks'
 import { noteAddress } from './noteUrl'
+import { t } from './i18n'
 import {
   allNotes,
   notesContaining,
@@ -112,7 +113,7 @@ export function openNoteLink(href: string, title: string | null, newTab = false)
       item = findTarget(tree(), href, title, fromId)
     }
     if (!item) {
-      useApp.setState({ error: `Couldn't find the linked note “${parseNoteHref(href)?.join('/')}”.` })
+      useApp.setState({ error: t("Couldn't find the linked note “{name}”.", { name: parseNoteHref(href)?.join('/') ?? '' }) })
       return
     }
     if (newTab) {
@@ -227,7 +228,7 @@ export function startNoteLinks() {
   if (started) return
   started = true
   const report = (e: unknown) =>
-    useApp.setState({ error: `Couldn't update links: ${e instanceof Error ? e.message : String(e)}` })
+    useApp.setState({ error: t("Couldn't update links: {message}", { message: e instanceof Error ? e.message : String(e) }) })
   // One at a time, so two renames in a row don't save over each other.
   let chain: Promise<void> = Promise.resolve()
   const queue = (job: () => Promise<void>) => {

@@ -3,6 +3,7 @@ import { CellSelection } from '@tiptap/pm/tables'
 import { useEditorState } from '@tiptap/react'
 import { BubbleMenu } from '@tiptap/react/menus'
 import { canRun } from './editorTools'
+import { useT } from '../i18n'
 import {
   BetweenHorizontalEnd,
   BetweenHorizontalStart,
@@ -45,6 +46,7 @@ function tableAt(editor: Editor): HTMLElement | null {
 }
 
 export function TableMenu({ editor }: { editor: Editor }) {
+  const t = useT()
   const enabled = useEditorState({
     editor,
     selector: ({ editor }) => groups.flat().map((a) => editor.isActive('table') && canRun(() => a.can(editor))),
@@ -75,8 +77,8 @@ export function TableMenu({ editor }: { editor: Editor }) {
               <button
                 key={action.label}
                 type="button"
-                title={action.label}
-                aria-label={action.label}
+                title={t(action.label)}
+                aria-label={t(action.label)}
                 disabled={!on}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => action.run(editor)}

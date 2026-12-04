@@ -1,5 +1,6 @@
 import type { Account } from '../account'
 import { dropboxConfig } from './config'
+import { t } from '../i18n'
 
 // Browser-only OAuth 2 with PKCE: no client secret. Sign-in leaves the page for
 // Dropbox and comes back with ?code=…, which finishSignIn() exchanges. The
@@ -79,7 +80,7 @@ export async function finishSignIn(): Promise<void> {
   sessionStorage.removeItem(VERIFIER_KEY)
   history.replaceState(history.state, '', redirectUri() + location.hash)
   if (params.get('error')) throw new Error(params.get('error_description') || 'Dropbox sign-in was cancelled.')
-  if (!pending || params.get('state') !== pending.state) throw new Error('Dropbox sign-in didn’t match. Please try again.')
+  if (!pending || params.get('state') !== pending.state) throw new Error(t('Dropbox sign-in didn’t match. Please try again.'))
   keep(
     await tokenRequest({
       code: params.get('code')!,
@@ -93,7 +94,7 @@ export async function finishSignIn(): Promise<void> {
 export async function getToken(): Promise<string> {
   if (access && access.expiresAt - 60_000 > Date.now()) return access.value
   const refresh = localStorage.getItem(REFRESH_KEY)
-  if (!refresh) throw new Error('Signed out of Dropbox.')
+  if (!refresh) throw new Error(t('Signed out of Dropbox.'))
   refreshing ??= tokenRequest({ grant_type: 'refresh_token', refresh_token: refresh })
     .then((data) => {
       keep(data)
@@ -119,7 +120,7 @@ export async function fetchAccount(token: string): Promise<Account> {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` },
   })
-  if (!res.ok) throw new Error(`Couldn't load your Dropbox account (${res.status}).`)
+  if (!res.ok) throw new Error(t("Couldn't load your Dropbox account ({status}).", { status: res.status }))
   const user = (await res.json()) as { email: string; name: { display_name: string }; profile_photo_url?: string }
   return { email: user.email, name: user.name.display_name || user.email, photoUrl: user.profile_photo_url }
 }

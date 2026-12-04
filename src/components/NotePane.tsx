@@ -10,9 +10,11 @@ import { HistoryToggle, RevisionBar, RevisionDiff } from './History'
 import { NoteEditor } from './NoteEditor'
 import { useNoteSuggest } from './noteSuggest'
 import { useSlash } from './slashCommands'
+import { useT } from '../i18n'
 
 
 export function NotePane() {
+  const t = useT()
   const note = useApp((s) => s.note)
   const loadKey = useApp((s) => s.loadKey)
   const noteLoading = useApp((s) => s.noteLoading)
@@ -65,8 +67,8 @@ export function NotePane() {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center text-neutral-500">
         <FileText size={32} strokeWidth={1.5} />
-        <p className="font-medium text-neutral-700 dark:text-neutral-300">Open a note</p>
-        <p className="text-sm">Pick a markdown file from the sidebar, or create a new one.</p>
+        <p className="font-medium text-neutral-700 dark:text-neutral-300">{t('Open a note')}</p>
+        <p className="text-sm">{t('Pick a markdown file from the sidebar, or create a new one.')}</p>
       </div>
     )
   }
@@ -92,22 +94,22 @@ export function NotePane() {
             type="button"
             onClick={() => setRawMode(!rawMode)}
             aria-pressed={rawMode}
-            title={rawMode ? 'Back to the formatted editor' : 'Edit the markdown text'}
+            title={rawMode ? t('Back to the formatted editor') : t('Edit the markdown text')}
             className={`flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1 text-sm ${rawMode ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'}`}
           >
             <FileCode size={15} />
-            Edit plaintext
+            {t('Edit plaintext')}
           </button>
         )}
         {editing && (
           <button
             type="button"
             onClick={() => void cancelEditing()}
-            title="Cancel (Esc)"
+            title={t('Cancel (Esc)')}
             className="flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1 text-sm text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800"
           >
             <X size={15} />
-            Cancel
+            {t('Cancel')}
           </button>
         )}
         <button
@@ -138,10 +140,11 @@ const toggleClass = (on: boolean) =>
 
 /** Shows or hides the table of contents. In the header while a note loads too, as it's always there. */
 function TocToggle() {
+  const t = useT()
   const wide = useWide()
   const tocOpen = useSettings((s) => (wide ? s.tocOpen : s.tocFloating))
   const setTocOpen = useSettings((s) => (wide ? s.setTocOpen : s.setTocFloating))
-  const label = tocOpen ? 'Hide contents' : 'Show contents'
+  const label = tocOpen ? t('Hide contents') : t('Show contents')
   return (
     <button
       type="button"
@@ -159,10 +162,11 @@ function TocToggle() {
 
 /** Shows or hides the tags and attributes panel; wide windows keep it beside the note (remembered), narrow ones float it. */
 function PanelToggle() {
+  const t = useT()
   const wide = useWide()
   const panelOpen = useSettings((s) => (wide ? s.panelOpen : s.panelFloating))
   const setPanelOpen = useSettings((s) => (wide ? s.setPanelOpen : s.setPanelFloating))
-  const label = panelOpen ? 'Hide tags and attributes' : 'Show tags and attributes'
+  const label = panelOpen ? t('Hide tags and attributes') : t('Show tags and attributes')
   return (
     <button
       type="button"
@@ -186,6 +190,7 @@ const SKELETON_LINES = ['92%', '100%', '85%', '96%', '60%', '0%', '88%', '100%',
  * with a spinner, shown the moment it's clicked.
  */
 function LoadingNote() {
+  const t = useT()
   const name = useApp((s) => {
     const id = s.selectedId
     const parent = id ? s.parentOf[id] : undefined
@@ -209,7 +214,7 @@ function LoadingNote() {
       <div className="min-h-0 flex-1 overflow-y-auto bg-neutral-50 dark:bg-neutral-950">
         <div className="mx-auto flex min-h-full max-w-3xl flex-col bg-white px-4 py-8 shadow-sm md:px-14 dark:bg-neutral-900">
           {/* Grey bars where the text will be, a light band sweeping across until it arrives. */}
-          <div className="space-y-3" role="status" aria-label="Loading note">
+          <div className="space-y-3" role="status" aria-label={t('Loading note')}>
             <div className="skeleton mb-6 h-7 w-2/5 rounded" />
             {SKELETON_LINES.map((width, i) => (
               <div key={i} style={{ width }} className="skeleton h-3.5 rounded" />
@@ -225,6 +230,7 @@ const NOTE_EXT = /\.(md|markdown)$/i
 
 /** The note's folder path and file name, with a pencil button to rename it in place. */
 function NoteTitle({ path, name }: { path: string[]; name: string }) {
+  const t = useT()
   // The name being typed (without its extension), while renaming.
   const [draft, setDraft] = useState<string | null>(null)
   const ext = name.match(NOTE_EXT)?.[0] ?? ''
@@ -245,7 +251,7 @@ function NoteTitle({ path, name }: { path: string[]; name: string }) {
           <span className="flex min-w-0 items-center text-neutral-900 dark:text-neutral-100">
             <input
               autoFocus
-              aria-label="Note name"
+              aria-label={t('Note name')}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onFocus={(e) => e.currentTarget.select()}
@@ -273,8 +279,8 @@ function NoteTitle({ path, name }: { path: string[]; name: string }) {
         <button
           type="button"
           onClick={() => setDraft(name.replace(NOTE_EXT, ''))}
-          title="Rename note"
-          aria-label="Rename note"
+          title={t('Rename note')}
+          aria-label={t('Rename note')}
           className="shrink-0 rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-200"
         >
           <Pencil size={12} />

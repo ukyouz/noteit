@@ -1,6 +1,7 @@
 import { ATTACHMENTS_DIR, attachmentHref, isImageName, isViewableInTab, newAttachmentPath, parseAttachmentHref } from './attachmentPaths'
 import { useSettings } from './settings'
 import { trackUpload, useApp } from './state'
+import { t } from './i18n'
 
 // Object URLs for attachments, by root folder and path. An upload seeds its
 // entry from the local file, so it shows at once while it uploads.
@@ -9,7 +10,7 @@ const cacheKey = (rootId: string, path: string[]) => `${rootId}:${path.join('/')
 
 function rootId() {
   const id = useApp.getState().folder?.id
-  if (!id) throw new Error('No notes folder is open.')
+  if (!id) throw new Error(t('No notes folder is open.'))
   return id
 }
 
@@ -24,7 +25,7 @@ export function uploadAttachment(file: File): { href: string; done: Promise<void
     .store.writeAttachment(root, path, file)
     .catch((e: unknown) => {
       urls.delete(key)
-      useApp.setState({ error: `Couldn't upload “${file.name}”: ${e instanceof Error ? e.message : String(e)}` })
+      useApp.setState({ error: t("Couldn't upload “{name}”: {message}", { name: file.name, message: e instanceof Error ? e.message : String(e) }) })
       throw e
     })
   trackUpload(done)
@@ -90,7 +91,7 @@ export function openAttachment(href: string) {
     },
     (e: unknown) => {
       tab?.close()
-      useApp.setState({ error: `Couldn't open “${name}”: ${e instanceof Error ? e.message : String(e)}` })
+      useApp.setState({ error: t("Couldn't open “{name}”: {message}", { name, message: e instanceof Error ? e.message : String(e) }) })
     },
   )
 }

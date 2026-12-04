@@ -29,6 +29,7 @@ import { TRASH_DAYS_CHOICES, useSettings, type EditorStyle, type TrashDays } fro
 import { useApp } from '../state'
 import { SearchBox } from './SearchBox'
 import { useTheme, type Theme } from '../theme'
+import { languages, useLang, useT, type LangChoice } from '../i18n'
 
 const saveKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘S' : 'Ctrl+S'
 
@@ -72,12 +73,20 @@ function SyncStatus() {
     return 'saved'
   })
   const autoSave = useSettings((s) => s.autoSave)
+  const t = useT()
   const { icon: Icon, label, className } = syncLook[sync]
   const source = useApp((s) => s.source)
-  const where = isCloud(source) ? `to ${providers[source].label}` : source === 'local' ? 'to this computer' : 'in this demo'
-  let title = syncLook[sync].title
-  if (sync === 'saved') title = `${title} ${where}`
-  else if (sync === 'unsaved') title = autoSave ? `${title}. They’ll save in a moment.` : `${title}. Press ${saveKey} or click Save.`
+  let title = t(syncLook[sync].title)
+  if (sync === 'saved')
+    title = isCloud(source)
+      ? t('All changes saved to {service}', { service: providers[source].label })
+      : source === 'local'
+        ? t('All changes saved to this computer')
+        : t('All changes saved in this demo')
+  else if (sync === 'unsaved')
+    title = autoSave
+      ? t('Your latest edits aren’t saved yet. They’ll save in a moment.')
+      : t('Your latest edits aren’t saved yet. Press {key} or click Save.', { key: saveKey })
 
   // Warn before closing the tab while anything isn't in storage yet.
   useEffect(() => {
@@ -95,7 +104,7 @@ function SyncStatus() {
       aria-live="polite"
     >
       <Icon size={15} />
-      <span className="hidden sm:inline">{label}</span>
+      <span className="hidden sm:inline">{t(label)}</span>
     </span>
   )
 }
@@ -111,6 +120,7 @@ const editorStyles: { value: EditorStyle; label: string; icon: LucideIcon; desc:
   { value: 'blocks', label: 'Blocks', icon: LayoutList, desc: 'A Notion-like editor.' },
 ]
 
+
 function SettingsMenu() {
   const editorStyle = useSettings((s) => s.editorStyle)
   const setEditorStyle = useSettings((s) => s.setEditorStyle)
@@ -125,6 +135,9 @@ function SettingsMenu() {
   const trashDays = useSettings((s) => s.trashDays)
   const source = useApp((s) => s.source)
   const setTrashDays = useSettings((s) => s.setTrashDays)
+  const langChoice = useLang((s) => s.choice)
+  const setLangChoice = useLang((s) => s.setChoice)
+  const t = useT()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useDismiss(ref, open, () => setOpen(false))
@@ -135,9 +148,9 @@ function SettingsMenu() {
         type="button"
         onClick={() => setOpen(!open)}
         className="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"
-        aria-label="Settings"
+        aria-label={t('Settings')}
         aria-expanded={open}
-        title="Settings"
+        title={t('Settings')}
       >
         <Settings size={17} />
       </button>
@@ -148,7 +161,7 @@ function SettingsMenu() {
             className="absolute -top-1.5 right-2 size-3 rotate-45 border-t border-l border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900"
           />
           <p id="theme-label" className="mb-2 text-sm font-medium">
-            Color theme
+            {t('Color theme')}
           </p>
           <div
             role="radiogroup"
@@ -165,12 +178,26 @@ function SettingsMenu() {
                 className={`flex items-center justify-center gap-1.5 rounded px-2 py-1 text-[11px] ${theme === value ? 'bg-white text-neutral-900 shadow-sm dark:bg-neutral-950 dark:text-white' : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'}`}
               >
                 <Icon size={16} />
-                {label}
+                {t(label)}
               </button>
             ))}
           </div>
+          <div className="mt-3 flex items-center justify-between gap-3 border-t border-neutral-200 pt-3 dark:border-neutral-800">
+            <label htmlFor="ui-lang" className="text-sm font-medium">{t('Language')}</label>
+            <select
+              id="ui-lang"
+              value={langChoice}
+              onChange={(e) => setLangChoice(e.target.value as LangChoice)}
+              className="shrink-0 rounded-md border border-neutral-300 bg-transparent px-1.5 py-0.5 text-sm outline-none focus:border-teal-500 dark:border-neutral-700 dark:bg-neutral-900"
+            >
+              <option value="system">{t('System')}</option>
+              {languages.map((l) => (
+                <option key={l.value} value={l.value}>{l.label}</option>
+              ))}
+            </select>
+          </div>
           <p id="editor-style-label" className="mt-3 mb-2 border-t border-neutral-200 pt-3 text-sm font-medium dark:border-neutral-800">
-            Editor style
+            {t('Editor style')}
           </p>
           <div
             role="radiogroup"
@@ -188,34 +215,34 @@ function SettingsMenu() {
                 className={`flex items-center justify-center gap-1.5 rounded px-2 py-1 text-[11px] ${editorStyle === value ? 'bg-white text-neutral-900 shadow-sm dark:bg-neutral-950 dark:text-white' : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'}`}
               >
                 <Icon size={16} />
-                {label}
+                {t(label)}
               </button>
             ))}
           </div>
           <p id="editor-style-desc" className="mt-1.5 text-xs text-neutral-500">
-            {editorStyles.find((s) => s.value === editorStyle)?.desc}
+            {t(editorStyles.find((s) => s.value === editorStyle)?.desc ?? '')}
           </p>
           <SettingSwitch
             id="full-width"
-            label="Full-width notes"
-            desc={fullWidth ? 'Notes use all the room beside the sidebar.' : 'Notes stay in a column sized for easy reading.'}
+            label={t('Full-width notes')}
+            desc={fullWidth ? t('Notes use all the room beside the sidebar.') : t('Notes stay in a column sized for easy reading.')}
             on={fullWidth}
             onChange={setFullWidth}
           />
           <SettingSwitch
             id="autosave"
-            label="Auto save"
-            desc={autoSave ? 'Saves while you type.' : `Saves when you press ${saveKey}, click Save, or leave the note.`}
+            label={t('Auto save')}
+            desc={autoSave ? t('Saves while you type.') : t('Saves when you press {key}, click Save, or leave the note.', { key: saveKey })}
             on={autoSave}
             onChange={setAutoSave}
           />
           <SettingSwitch
             id="attachments-by-month"
-            label="Tidy uploads by month"
+            label={t('Tidy uploads by month')}
             desc={
               attachmentsByMonth
-                ? `New images and files go in attachments/${thisMonth()}/.`
-                : 'New images and files go straight in attachments/.'
+                ? t('New images and files go in {path}.', { path: `attachments/${thisMonth()}/` })
+                : t('New images and files go straight in attachments/.')
             }
             on={attachmentsByMonth}
             onChange={setAttachmentsByMonth}
@@ -223,7 +250,7 @@ function SettingsMenu() {
           {/* The label and its menu on one line, the description below at full width. */}
           <div className="mt-3 border-t border-neutral-200 pt-3 dark:border-neutral-800">
             <div className="flex items-center justify-between gap-3">
-              <label htmlFor="trash-days" className="text-sm font-medium">Keep deleted notes</label>
+              <label htmlFor="trash-days" className="text-sm font-medium">{t('Keep deleted notes')}</label>
               <select
                 id="trash-days"
                 value={trashDays}
@@ -233,17 +260,19 @@ function SettingsMenu() {
               >
                 {TRASH_DAYS_CHOICES.map((d) => (
                   <option key={d} value={d}>
-                    {d ? `${d} days` : 'Always'}
+                    {d ? t('{n} days', { n: d }) : t('Always')}
                   </option>
                 ))}
               </select>
             </div>
             <p id="trash-days-desc" className="mt-0.5 text-xs text-neutral-500">
               {!trashDays
-                ? "In the workspace's .trash folder, never removed automatically."
+                ? t("In the workspace's .trash folder, never removed automatically.")
                 : source === 'local'
-                  ? "In the workspace's .trash folder, then deleted for good. Checked when the workspace opens."
-                  : `In the workspace's .trash folder, then to ${isCloud(source) ? providers[source].ownTrash : 'the trash'}. Checked when the workspace opens.`}
+                  ? t("In the workspace's .trash folder, then deleted for good. Checked when the workspace opens.")
+                  : t("In the workspace's .trash folder, then to {trash}. Checked when the workspace opens.", {
+                      trash: isCloud(source) ? t(providers[source].ownTrash) : t('the trash'),
+                    })}
             </p>
           </div>
         </div>
@@ -251,6 +280,7 @@ function SettingsMenu() {
     </div>
   )
 }
+
 
 const thisMonth = () => {
   const now = new Date()
@@ -325,6 +355,7 @@ function AccountMenu() {
   const [form, setForm] = useState<'rename' | null>(null)
   const ref = useRef<HTMLDivElement>(null)
   useDismiss(ref, open, () => setOpen(false))
+  const t = useT()
 
   const item = 'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-neutral-100 dark:hover:bg-neutral-800'
   const run = (action: () => Promise<void>) => () => {
@@ -342,7 +373,7 @@ function AccountMenu() {
           setForm(null)
         }}
         className="flex rounded-full"
-        aria-label={cloud ? 'Account menu' : 'Workspace menu'}
+        aria-label={cloud ? t('Account menu') : t('Workspace menu')}
         aria-expanded={open}
         title={cloud ? account?.email : folder?.name}
       >
@@ -359,24 +390,24 @@ function AccountMenu() {
           {source === 'local' && (
             <div className="border-b border-neutral-200 px-2 pt-1.5 pb-2.5 dark:border-neutral-800">
               <p className="truncate font-medium">{folder?.name}</p>
-              <p className="text-xs text-neutral-500">Folder on this computer</p>
+              <p className="text-xs text-neutral-500">{t('Folder on this computer')}</p>
             </div>
           )}
           <div className="pt-1">
             {supportsLocalFolders && (
               <button type="button" className={item} onClick={run(openLocalFolder)}>
-                <FolderSync size={15} /> {source === 'local' ? 'Open another folder' : 'Open a folder on this computer'}
+                <FolderSync size={15} /> {source === 'local' ? t('Open another folder') : t('Open a folder on this computer')}
               </button>
             )}
             {source === 'local' &&
               (isDemoMode ? (
                 <button type="button" className={item} onClick={run(closeLocalFolder)}>
-                  <LogOut size={15} /> Back to the demo
+                  <LogOut size={15} /> {t('Back to the demo')}
                 </button>
               ) : (
                 cloudSources.map((c) => (
                   <button key={c} type="button" className={item} onClick={run(() => switchCloud(c))}>
-                    <ServiceIcon source={c} size={15} /> Use {providers[c].label}
+                    <ServiceIcon source={c} size={15} /> {t('Use {service}', { service: providers[c].label })}
                   </button>
                 ))
               ))}
@@ -398,10 +429,10 @@ function AccountMenu() {
           )}
           <div className="border-b border-neutral-200 py-1 dark:border-neutral-800">
             <button type="button" className={item} onClick={run(switchAccount)}>
-              <UserRoundCog size={15} /> Switch account
+              <UserRoundCog size={15} /> {t('Switch account')}
             </button>
             <button type="button" className={item} onClick={run(signOut)}>
-              <LogOut size={15} /> Sign out
+              <LogOut size={15} /> {t('Sign out')}
             </button>
           </div>
           <div className="pt-1">
@@ -418,19 +449,19 @@ function AccountMenu() {
             ) : (
               folder && (
                 <button type="button" className={item} onClick={() => setForm('rename')}>
-                  <PenLine size={15} /> Rename workspace
+                  <PenLine size={15} /> {t('Rename workspace')}
                 </button>
               )
             )}
             <button type="button" className={item} onClick={run(chooseFolder)}>
-              <FolderSync size={15} /> Change workspace
+              <FolderSync size={15} /> {t('Change workspace')}
             </button>
             <button type="button" className={item} onClick={run(newWorkspace)}>
-              <FolderPlus size={15} /> New workspace
+              <FolderPlus size={15} /> {t('New workspace')}
             </button>
             {supportsLocalFolders && (
               <button type="button" className={item} onClick={run(openLocalFolder)}>
-                <HardDrive size={15} /> Open a folder on this computer
+                <HardDrive size={15} /> {t('Open a folder on this computer')}
               </button>
             )}
           </div>
@@ -443,6 +474,7 @@ function AccountMenu() {
 /** The open workspace's name, to edit; Escape or an unchanged name leaves it. */
 function RenameWorkspaceForm({ current, onDone }: { current: string; onDone: (name: string | null) => void }) {
   const [name, setName] = useState(current)
+  const t = useT()
   const trimmed = name.trim()
   return (
     <form
@@ -458,7 +490,7 @@ function RenameWorkspaceForm({ current, onDone }: { current: string; onDone: (na
         onKeyDown={(e) => e.key === 'Escape' && onDone(null)}
         onFocus={(e) => e.target.select()}
         autoFocus
-        aria-label="Workspace name"
+        aria-label={t('Workspace name')}
         className="min-w-0 flex-1 rounded-md border border-neutral-300 bg-transparent px-2 py-1.5 text-sm outline-none focus:border-teal-500 dark:border-neutral-700"
       />
       <button
@@ -466,7 +498,7 @@ function RenameWorkspaceForm({ current, onDone }: { current: string; onDone: (na
         disabled={!trimmed}
         className="shrink-0 rounded-md border border-neutral-300 px-3 py-1.5 text-sm font-medium hover:bg-neutral-100 disabled:opacity-50 dark:border-neutral-700 dark:hover:bg-neutral-800"
       >
-        Rename
+        {t('Rename')}
       </button>
     </form>
   )
@@ -476,6 +508,7 @@ export function TopBar() {
   const source = useApp((s) => s.source)
   const sidebarOpen = useApp((s) => s.sidebarOpen)
   const setSidebarOpen = useApp((s) => s.setSidebarOpen)
+  const t = useT()
 
   return (
     <header className="flex items-center gap-3 border-b border-neutral-200 px-3 py-2 dark:border-neutral-800">
@@ -483,7 +516,7 @@ export function TopBar() {
         type="button"
         className="rounded-md p-1 hover:bg-neutral-100 md:hidden dark:hover:bg-neutral-800"
         onClick={() => setSidebarOpen(!sidebarOpen)}
-        aria-label="Toggle sidebar"
+        aria-label={t('Toggle sidebar')}
       >
         <Menu size={18} />
       </button>
@@ -496,7 +529,7 @@ export function TopBar() {
       <div className="ml-auto flex items-center gap-2">
         {source === 'demo' && (
           <span className="rounded-md bg-amber-50 px-2 py-0.5 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-            Demo mode
+            {t('Demo mode')}
           </span>
         )}
         <SyncStatus />

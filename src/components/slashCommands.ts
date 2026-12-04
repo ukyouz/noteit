@@ -1,5 +1,6 @@
 import { Extension, type Editor, type Range } from '@tiptap/core'
 import Suggestion from '@tiptap/suggestion'
+import { t } from '../i18n'
 import {
   ChevronRight,
   Heading1,
@@ -56,7 +57,7 @@ const commands: Command[] = [
 function filter(query: string) {
   const q = query.toLowerCase().trim()
   if (!q) return commands
-  return commands.filter((c) => c.title.toLowerCase().includes(q) || c.keywords.includes(q))
+  return commands.filter((c) => c.title.toLowerCase().includes(q) || t(c.title).toLowerCase().includes(q) || c.keywords.includes(q))
 }
 
 /** What the open "/" menu shows; the suggestion plugin writes it, SlashMenu reads it. */

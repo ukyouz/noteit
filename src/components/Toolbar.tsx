@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useApp } from '../state'
+import { useT } from '../i18n'
 import { insertImageFromUrl, openAttachmentBrowser } from './attachments'
 import { insertImageUpload } from './imageUpload'
 import { canRun, columnAlign, inlineTools, insertTable, listTools, setColumnAlign, toggleList, type Align, type Tool } from './editorTools'
@@ -66,6 +67,7 @@ function Dropdown({
   disabled: boolean
   onPick: (value: string) => void
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   const [at, setAt] = useState({ left: 0, top: 0 })
@@ -90,8 +92,8 @@ function Dropdown({
       <button
         ref={button}
         type="button"
-        title={title}
-        aria-label={title}
+        title={t(title)}
+        aria-label={t(title)}
         aria-haspopup="menu"
         aria-expanded={open}
         disabled={disabled}
@@ -127,7 +129,7 @@ function Dropdown({
               className={`flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-sm hover:bg-neutral-100 dark:hover:bg-neutral-800 ${o.value === value ? 'text-neutral-900 dark:text-white' : 'text-neutral-600 dark:text-neutral-300'}`}
             >
               <span className="flex w-6 justify-center text-neutral-500">{o.badge}</span>
-              {o.label}
+              {t(o.label)}
             </button>
           ))}
         </div>
@@ -229,6 +231,7 @@ function AlignSelect({ editor, disabled }: { editor: Editor; disabled: boolean }
 }
 
 export function Toolbar({ editor }: { editor: Editor }) {
+  const t = useT()
   // Re-render on selection changes so active states stay current.
   const active = useEditorState({
     editor,
@@ -252,8 +255,8 @@ export function Toolbar({ editor }: { editor: Editor }) {
       <button
         key={tool.label}
         type="button"
-        title={tool.label}
-        aria-label={tool.label}
+        title={t(tool.label)}
+        aria-label={t(tool.label)}
         aria-pressed={on}
         disabled={raw || !enabled}
         onMouseDown={(e) => e.preventDefault()}
@@ -261,7 +264,7 @@ export function Toolbar({ editor }: { editor: Editor }) {
         className={`flex shrink-0 items-center gap-1 rounded-md p-1.5 text-sm disabled:opacity-30 disabled:hover:bg-transparent ${on && !raw ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800'}`}
       >
         <Icon size={16} strokeWidth={tool.strokeWidth} />
-        {tool.text && <span className="pr-0.5 leading-none">{tool.text}</span>}
+        {tool.text && <span className="pr-0.5 leading-none">{t(tool.text)}</span>}
       </button>
     )
   }
@@ -286,14 +289,14 @@ export function Toolbar({ editor }: { editor: Editor }) {
       ))}
       <button
         type="button"
-        title={raw ? 'Back to the formatted editor' : 'Edit the markdown text'}
+        title={raw ? t('Back to the formatted editor') : t('Edit the markdown text')}
         aria-pressed={raw}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => setRawMode(!raw)}
         className={`ml-auto flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs ${raw ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800'}`}
       >
         <FileCode size={16} />
-        Edit plaintext
+        {t('Edit plaintext')}
       </button>
     </div>
   )

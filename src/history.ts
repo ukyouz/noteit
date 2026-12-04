@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { formatTime as format } from './formatTime'
 import { useApp } from './state'
+import { t } from './i18n'
 import type { Revision } from './storage/types'
 
 /* Stepping through the open note's past versions (Drive keeps them; a folder on
@@ -54,7 +55,7 @@ export const useHistory = create<History>((set, get) => {
       if (get().noteId !== noteId) return
       set((s) => ({ texts: { ...s.texts, ...Object.fromEntries(read) } }))
     } catch (e) {
-      if (get().noteId === noteId) set({ error: `Couldn't read this version: ${e instanceof Error ? e.message : e}` })
+      if (get().noteId === noteId) set({ error: t("Couldn't read this version: {message}", { message: e instanceof Error ? e.message : String(e) }) })
     } finally {
       if (get().noteId === noteId) set({ loading: false })
     }
@@ -82,7 +83,7 @@ export const useHistory = create<History>((set, get) => {
         if (get().noteId !== noteId) return
         set({ revisions, index: Math.max(0, revisions.length - 1) })
       } catch (e) {
-        if (get().noteId === noteId) set({ error: `Couldn't list versions: ${e instanceof Error ? e.message : e}` })
+        if (get().noteId === noteId) set({ error: t("Couldn't list versions: {message}", { message: e instanceof Error ? e.message : String(e) }) })
       } finally {
         if (get().noteId === noteId) set({ loading: false })
       }
@@ -115,7 +116,7 @@ export const useHistory = create<History>((set, get) => {
       set({ restoring: false })
       // A failed save (conflict, error) leaves its own message; stay in history.
       if (after.note?.id !== noteId || after.note.markdown !== text) return
-      useApp.setState((s) => ({ loadKey: s.loadKey + 1, notice: `Restored the version from ${format(rev.modifiedTime)}.` }))
+      useApp.setState((s) => ({ loadKey: s.loadKey + 1, notice: t('Restored the version from {time}.', { time: format(rev.modifiedTime) }) }))
       get().close()
     },
   }

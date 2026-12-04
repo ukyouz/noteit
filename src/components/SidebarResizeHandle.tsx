@@ -12,6 +12,7 @@ import {
   TOC_MIN_WIDTH,
   useSettings,
 } from '../settings'
+import { useT } from '../i18n'
 
 const KEY_STEP = 16
 
@@ -33,6 +34,7 @@ type Props = {
  * to reset, or focus it and use the arrow keys.
  */
 function ResizeHandle({ label, width, read, setWidth, min, max, defaultWidth, edge }: Props) {
+  const t = useT()
   const drag = useRef<{ startX: number; startWidth: number } | null>(null)
   const dir = edge === 'right' ? 1 : -1
 
@@ -79,7 +81,7 @@ function ResizeHandle({ label, width, read, setWidth, min, max, defaultWidth, ed
       aria-valuemin={min}
       aria-valuemax={max}
       tabIndex={0}
-      title="Drag to resize · double-click to reset"
+      title={t('Drag to resize · double-click to reset')}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}
@@ -96,11 +98,12 @@ function ResizeHandle({ label, width, read, setWidth, min, max, defaultWidth, ed
 
 /** On the sidebar's right edge. */
 export function SidebarResizeHandle() {
+  const t = useT()
   const width = useSettings((s) => s.sidebarWidth)
   const setWidth = useSettings((s) => s.setSidebarWidth)
   return (
     <ResizeHandle
-      label="Resize sidebar"
+      label={t('Resize sidebar')}
       width={width}
       read={() => useSettings.getState().sidebarWidth}
       setWidth={setWidth}
@@ -114,11 +117,12 @@ export function SidebarResizeHandle() {
 
 /** On the left edge of the tags and attributes panel beside the note. */
 export function PanelResizeHandle({ tag = false }: { tag?: boolean }) {
+  const t = useT()
   const width = useSettings((s) => (tag ? s.tagPanelWidth : s.panelWidth))
   const setWidth = useSettings((s) => (tag ? s.setTagPanelWidth : s.setPanelWidth))
   return (
     <ResizeHandle
-      label="Resize tags panel"
+      label={t('Resize tags panel')}
       width={width}
       read={() => (tag ? useSettings.getState().tagPanelWidth : useSettings.getState().panelWidth)}
       setWidth={setWidth}
@@ -132,11 +136,12 @@ export function PanelResizeHandle({ tag = false }: { tag?: boolean }) {
 
 /** On the right edge of the contents column left of the note. */
 export function TocResizeHandle() {
+  const t = useT()
   const width = useSettings((s) => s.tocWidth)
   const setWidth = useSettings((s) => s.setTocWidth)
   return (
     <ResizeHandle
-      label="Resize contents panel"
+      label={t('Resize contents panel')}
       width={width}
       read={() => useSettings.getState().tocWidth}
       setWidth={setWidth}

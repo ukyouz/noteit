@@ -22,6 +22,7 @@ import {
   type Fields,
 } from './frontmatter'
 import { isOffline, outbox } from './offline'
+import { t } from './i18n'
 import {
   afterSaves,
   findTagNote,
@@ -324,7 +325,7 @@ export function ensureTagNote(tag: string): Promise<DriveItem> {
     const found = findTagNote(tag, useApp.getState())
     if (found) return found
     const r = useApp.getState().folder?.id
-    if (!r) throw new Error('No notes folder is open.')
+    if (!r) throw new Error(t('No notes folder is open.'))
     const parts = tag.split('/')
     let folderId = r
     for (const name of [TAGS_DIR, ...parts.slice(0, -1)]) {
@@ -350,7 +351,7 @@ export async function openTag(tag: string) {
     useApp.getState().revealItem(item.id)
     await useApp.getState().openNote(item)
   } catch (e) {
-    useApp.setState({ error: `Couldn't open the tag “${tag}”: ${e instanceof Error ? e.message : String(e)}` })
+    useApp.setState({ error: t("Couldn't open the tag “{name}”: {message}", { name: tag, message: e instanceof Error ? e.message : String(e) }) })
   }
 }
 

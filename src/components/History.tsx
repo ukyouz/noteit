@@ -5,18 +5,20 @@ import { foldUnchanged, lineDiff, sideBySide, type DiffLine } from '../lineDiff'
 import { useSettings } from '../settings'
 import { useApp } from '../state'
 import { formatTime as format } from '../formatTime'
+import { useT } from '../i18n'
 
 const barButton =
   'flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-sm text-amber-900 hover:bg-amber-100 disabled:opacity-40 disabled:hover:bg-transparent dark:text-amber-200 dark:hover:bg-amber-900/50'
 
 /** Opens the open note's history; only where the store keeps past versions, and not while editing. */
 export function HistoryToggle({ noteId, className }: { noteId: string; className: string }) {
+  const t = useT()
   const supported = useApp((s) => !!s.store.listRevisions)
   const editing = useApp((s) => s.editing)
   const open = useHistory((s) => s.open)
   if (!supported || editing) return null
   return (
-    <button type="button" onClick={() => void open(noteId)} title="History" aria-label="History" className={className}>
+    <button type="button" onClick={() => void open(noteId)} title={t('History')} aria-label={t('History')} className={className}>
       <HistoryIcon size={16} />
     </button>
   )
@@ -24,6 +26,7 @@ export function HistoryToggle({ noteId, className }: { noteId: string; className
 
 /** Replaces the note's header while its history is open: step through versions, restore one, or close. */
 export function RevisionBar() {
+  const t = useT()
   const { revisions, index, loading, restoring, step, close, restore, texts } = useHistory()
   const rev = revisions[index]
   const latest = index === revisions.length - 1
@@ -46,36 +49,36 @@ export function RevisionBar() {
   return (
     <div
       role="toolbar"
-      aria-label="Version history"
+      aria-label={t('Version history')}
       className="flex items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 dark:border-amber-900 dark:bg-amber-950/40"
     >
       <HistoryIcon size={16} className="shrink-0 text-amber-700 dark:text-amber-400" />
       <div className="flex shrink-0 items-center">
-        <button type="button" className={barButton} onClick={() => step(-1)} disabled={index <= 0} title="Older version (←)">
+        <button type="button" className={barButton} onClick={() => step(-1)} disabled={index <= 0} title={t('Older version (←)')}>
           <ChevronLeft size={16} />
-          Prev
+          {t('Prev')}
         </button>
         <button
           type="button"
           className={barButton}
           onClick={() => step(1)}
           disabled={index >= revisions.length - 1}
-          title="Newer version (→)"
+          title={t('Newer version (→)')}
         >
-          Next
+          {t('Next')}
           <ChevronRight size={16} />
         </button>
       </div>
       {revisions.length === 0 ? (
         <span className="min-w-0 truncate text-sm text-neutral-800 dark:text-neutral-200">
-          {loading ? 'Loading versions…' : 'No earlier versions'}
+          {loading ? t('Loading versions…') : t('No earlier versions')}
         </span>
       ) : (
         <div className="flex min-w-0 items-center gap-1 text-sm text-neutral-800 dark:text-neutral-200">
           <VersionPicker />
-          <span className="shrink-0">of {revisions.length}</span>
+          <span className="shrink-0">{t('of {total}', { total: revisions.length })}</span>
           <span className="min-w-0 truncate text-neutral-500">· {format(rev?.modifiedTime)}</span>
-          {latest && <span className="ml-1 shrink-0 rounded bg-teal-600 px-1.5 py-0.5 text-xs text-white">Current</span>}
+          {latest && <span className="ml-1 shrink-0 rounded bg-teal-600 px-1.5 py-0.5 text-xs text-white">{t('Current')}</span>}
         </div>
       )}
       {loading && <Loader2 size={14} className="animate-spin text-neutral-400" />}
@@ -88,15 +91,15 @@ export function RevisionBar() {
         disabled={latest || !rev || texts[rev.id] === undefined || restoring}
         title={
           latest
-            ? 'This is the current version'
-            : `Restore version ${index + 1} (${format(rev?.modifiedTime)}) as the note's current text, saved as a new version`
+            ? t('This is the current version')
+            : t("Restore version {n} ({time}) as the note's current text, saved as a new version", { n: index + 1, time: format(rev?.modifiedTime) })
         }
         className="flex shrink-0 items-center gap-1.5 rounded-md border border-teal-600 bg-teal-600 px-3 py-1 text-sm text-white hover:border-teal-700 hover:bg-teal-700 disabled:opacity-40 disabled:hover:bg-teal-600"
       >
         {restoring ? <Loader2 size={15} className="animate-spin" /> : <RotateCcw size={15} />}
-        Restore
+        {t('Restore')}
       </button>
-      <button type="button" className={barButton} onClick={close} title="Close history (Esc)" aria-label="Close history">
+      <button type="button" className={barButton} onClick={close} title={t('Close history (Esc)')} aria-label={t('Close history')}>
         <X size={16} />
       </button>
     </div>
@@ -105,6 +108,7 @@ export function RevisionBar() {
 
 /** The body while history is open: what the shown version changed from the one before it. */
 export function RevisionDiff() {
+  const t = useT()
   const { revisions, index, texts, error } = useHistory()
   const sideBySideDiff = useSettings((s) => s.sideBySideDiff)
   const showUnchanged = useSettings((s) => s.showUnchanged)
@@ -136,7 +140,7 @@ export function RevisionDiff() {
         {error ? (
           <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
         ) : !rows ? (
-          <div className="space-y-3" role="status" aria-label="Loading version">
+          <div className="space-y-3" role="status" aria-label={t('Loading version')}>
             {['60%', '85%', '45%', '75%', '55%'].map((width, i) => (
               <div key={i} style={{ width }} className="skeleton h-3.5 rounded" />
             ))}
@@ -149,7 +153,7 @@ export function RevisionDiff() {
               <span className="text-green-700 dark:text-green-400">+{counts.added}</span>{' '}
               <span className="text-red-700 dark:text-red-400">−{counts.removed}</span>
             </p>
-            {counts.added + counts.removed === 0 && <p className="text-sm text-neutral-500">No changes to the text.</p>}
+            {counts.added + counts.removed === 0 && <p className="text-sm text-neutral-500">{t('No changes to the text.')}</p>}
             {sideBySideDiff ? (
               <div className="grid grid-cols-2 overflow-clip rounded-md border border-neutral-200 font-mono text-[13px] leading-6 dark:border-neutral-800">
                 <ColumnHeader
@@ -157,7 +161,7 @@ export function RevisionDiff() {
                   time={prev ? format(prev.modifiedTime) : 'empty'}
                 />
                 <ColumnHeader
-                  label={`Version ${index + 1}`}
+                  label={t('Version {n}', { n: index + 1 })}
                   time={format(rev?.modifiedTime)}
                   className="border-l border-neutral-200 dark:border-neutral-800"
                 />
@@ -186,6 +190,7 @@ export function RevisionDiff() {
 
 /** "Version N" as a button: opens a list of every version (newest first) to jump to one. */
 function VersionPicker() {
+  const t = useT()
   const revisions = useHistory((s) => s.revisions)
   const index = useHistory((s) => s.index)
   const goTo = useHistory((s) => s.goTo)
@@ -228,7 +233,7 @@ function VersionPicker() {
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        title="Jump to a version"
+        title={t('Jump to a version')}
         className="flex items-center gap-1 rounded-md border border-amber-300 bg-white px-2 py-0.5 font-medium hover:bg-amber-100 dark:border-amber-800 dark:bg-neutral-900 dark:hover:bg-amber-900/50"
       >
         Version {index + 1}
@@ -238,7 +243,7 @@ function VersionPicker() {
         <ul
           ref={list}
           role="listbox"
-          aria-label="Versions"
+          aria-label={t('Versions')}
           className="absolute top-full left-0 z-30 mt-1 max-h-80 w-max max-w-[calc(100vw-2rem)] min-w-56 overflow-y-auto rounded-md border border-neutral-200 bg-white py-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
         >
           {revisions
@@ -261,7 +266,7 @@ function VersionPicker() {
               >
                 <span className="w-20 shrink-0 whitespace-nowrap">Version {k + 1}</span>
                 <span className="text-xs whitespace-nowrap text-neutral-500">{format(r.modifiedTime)}</span>
-                {k === revisions.length - 1 && <span className="ml-auto shrink-0 pl-2 text-xs text-teal-700 dark:text-teal-400">Current</span>}
+                {k === revisions.length - 1 && <span className="ml-auto shrink-0 pl-2 text-xs text-teal-700 dark:text-teal-400">{t('Current')}</span>}
               </li>
             ))}
         </ul>
@@ -272,9 +277,10 @@ function VersionPicker() {
 
 /** Shows every unchanged line, or folds runs of them away from the changes. */
 function UnchangedToggle() {
+  const t = useT()
   const on = useSettings((s) => s.showUnchanged)
   const setOn = useSettings((s) => s.setShowUnchanged)
-  const label = on ? 'Fold unchanged lines' : 'Show unchanged lines'
+  const label = on ? t('Fold unchanged lines') : t('Show unchanged lines')
   return (
     <button
       type="button"
@@ -282,7 +288,7 @@ function UnchangedToggle() {
       aria-pressed={on}
       onClick={() => setOn(!on)}
       title={label}
-      aria-label="Show unchanged lines"
+      aria-label={t('Show unchanged lines')}
     >
       {on ? <FoldVertical size={16} /> : <UnfoldVertical size={16} />}
     </button>
@@ -291,15 +297,16 @@ function UnchangedToggle() {
 
 /** Switches the diff between one column and two (before, after). */
 function LayoutToggle() {
+  const t = useT()
   const on = useSettings((s) => s.sideBySideDiff)
   const setOn = useSettings((s) => s.setSideBySideDiff)
   const option = (active: boolean) => `${barButton} ${active ? 'bg-amber-200/70 dark:bg-amber-900/70' : ''}`
   return (
-    <div role="group" aria-label="Diff layout" className="flex shrink-0 items-center">
-      <button type="button" className={option(!on)} aria-pressed={!on} onClick={() => setOn(false)} title="Inline diff">
+    <div role="group" aria-label={t('Diff layout')} className="flex shrink-0 items-center">
+      <button type="button" className={option(!on)} aria-pressed={!on} onClick={() => setOn(false)} title={t('Inline diff')}>
         <Rows2 size={16} />
       </button>
-      <button type="button" className={option(on)} aria-pressed={on} onClick={() => setOn(true)} title="Side-by-side diff">
+      <button type="button" className={option(on)} aria-pressed={on} onClick={() => setOn(true)} title={t('Side-by-side diff')}>
         <Columns2 size={16} />
       </button>
     </div>

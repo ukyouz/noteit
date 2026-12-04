@@ -22,6 +22,7 @@ import { usePins, type PinnedItem } from '../pins'
 import { TrashButton } from './Trash'
 import { TAGS_DIR, TEMP_PREFIX, useApp } from '../state'
 import type { DriveItem } from '../storage/types'
+import { t, useT } from '../i18n'
 
 type Creating = { parentId: string; kind: 'note' | 'folder' }
 /** The open context menu: where it is and the row it's for (null: the empty space, i.e. the top level). */
@@ -256,8 +257,8 @@ function menuEntries(id: string | null): MenuEntry[] {
   if (!id) {
     if (!root) return []
     return [
-      { label: 'New note', icon: Plus, run: () => startCreating('note', root) },
-      { label: 'New folder', icon: FolderPlus, run: () => startCreating('folder', root) },
+      { label: t('New note'), icon: Plus, run: () => startCreating('note', root) },
+      { label: t('New folder'), icon: FolderPlus, run: () => startCreating('folder', root) },
     ]
   }
   const pin = usePins.getState().pins.find((p) => p.id === id)
@@ -266,20 +267,20 @@ function menuEntries(id: string | null): MenuEntry[] {
   const entries: MenuEntry[] = []
   if (item.isFolder) {
     entries.push(
-      { label: 'New note', icon: Plus, run: () => startCreating('note', id) },
-      { label: 'New folder', icon: FolderPlus, run: () => startCreating('folder', id) },
+      { label: t('New note'), icon: Plus, run: () => startCreating('note', id) },
+      { label: t('New folder'), icon: FolderPlus, run: () => startCreating('folder', id) },
       'separator',
     )
   }
   if (!id.startsWith(TEMP_PREFIX)) {
     entries.push(
       pin
-        ? { label: 'Unpin', icon: PinOff, run: () => usePins.getState().unpin(id) }
-        : { label: 'Pin', icon: Pin, run: () => placePin(id, null) },
+        ? { label: t('Unpin'), icon: PinOff, run: () => usePins.getState().unpin(id) }
+        : { label: t('Pin'), icon: Pin, run: () => placePin(id, null) },
       'separator',
     )
   }
-  entries.push({ label: 'Delete', icon: Trash2, danger: true, run: () => void deleteById(id) })
+  entries.push({ label: t('Delete'), icon: Trash2, danger: true, run: () => void deleteById(id) })
   return entries
 }
 
@@ -460,7 +461,7 @@ function SwipeRow({ id, children }: { id: string; children: ReactNode }) {
           {more &&
             button(
               'more',
-              'More actions',
+              t('More actions'),
               () => {
                 useSidebarUi.getState().setSwiped(null)
                 useSidebarUi.getState().setSheet(id)
@@ -504,7 +505,7 @@ function ActionSheet() {
     <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/30" onClick={close}>
       <div
         role="dialog"
-        aria-label={item ? `Actions for ${item.name}` : 'Actions'}
+        aria-label={item ? t('Actions for {name}', { name: item.name }) : t('Actions')}
         onClick={(e) => e.stopPropagation()}
         className="rounded-t-xl bg-white pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-lg dark:bg-neutral-900"
       >
@@ -532,7 +533,7 @@ function ActionSheet() {
           onClick={close}
           className="mt-1 w-full border-t border-neutral-200 px-4 py-3 text-center font-medium text-neutral-600 dark:border-neutral-800 dark:text-neutral-300"
         >
-          Cancel
+          {t('Cancel')}
         </button>
       </div>
     </div>,
@@ -666,7 +667,7 @@ function FolderRow({ item, depth }: { item: DriveItem; depth: number }) {
         <button
           type="button"
           onClick={() => toggle(item.id)}
-          aria-label={open ? `Close ${item.name}` : `Open ${item.name}`}
+          aria-label={open ? t('Close {name}', { name: item.name }) : t('Open {name}', { name: item.name })}
           aria-expanded={open}
           style={{ paddingLeft: indent(depth).paddingLeft }}
           // Hovering darkens the arrow only, no background.
@@ -714,11 +715,11 @@ function Tree({ folderId, depth }: { folderId: string; depth: number }) {
     return (
       <>
         {form}
-        <p className="px-2 py-1 text-xs text-neutral-400" style={indentText(depth)}>Loading…</p>
+        <p className="px-2 py-1 text-xs text-neutral-400" style={indentText(depth)}>{t('Loading…')}</p>
       </>
     )
   }
-  if (items.length === 0 && !form) return <p className="px-2 py-1 text-xs text-neutral-400" style={indentText(depth)}>Empty</p>
+  if (items.length === 0 && !form) return <p className="px-2 py-1 text-xs text-neutral-400" style={indentText(depth)}>{t('Empty')}</p>
   return (
     <>
       {form}
@@ -777,8 +778,8 @@ function PinnedRow({ pin, nextId }: { pin: PinnedItem; nextId: string | null }) 
       <button
         type="button"
         onClick={() => usePins.getState().unpin(pin.id)}
-        title={`Unpin ${name}`}
-        aria-label={`Unpin ${name}`}
+        title={t('Unpin {name}', { name })}
+        aria-label={t('Unpin {name}', { name })}
         className="absolute top-0 right-1 flex h-7 items-center px-1 text-neutral-400 opacity-0 group-hover:opacity-100 group-has-[[data-swiped]]:hidden hover:text-neutral-700 focus:opacity-100 pointer-coarse:opacity-100 dark:hover:text-neutral-200"
       >
         <PinOff size={13} />
@@ -793,13 +794,14 @@ function PinnedSection() {
   const before = usePinDrop((s) => s.before)
   const over = before !== undefined
   const dragging = useSidebarUi((s) => canPin(s.dragId))
+  const t = useT()
   // Clear the drop line when a drag ends anywhere.
   useEffect(() => {
     if (!dragging) usePinDrop.getState().set(undefined)
   }, [dragging])
   return (
     <section
-      aria-label="Pinned"
+      aria-label={t('Pinned')}
       onDragOver={(e) => {
         e.stopPropagation()
         if (!canPin(useSidebarUi.getState().dragId)) return
@@ -824,9 +826,9 @@ function PinnedSection() {
       className={`relative flex flex-col border pb-1 ${over ? 'rounded-md border-dashed border-teal-400' : 'border-transparent border-b-neutral-200 dark:border-b-neutral-800'} ${over ? 'bg-teal-50/50 dark:bg-teal-950/30' : ''}`}
     >
       <h2 className="flex items-center gap-1.5 px-2 py-1 text-xs text-neutral-500">
-        <Pin size={12} className="shrink-0" /> Pinned
+        <Pin size={12} className="shrink-0" /> {t('Pinned')}
       </h2>
-      {pins.length === 0 && <p className="px-2 pb-1 text-xs text-neutral-400">Drag notes or folders here</p>}
+      {pins.length === 0 && <p className="px-2 pb-1 text-xs text-neutral-400">{t('Drag notes or folders here')}</p>}
       {pins.map((pin, i) => (
         <PinnedRow key={pin.id} pin={pin} nextId={pins[i + 1]?.id ?? null} />
       ))}
@@ -838,30 +840,31 @@ function PinnedSection() {
 /** The tree's heading, with its sort order. */
 function NotesHeader() {
   const { by, foldersFirst, set } = useSort()
+  const t = useT()
   return (
     <div className="flex items-center gap-1 pt-1 text-xs text-neutral-500">
       <h2 className="flex min-w-0 flex-1 items-center gap-1.5 px-2 py-1">
-        <FileText size={12} className="shrink-0" /> Notes
+        <FileText size={12} className="shrink-0" /> {t('Notes')}
       </h2>
-      <label className="flex h-5.5 min-w-0 items-center gap-1 rounded-md px-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-900" title="Sort by">
+      <label className="flex h-5.5 min-w-0 items-center gap-1 rounded-md px-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-900" title={t('Sort by')}>
         <ArrowDownUp size={12} className="shrink-0" />
         <select
           value={by}
           onChange={(e) => set({ by: e.target.value as SortBy })}
-          aria-label="Sort by"
+          aria-label={t('Sort by')}
           className="h-full min-w-0 cursor-pointer bg-transparent outline-none"
         >
-          <option value="name">Name</option>
-          <option value="modified">Modified</option>
-          <option value="created">Created</option>
+          <option value="name">{t('Name')}</option>
+          <option value="modified">{t('Modified')}</option>
+          <option value="created">{t('Created')}</option>
         </select>
       </label>
       <button
         type="button"
         onClick={() => set({ foldersFirst: !foldersFirst })}
         aria-pressed={foldersFirst}
-        title={foldersFirst ? 'Folders on top (click to mix with notes)' : 'Folders mixed with notes (click to keep on top)'}
-        aria-label="Keep folders on top"
+        title={foldersFirst ? t('Folders on top (click to mix with notes)') : t('Folders mixed with notes (click to keep on top)')}
+        aria-label={t('Keep folders on top')}
         className={`flex h-5.5 shrink-0 items-center rounded-md px-1.5 ${foldersFirst ? 'bg-neutral-200 text-neutral-800 dark:bg-neutral-800 dark:text-neutral-200' : 'hover:bg-neutral-100 dark:hover:bg-neutral-900'}`}
       >
         <FolderInput size={13} />
@@ -876,6 +879,7 @@ function NameForm({ creating, depth }: { creating: Creating; depth: number }) {
   const close = () => useSidebarUi.getState().setCreating(null)
   const [name, setName] = useState('')
   const isFolder = creating.kind === 'folder'
+  const t = useT()
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const trimmed = name.trim()
@@ -899,8 +903,8 @@ function NameForm({ creating, depth }: { creating: Creating; depth: number }) {
         onChange={(e) => setName(e.target.value)}
         onBlur={close}
         onKeyDown={(e) => e.key === 'Escape' && close()}
-        placeholder={isFolder ? 'Folder name' : 'Note name'}
-        aria-label={isFolder ? 'New folder name' : 'New note name'}
+        placeholder={isFolder ? t('Folder name') : t('Note name')}
+        aria-label={isFolder ? t('New folder name') : t('New note name')}
         className="min-w-0 flex-1 rounded-md border border-neutral-300 bg-transparent px-2 py-0.5 text-sm outline-none focus:border-teal-500 dark:border-neutral-700"
       />
     </form>
@@ -913,13 +917,14 @@ export function Sidebar() {
   const nav = useRef<HTMLElement>(null)
   useDeleteKey(nav)
   useCloseSwipe()
+  const t = useT()
   useEffect(() => {
     if (folder) usePins.getState().useRoot(folder.id)
   }, [folder])
   if (!folder) return null
 
   return (
-    <nav ref={nav} {...root.props} {...menuTrigger(null)} className="@container flex h-full flex-col gap-1 overflow-y-auto p-2" aria-label="Notes">
+    <nav ref={nav} {...root.props} {...menuTrigger(null)} className="@container flex h-full flex-col gap-1 overflow-y-auto p-2" aria-label={t('Notes')}>
       <div
         title={folder.name}
         className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-neutral-500"
@@ -931,20 +936,20 @@ export function Sidebar() {
         <button
           type="button"
           onClick={() => startCreating('note')}
-          title="New note in the selected folder"
-          aria-label="New note"
+          title={t('New note in the selected folder')}
+          aria-label={t('New note')}
           className="flex h-6.5 flex-1 items-center justify-center gap-1.5 rounded-md border border-neutral-200 px-2 py-1 text-xs text-neutral-600 hover:bg-neutral-100 dark:border-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-900"
         >
-          <Plus size={14} className="shrink-0" /> <span className={narrowHidden}>New note</span>
+          <Plus size={14} className="shrink-0" /> <span className={narrowHidden}>{t('New note')}</span>
         </button>
         <button
           type="button"
           onClick={() => startCreating('folder')}
-          title="New folder in the selected folder"
-          aria-label="New folder"
+          title={t('New folder in the selected folder')}
+          aria-label={t('New folder')}
           className="flex h-6.5 flex-1 items-center justify-center gap-1.5 rounded-md border border-neutral-200 px-2 py-1 text-xs text-neutral-600 hover:bg-neutral-100 dark:border-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-900"
         >
-          <FolderPlus size={14} className="shrink-0" /> <span className={narrowHidden}>New folder</span>
+          <FolderPlus size={14} className="shrink-0" /> <span className={narrowHidden}>{t('New folder')}</span>
         </button>
       </div>
       <PinnedSection />

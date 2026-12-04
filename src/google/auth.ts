@@ -1,4 +1,5 @@
 import { googleConfig, loadScript } from './config'
+import { t } from '../i18n'
 
 // Browser-only OAuth with Google Identity Services (token model). Tokens last
 // about an hour and come without a refresh token, so they are renewed by asking
@@ -51,7 +52,7 @@ export function hasValidToken(): boolean {
  * Opens Google's sign-in popup. Call from a click handler so it isn't blocked.
  */
 export function requestToken(prompt?: '' | 'consent' | 'select_account'): Promise<string> {
-  if (!tokenClient) return Promise.reject(new Error('Google sign-in is not ready yet.'))
+  if (!tokenClient) return Promise.reject(new Error(t('Google sign-in is not ready yet.')))
   if (pending) return pending
   const client = tokenClient
   pending = new Promise<string>((resolve, reject) => {

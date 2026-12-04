@@ -16,6 +16,7 @@ import { rewriteLinks, type LinkMap } from './noteLinks'
 import { readNoteIds, sameTag, setEntries, splitFrontmatter, withFront } from './frontmatter'
 import * as offline from './offline'
 import { isOffline } from './offline'
+import { t } from './i18n'
 
 const FOLDER_KEY = 'noteit.folder'
 /** Each account keeps its workspace; Google's key has no prefix, as before Dropbox. */
@@ -374,8 +375,15 @@ function freeName(siblings: DriveItem[] | undefined, name: string, exceptId?: st
 const shownName = (name: string) => name.replace(/\.(md|markdown)$/i, '')
 
 /** Tells the user `name` became `final` because the folder already had one called that. */
-const renamedNotice = (name: string, final: string, done: string) =>
-  `“${shownName(name)}” ${done} as “${shownName(final)}”: that folder already has something called “${shownName(name)}”.`
+const renamedNotice = (name: string, final: string, done: 'restored' | 'renamed' | 'moved') =>
+  t(
+    done === 'restored'
+      ? '“{name}” was restored as “{final}”: that folder already has something called “{name}”.'
+      : done === 'renamed'
+        ? '“{name}” was renamed as “{final}”: that folder already has something called “{name}”.'
+        : '“{name}” was moved as “{final}”: that folder already has something called “{name}”.',
+    { name: shownName(name), final: shownName(final) },
+  )
 
 const byFolderThenName = (a: DriveItem, b: DriveItem) =>
   Number(b.isFolder) - Number(a.isFolder) ||
@@ -606,7 +614,7 @@ export const useApp = create<State>((set, get) => ({
     const trimmed = name.trim()
     if (!isCloud(source) || !folder || !trimmed || trimmed === folder.name) return
     if (/[\\/]/.test(trimmed)) {
-      set({ error: 'A workspace name can’t contain “/” or “\\”.' })
+      set({ error: t('A workspace name can’t contain “/” or “\\”.') })
       return
     }
     const remember = (f: typeof folder) => account && localStorage.setItem(folderKey(source, account.email), JSON.stringify(f))
@@ -622,7 +630,7 @@ export const useApp = create<State>((set, get) => ({
         set({ folder })
         remember(folder)
       }
-      set({ error: `Couldn't rename “${folder.name}”: ${message(e)}` })
+      set({ error: t("Couldn't rename “{name}”: {message}", { name: folder.name, message: message(e) }) })
     }
   },
 
@@ -891,10 +899,10 @@ export const useApp = create<State>((set, get) => ({
     if (name !== item.name) {
       try {
         await store.renameItem(item.id, name)
-        set({ notice: renamedNotice(item.name, name, 'was restored') })
+        set({ notice: renamedNotice(item.name, name, 'restored') })
         item = { ...item, name }
       } catch (e) {
-        set({ error: `Restored “${item.name}”, but couldn't rename it to “${name}”: ${message(e)}` })
+        set({ error: t("Restored “{name}”, but couldn't rename it to “{to}”: {message}", { name: item.name, to: name, message: message(e) }) })
       }
     }
     if (!get().parentOf[item.id]) set((s) => addToTree(s, parentId, item))
@@ -916,14 +924,14 @@ export const useApp = create<State>((set, get) => ({
     const wanted = `${base}${ext}`
     if (wanted === note.name) return true
     if (!base || /[/\\]/.test(base)) {
-      set({ error: 'A note name can’t be empty or contain “/” or “\\”.' })
+      set({ error: t('A note name can’t be empty or contain “/” or “\\”.') })
       return false
     }
     const folderId = parentOf[selectedId]
     // Addresses find notes by name, so a clash gets "name 2" instead.
     const fileName = freeName(folderId ? children[folderId] : undefined, wanted, selectedId)
     if (fileName === note.name) return true
-    if (fileName !== wanted) set({ notice: renamedNotice(wanted, fileName, 'was renamed') })
+    if (fileName !== wanted) set({ notice: renamedNotice(wanted, fileName, 'renamed') })
     const oldName = note.name
     const show = (id: string, newName: string) =>
       set((s) => {
@@ -951,7 +959,7 @@ export const useApp = create<State>((set, get) => ({
         // Put the old name back, under whichever id the note has by now.
         const id = await resolveId(selectedId).catch(() => selectedId)
         show(get().parentOf[id] ? id : selectedId, oldName)
-        set({ error: `Couldn't rename “${oldName}”: ${message(e)}` })
+        set({ error: t("Couldn't rename “{name}”: {message}", { name: oldName, message: message(e) }) })
       })
       .finally(() => set((s) => ({ pendingWrites: s.pendingWrites - 1 })))
     return true
@@ -1123,7 +1131,7 @@ export const useApp = create<State>((set, get) => ({
           return {
             ...removeFromTree(s, tempId),
             ...(open ? { note: null, selectedId: null, editing: false, saveStatus: 'idle' as SaveStatus } : {}),
-            error: `Couldn't create “${fileName}”: ${message(e)}`,
+            error: t("Couldn't create “{name}”: {message}", { name: fileName, message: message(e) }),
           }
         })
         throw e
@@ -1165,7 +1173,7 @@ export const useApp = create<State>((set, get) => ({
         return item.id
       })
       .catch((e: unknown) => {
-        set((s) => ({ ...removeFromTree(s, tempId), error: `Couldn't create folder “${name}”: ${message(e)}` }))
+        set((s) => ({ ...removeFromTree(s, tempId), error: t("Couldn't create folder “{name}”: {message}", { name, message: message(e) }) }))
         throw e
       })
       .finally(() => {
@@ -1213,7 +1221,7 @@ export const useApp = create<State>((set, get) => ({
         moved = true
         if (name !== item.name) {
           await get().store.renameItem(realId, name)
-          set({ notice: renamedNotice(item.name, name, 'was moved') })
+          set({ notice: renamedNotice(item.name, name, 'moved') })
         }
         return realId
       })
@@ -1229,11 +1237,11 @@ export const useApp = create<State>((set, get) => ({
         set((s) => {
           const current = s.children[s.parentOf[item.id] ?? '']?.find((i) => i.id === item.id) ?? item
           // Moved, but the rename failed: it's there under its old name.
-          if (moved) return { ...replaceInTree(s, current.id, { ...current, name: item.name }), error: `Moved “${shownName(item.name)}”, but couldn't rename it to “${shownName(name)}”: ${message(e)}` }
+          if (moved) return { ...replaceInTree(s, current.id, { ...current, name: item.name }), error: t("Moved “{name}”, but couldn't rename it to “{to}”: {message}", { name: shownName(item.name), to: shownName(name), message: message(e) }) }
           // Put it back where it was.
           return {
             ...addToTree(removeFromTree(s, current.id), fromFolderId, { ...current, name: item.name }),
-            error: `Couldn't move “${item.name}”: ${message(e)}`,
+            error: t("Couldn't move “{name}”: {message}", { name: item.name, message: message(e) }),
           }
         })
       })
@@ -1447,10 +1455,10 @@ async function fetchVersionThenEdit(id: string) {
       note,
       editing: true,
       rawMode: false,
-      ...(changed ? { loadKey: s.loadKey + 1, notice: 'This note changed since you opened it. Showing its newest text.' } : {}),
+      ...(changed ? { loadKey: s.loadKey + 1, notice: t('This note changed since you opened it. Showing its newest text.') } : {}),
     }))
   } catch (e) {
-    if (isCurrent()) useApp.setState({ error: `Couldn't get this note ready to edit. Try again. (${message(e)})` })
+    if (isCurrent()) useApp.setState({ error: t("Couldn't get this note ready to edit. Try again. ({message})", { message: message(e) }) })
   } finally {
     if (isCurrent()) useApp.setState({ noteLoading: false })
   }
@@ -1481,7 +1489,7 @@ async function readStored(item: DriveItem, textOnly = false): Promise<LoadedNote
   } catch (e) {
     if (!isOffline(e)) throw e
     const kept = await offline.keptNote(item.id)
-    if (!kept) throw new Error('This note isn’t available offline. Notes opened before are.')
+    if (!kept) throw new Error(t('This note isn’t available offline. Notes opened before are.'))
     return kept
   }
 }
@@ -1536,7 +1544,7 @@ async function uploadKept(root: string, e: offline.OutboxEntry): Promise<boolean
     if (isOffline(err)) return false
     const s = useApp.getState()
     if (!(err instanceof ConflictError)) {
-      useApp.setState({ error: `Couldn't upload the offline edits to “${e.name}”: ${message(err)}` })
+      useApp.setState({ error: t("Couldn't upload the offline edits to “{name}”: {message}", { name: e.name, message: message(err) }) })
       return false
     }
     if (s.note?.id === e.id) {
@@ -1548,7 +1556,7 @@ async function uploadKept(root: string, e: offline.OutboxEntry): Promise<boolean
       const { item: copy } = await store.createNote(folderId, `${title} (conflict copy).md`, e.markdown)
       showCreated(folderId, copy)
       useApp.setState({
-        error: `“${title}” changed on another device while you were offline. Your offline edits are in “${title} (conflict copy)”.`,
+        error: t('“{name}” changed on another device while you were offline. Your offline edits are in “{name} (conflict copy)”.', { name: title }),
       })
     }
   }

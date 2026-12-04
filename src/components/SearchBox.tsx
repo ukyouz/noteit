@@ -3,6 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type R
 import { isModKey, modLabel } from '../shortcuts'
 import { allNotes, searchNoteText, useApp, type NoteEntry, type TextHit } from '../state'
 import { displayName, matchNames, recentNotes } from './noteMatch'
+import { useT } from '../i18n'
 
 type TextSearchState =
   | { status: 'loading'; query: string }
@@ -29,6 +30,7 @@ export function NoteLabel({ entry }: { entry: NoteEntry }) {
  * Collapsed to an icon until asked for (click or Cmd/Ctrl+P).
  */
 export function SearchBox() {
+  const t = useT()
   const children = useApp((s) => s.children)
   const folder = useApp((s) => s.folder)
   const [text, setText] = useState('')
@@ -176,7 +178,7 @@ export function SearchBox() {
     <div ref={box} className="relative z-30 -ml-1 max-w-md flex-1">
       {/* Collapsed, the box is just its icon; expanding slides the input out to the right. */}
       <label
-        title={expanded ? undefined : `Search notes (${modLabel}P)`}
+        title={expanded ? undefined : `${t('Search notes')} (${modLabel}P)`}
         className={`flex items-center gap-2 overflow-hidden rounded-md px-2.5 py-1 text-sm transition-[width,background-color] duration-200 ease-out ${
           expanded
             ? 'w-full bg-neutral-100 dark:bg-neutral-900'
@@ -210,9 +212,9 @@ export function SearchBox() {
           // Reopen after Escape or picking a note while focus stayed in the box.
           onClick={() => setOpen(true)}
           onKeyDown={onKeyDown}
-          placeholder="Search notes"
-          title={`Search notes (${modLabel}P)`}
-          aria-label="Search notes"
+          placeholder={t('Search notes')}
+          title={`${t('Search notes')} (${modLabel}P)`}
+          aria-label={t('Search notes')}
           role="combobox"
           aria-autocomplete="list"
           aria-expanded={showList}
@@ -226,7 +228,7 @@ export function SearchBox() {
           ref={list}
           id={listId}
           role="listbox"
-          aria-label={textSearch ? 'Notes containing the text' : query ? 'Matching notes' : 'Recent notes'}
+          aria-label={textSearch ? t('Notes containing the text') : query ? t('Matching notes') : t('Recent notes')}
           // Keep focus in the input while clicking options.
           onMouseDown={(e) => e.preventDefault()}
           className="absolute left-0 z-20 mt-2 max-h-[min(28rem,70vh)] w-full min-w-72 overflow-y-auto rounded-lg border border-neutral-200 bg-white p-1 text-sm shadow-lg dark:border-neutral-800 dark:bg-neutral-900"
@@ -244,17 +246,17 @@ export function SearchBox() {
                   }}
                   className="shrink-0 rounded px-1 hover:bg-neutral-100 hover:text-neutral-800 dark:hover:bg-neutral-800 dark:hover:text-neutral-200"
                 >
-                  Back to names
+                  {t('Back to names')}
                 </button>
               </div>
               {textSearch.status === 'loading' &&
                 status(
                   <>
-                    <Loader2 size={13} className="animate-spin" /> Searching note contents…
+                    <Loader2 size={13} className="animate-spin" /> {t('Searching note contents…')}
                   </>,
                 )}
-              {textSearch.status === 'error' && status(<span className="text-red-600 dark:text-red-400">Search failed: {textSearch.message}</span>)}
-              {textSearch.status === 'done' && textSearch.hits.length === 0 && status('No notes contain this text.')}
+              {textSearch.status === 'error' && status(<span className="text-red-600 dark:text-red-400">{t('Search failed: {message}', { message: textSearch.message })}</span>)}
+              {textSearch.status === 'done' && textSearch.hits.length === 0 && status(t('No notes contain this text.'))}
               {textSearch.status === 'done' &&
                 textSearch.hits.map((hit, i) => (
                   <div key={hit.item.id} {...optionProps(i)}>
@@ -279,7 +281,7 @@ export function SearchBox() {
             </>
           ) : (
             <>
-              {!query && <div className="px-2 py-1 text-xs text-neutral-500">Recent notes</div>}
+              {!query && <div className="px-2 py-1 text-xs text-neutral-500">{t('Recent notes')}</div>}
               {nameMatches.map((entry, i) => (
                 <div key={entry.item.id} {...optionProps(i)}>
                   <FileText size={15} className="mt-0.5 shrink-0 text-neutral-400" />
@@ -290,12 +292,12 @@ export function SearchBox() {
                 status(
                   loadingFolders ? (
                     <>
-                      <Loader2 size={13} className="animate-spin" /> Looking through folders…
+                      <Loader2 size={13} className="animate-spin" /> {t('Looking through folders…')}
                     </>
                   ) : query ? (
-                    'No note names match.'
+                    t('No note names match.')
                   ) : (
-                    'No notes yet.'
+                    t('No notes yet.')
                   ),
                 )}
               {query && (

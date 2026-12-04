@@ -3,11 +3,13 @@ import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from 
 import { CloudUpload, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { insertFiles } from './attachments'
+import { useT } from '../i18n'
 
 /* A dropzone block, put in by the toolbar's "Add" button: click to pick files
    or drop them on it, and it turns into the images. Never saved to markdown. */
 
 function ImageUploadView({ editor, getPos, deleteNode }: ReactNodeViewProps) {
+  const t = useT()
   const input = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
 
@@ -43,13 +45,13 @@ function ImageUploadView({ editor, getPos, deleteNode }: ReactNodeViewProps) {
           <CloudUpload size={22} />
         </span>
         <span className="text-sm text-neutral-700 dark:text-neutral-200">
-          <span className="font-medium text-blue-600 underline dark:text-blue-400">Click to upload</span> or drag and drop
+          <span className="font-medium text-blue-600 underline dark:text-blue-400">{t('Click to upload')}</span> {t('or drag and drop')}
         </span>
-        <span className="text-xs text-neutral-500">Images or any file</span>
+        <span className="text-xs text-neutral-500">{t('Images or any file')}</span>
         <button
           type="button"
-          title="Remove"
-          aria-label="Remove"
+          title={t('Remove')}
+          aria-label={t('Remove')}
           onClick={(e) => {
             e.stopPropagation()
             deleteNode()

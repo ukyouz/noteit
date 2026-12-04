@@ -1,4 +1,5 @@
 import { NodeViewContent, NodeViewWrapper, type ReactNodeViewProps } from '@tiptap/react'
+import { t as tr, useT } from '../i18n'
 
 /* Code blocks with a language picker in the corner. The language is the
    markdown fence's info string (```ts), so it saves with the note. */
@@ -45,10 +46,11 @@ const OTHER = '\u0000other'
 
 const labelFor = (language: string) => {
   const known = LANGUAGES.find(([v]) => v === (ALIASES[language] ?? language))
-  return known ? known[1] : language
+  return known ? tr(known[1]) : language
 }
 
 export function CodeBlockView({ node, updateAttributes }: ReactNodeViewProps) {
+  const t = useT()
   const language: string = node.attrs.language ?? ''
   // Keep the fence as written (```ts stays ts) unless a different language is picked.
   const canonical = ALIASES[language] ?? language
@@ -56,7 +58,7 @@ export function CodeBlockView({ node, updateAttributes }: ReactNodeViewProps) {
 
   const choose = (value: string) => {
     if (value === OTHER) {
-      const typed = window.prompt('Language name (as written after ``` in markdown)', language)?.trim()
+      const typed = window.prompt(t('Language name (as written after ``` in markdown)'), language)?.trim()
       if (typed !== undefined) updateAttributes({ language: typed.replace(/\s+/g, '-') || null })
       return
     }
@@ -68,16 +70,16 @@ export function CodeBlockView({ node, updateAttributes }: ReactNodeViewProps) {
       <div contentEditable={false} className="code-language">
         <span className="code-language-label">{language ? labelFor(language) : ''}</span>
         <select
-          aria-label="Code language"
+          aria-label={t('Code language')}
           value={listed ? canonical : language}
           onChange={(e) => choose(e.target.value)}
           className="code-language-select"
         >
           {LANGUAGES.map(([value, label]) => (
-            <option key={value} value={value}>{label}</option>
+            <option key={value} value={value}>{t(label)}</option>
           ))}
           {!listed && <option value={language}>{language}</option>}
-          <option value={OTHER}>Other…</option>
+          <option value={OTHER}>{t('Other…')}</option>
         </select>
       </div>
       <pre>

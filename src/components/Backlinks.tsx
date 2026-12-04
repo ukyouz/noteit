@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { findBacklinks, type Backlink } from '../noteLinking'
 import { MAX_TEXT_READS, useApp } from '../state'
 import { displayName } from './noteMatch'
+import { useT } from '../i18n'
 
 /**
  * At the bottom of a note in view mode: a closed "Linked from" section. Opening
@@ -10,6 +11,7 @@ import { displayName } from './noteMatch'
  * lists each with the lines holding the link.
  */
 export function Backlinks({ noteId }: { noteId: string }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [found, setFound] = useState<{ for: string; links: Backlink[]; cut: boolean } | null>(null)
 
@@ -36,7 +38,7 @@ export function Backlinks({ noteId }: { noteId: string }) {
   }
 
   return (
-    <section aria-label="Linked from" className="text-sm">
+    <section aria-label={t('Linked from')} className="text-sm">
       <button
         type="button"
         aria-expanded={open}
@@ -44,11 +46,11 @@ export function Backlinks({ noteId }: { noteId: string }) {
         className="flex w-full items-center gap-1 rounded-md py-1 pr-2 text-xs font-medium tracking-wide text-neutral-500 uppercase hover:text-neutral-800 dark:hover:text-neutral-200"
       >
         <ChevronRight size={14} className={`transition-transform ${open ? 'rotate-90' : ''}`} />
-        Linked from
+        {t('Linked from')}
         {found?.for === noteId && <span className="font-normal normal-case">({links.length}{cut ? '+' : ''})</span>}
         {loading && <Loader2 size={12} className="animate-spin" />}
       </button>
-      {open && !loading && links.length === 0 && !cut && <p className="px-2 py-1.5 text-xs text-neutral-500">No notes link here.</p>}
+      {open && !loading && links.length === 0 && !cut && <p className="px-2 py-1.5 text-xs text-neutral-500">{t('No notes link here.')}</p>}
       {open && !loading && cut && (
         <p className="px-2 py-1.5 text-xs text-amber-700 dark:text-amber-400">
           Only the first {MAX_TEXT_READS} matching notes were checked, so some notes linking here may not be listed.

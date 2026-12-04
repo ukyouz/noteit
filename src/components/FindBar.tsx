@@ -2,6 +2,7 @@ import { useEditorState, type Editor } from '@tiptap/react'
 import { CaseSensitive, ChevronDown, ChevronRight, ChevronUp, Regex, ReplaceAll, Replace, WholeWord, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { replaceAll, replaceCurrent, reveal, searchState, setSearch, step, type SearchOptions } from './searchReplace'
+import { useT } from '../i18n'
 
 /** Find (and, while editing, replace) in the note: floats at the top right of the editor. */
 export function FindBar({
@@ -18,6 +19,7 @@ export function FindBar({
   focusAt: number
   onClose: () => void
 }) {
+  const t = useT()
   const [options, setOptions] = useState<SearchOptions>(() => {
     // Start from the selected text, if it's on one line.
     const { from, to, empty } = editor.state.selection
@@ -77,13 +79,13 @@ export function FindBar({
   return (
     <div
       role="search"
-      aria-label="Find in note"
+      aria-label={t('Find in note')}
       className="absolute top-2 right-4 z-30 flex items-center gap-1 rounded-lg border border-neutral-200 bg-white p-1.5 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
     >
       {editing && (
         <IconButton
           icon={showReplace ? ChevronDown : ChevronRight}
-          label={showReplace ? 'Hide replace' : 'Show replace'}
+          label={showReplace ? t('Hide replace') : t('Show replace')}
           onClick={() => setShowReplace(!showReplace)}
         />
       )}
@@ -94,30 +96,30 @@ export function FindBar({
           >
             <input
               ref={find}
-              aria-label="Find"
-              placeholder="Find"
+              aria-label={t('Find')}
+              placeholder={t('Find')}
               value={options.query}
               onChange={(e) => setOptions((o) => ({ ...o, query: e.target.value }))}
               onKeyDown={onFindKey}
               spellCheck={false}
               className="w-44 bg-transparent px-2 py-1 text-sm outline-none"
             />
-            <IconButton icon={CaseSensitive} label="Match case" pressed={options.caseSensitive} onClick={() => toggle('caseSensitive')} />
-            <IconButton icon={WholeWord} label="Whole word" pressed={options.wholeWord} onClick={() => toggle('wholeWord')} />
-            <IconButton icon={Regex} label="Regular expression" pressed={options.regex} onClick={() => toggle('regex')} />
+            <IconButton icon={CaseSensitive} label={t('Match case')} pressed={options.caseSensitive} onClick={() => toggle('caseSensitive')} />
+            <IconButton icon={WholeWord} label={t('Whole word')} pressed={options.wholeWord} onClick={() => toggle('wholeWord')} />
+            <IconButton icon={Regex} label={t('Regular expression')} pressed={options.regex} onClick={() => toggle('regex')} />
           </div>
           <span className="w-16 shrink-0 text-center text-xs text-neutral-500 tabular-nums" aria-live="polite">
-            {!options.query ? '' : error ? 'Bad regex' : count ? `${current + 1} of ${count}` : 'No results'}
+            {!options.query ? '' : error ? t('Bad regex') : count ? t('{n} of {total}', { n: current + 1, total: count }) : t('No results')}
           </span>
-          <IconButton icon={ChevronUp} label="Previous match (Shift+Enter)" disabled={!count} onClick={() => step(editor.view, -1)} />
-          <IconButton icon={ChevronDown} label="Next match (Enter)" disabled={!count} onClick={() => step(editor.view, 1)} />
-          <IconButton icon={X} label="Close (Esc)" onClick={close} />
+          <IconButton icon={ChevronUp} label={t('Previous match (Shift+Enter)')} disabled={!count} onClick={() => step(editor.view, -1)} />
+          <IconButton icon={ChevronDown} label={t('Next match (Enter)')} disabled={!count} onClick={() => step(editor.view, 1)} />
+          <IconButton icon={X} label={t('Close (Esc)')} onClick={close} />
         </div>
         {editing && showReplace && (
           <div className="flex items-center gap-1">
             <input
-              aria-label="Replace"
-              placeholder="Replace"
+              aria-label={t('Replace')}
+              placeholder={t('Replace')}
               value={replace}
               onChange={(e) => setReplace(e.target.value)}
               onKeyDown={onReplaceKey}
@@ -125,8 +127,8 @@ export function FindBar({
               spellCheck={false}
               className="w-[15.5rem] rounded-md border border-neutral-300 bg-white px-2 py-1 text-sm outline-none focus:border-neutral-500 dark:border-neutral-700 dark:bg-neutral-950"
             />
-            <IconButton icon={Replace} label="Replace (Enter)" disabled={!canReplace} onClick={() => replaceCurrent(editor.view, replace)} />
-            <IconButton icon={ReplaceAll} label="Replace all (Cmd/Ctrl+Enter)" disabled={!canReplace} onClick={() => replaceAll(editor.view, replace)} />
+            <IconButton icon={Replace} label={t('Replace (Enter)')} disabled={!canReplace} onClick={() => replaceCurrent(editor.view, replace)} />
+            <IconButton icon={ReplaceAll} label={t('Replace all (Cmd/Ctrl+Enter)')} disabled={!canReplace} onClick={() => replaceAll(editor.view, replace)} />
           </div>
         )}
       </div>

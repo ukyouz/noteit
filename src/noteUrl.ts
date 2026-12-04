@@ -1,5 +1,6 @@
 import { loadFolderOnce, useApp } from './state'
 import type { DriveItem } from './storage/types'
+import { t } from './i18n'
 
 /*
  * The open note's place in the notes folder lives in the URL hash, like
@@ -98,7 +99,7 @@ async function openFromUrl() {
 async function openPath(names: string[]) {
   const item = await findByPath(names)
   if (!item) {
-    useApp.setState({ error: `Couldn't find the note “${names.join('/')}”.` })
+    useApp.setState({ error: t("Couldn't find the note “{name}”.", { name: names.join('/') }) })
     writeUrl(false)
     return
   }

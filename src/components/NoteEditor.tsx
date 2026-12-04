@@ -47,6 +47,7 @@ import { PanelResizeHandle, TocResizeHandle } from './SidebarResizeHandle'
 import { FindBar } from './FindBar'
 import { SearchReplace } from './searchReplace'
 import { FirefoxBreakCaret } from './firefoxBreakCaret'
+import { useT } from '../i18n'
 
 const AUTOSAVE_MS = 1500
 
@@ -91,6 +92,7 @@ const PANEL_SLIDE = 'transition-[width] duration-150 ease-[cubic-bezier(0.16,1,0
  * with editing turned off, so switching modes doesn't change the layout.
  */
 export function NoteEditor({ note }: { note: LoadedNote }) {
+  const t = useT()
   const editing = useApp((s) => s.editing)
   const save = useApp((s) => s.save)
   const markUnsaved = useApp((s) => s.markUnsaved)
@@ -459,12 +461,12 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
       )}
       {/* Narrow panes: the contents, and the tags and attributes, float over the note. */}
       {!side && tocFloating && !raw && editor && (
-        <FloatingPanel name="toc" label="Contents" side="left" editing={editing} onClose={closeToc}>
+        <FloatingPanel name="toc" label={t('Contents')} side="left" editing={editing} onClose={closeToc}>
           <Toc editor={editor} onPick={closeToc} />
         </FloatingPanel>
       )}
       {!side && panelFloating && !raw && (
-        <FloatingPanel name="panel" label="Tag & attributes" side="right" editing={editing} onClose={closePanel}>
+        <FloatingPanel name="panel" label={t('Tag & attributes')} side="right" editing={editing} onClose={closePanel}>
           {(front || editing || isTagNote) && (
             <TagBar noteId={note.id} front={front} editing={editing} onChange={onFrontChange} side />
           )}
@@ -481,7 +483,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
             Kept mounted while closed so it can slide shut (its width goes to 0). */}
         {side && !raw && editor && (
           <aside
-            aria-label="Contents"
+            aria-label={t('Contents')}
             aria-hidden={!tocOpen}
             inert={!tocOpen}
             style={{ width: tocOpen ? tocWidth : 0 }}
@@ -491,7 +493,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
             <div className="flex flex-1 overflow-x-clip">
               <div style={{ width: tocWidth }} className="shrink-0">
                 <div className="sticky top-0 max-h-[calc(100dvh-6rem)] overflow-y-auto py-8 pr-3 pl-4">
-                  <h2 className="mb-2 pl-2 text-xs font-medium tracking-wide text-neutral-500 uppercase">Contents</h2>
+                  <h2 className="mb-2 pl-2 text-xs font-medium tracking-wide text-neutral-500 uppercase">{t('Contents')}</h2>
                   <Toc editor={editor} />
                 </div>
               </div>
@@ -507,7 +509,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
             <textarea
               autoFocus
               data-raw-markdown
-              aria-label="Markdown text"
+              aria-label={t('Markdown text')}
               spellCheck={false}
               value={rawText}
               onChange={(e) => onRawChange(e.target.value)}
@@ -536,7 +538,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
         {side && !raw && (
           <aside
             data-tagbar
-            aria-label="Tags and attributes"
+            aria-label={t('Tags and attributes')}
             aria-hidden={!panelOpen}
             inert={!panelOpen}
             style={{ width: panelOpen ? panelWidth : 0 }}
@@ -547,7 +549,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
               <div style={{ width: panelWidth }} className="flex shrink-0 flex-col">
                 {(front || editing || isTagNote) && (
                   <div className="sticky top-0 py-8 pr-6 pl-5">
-                    <h2 className="mb-3 text-xs font-medium tracking-wide text-neutral-500 uppercase">Tag &amp; attributes</h2>
+                    <h2 className="mb-3 text-xs font-medium tracking-wide text-neutral-500 uppercase">{t('Tag & attributes')}</h2>
                     <TagBar noteId={note.id} front={front} editing={editing} onChange={onFrontChange} side visible={panelOpen} />
                   </div>
                 )}

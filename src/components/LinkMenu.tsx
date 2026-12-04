@@ -7,6 +7,7 @@ import { parseAttachmentHref } from '../attachmentPaths'
 import { openAttachment } from '../attachments'
 import { openNoteLink } from '../noteLinking'
 import { closeLinkRequest, useLinkRequest } from './linkRequest'
+import { useT } from '../i18n'
 
 /* In edit mode a click on a link only puts the cursor in it; this popup shows
    its address to change in place, with buttons to open or remove it. The Link
@@ -30,6 +31,7 @@ const button =
   'shrink-0 rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 disabled:opacity-30 disabled:hover:bg-transparent dark:hover:bg-neutral-800'
 
 export function LinkMenu({ editor }: { editor: Editor }) {
+  const t = useT()
   const cursorHref = useEditorState({
     editor,
     selector: ({ editor }) => (editor.isActive('link') ? ((editor.getAttributes('link').href as string) ?? '') : null),
@@ -144,8 +146,8 @@ export function LinkMenu({ editor }: { editor: Editor }) {
       >
         <input
           ref={input}
-          aria-label="Link URL"
-          placeholder="Paste or type a link"
+          aria-label={t('Link URL')}
+          placeholder={t('Paste or type a link')}
           title={href || undefined}
           value={draft ?? href ?? ''}
           onChange={(e) => setDraft(e.target.value)}
@@ -162,8 +164,8 @@ export function LinkMenu({ editor }: { editor: Editor }) {
       </form>
       <button
         type="button"
-        title="Open link"
-        aria-label="Open link"
+        title={t('Open link')}
+        aria-label={t('Open link')}
         disabled={!href}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => href && openLink(href, title)}
@@ -173,8 +175,8 @@ export function LinkMenu({ editor }: { editor: Editor }) {
       </button>
       <button
         type="button"
-        title="Remove link"
-        aria-label="Remove link"
+        title={t('Remove link')}
+        aria-label={t('Remove link')}
         disabled={!href}
         onMouseDown={(e) => e.preventDefault()}
         onClick={remove}

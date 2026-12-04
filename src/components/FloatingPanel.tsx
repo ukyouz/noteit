@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
+import { useT } from '../i18n'
 
 /**
  * A panel floating over the note on narrow windows. A click outside it (except
@@ -21,6 +22,7 @@ export function FloatingPanel({
   onClose: () => void
   children: ReactNode
 }) {
+  const t = useT()
   const box = useRef<HTMLElement>(null)
 
   useEffect(() => {
@@ -52,7 +54,7 @@ export function FloatingPanel({
         <button
           type="button"
           onClick={onClose}
-          aria-label={`Close ${label.toLowerCase()}`}
+          aria-label={t('Close {name}', { name: label })}
           className="rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-200"
         >
           <X size={14} />

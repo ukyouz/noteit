@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { Details, DetailsContent, DetailsSummary as BaseSummary } from '@tiptap/extension-details'
 import { TextSelection } from '@tiptap/pm/state'
 
@@ -67,7 +68,7 @@ export const DetailsMd = Details.extend({
       element.innerHTML =
         '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5.5 4v16l13-8z"/></svg>'
     }
-    element.setAttribute('aria-label', isOpen ? 'Collapse section' : 'Expand section')
+    element.setAttribute('aria-label', isOpen ? t('Collapse section') : t('Expand section'))
   },
 })
 

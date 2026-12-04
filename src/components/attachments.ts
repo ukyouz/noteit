@@ -3,6 +3,7 @@ import Image from '@tiptap/extension-image'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { create } from 'zustand'
 import { parseAttachmentHref } from '../attachmentPaths'
+import { t } from '../i18n'
 import { attachmentUrl, openAttachment, uploadAttachment } from '../attachments'
 
 /**
@@ -156,7 +157,7 @@ export const attachFromPicker = (editor: Editor) =>
 
 /** Ask for an image's web address and put the image in the note. */
 export function insertImageFromUrl(editor: Editor) {
-  const href = window.prompt('Image URL', 'https://')?.trim()
+  const href = window.prompt(t('Image URL'), 'https://')?.trim()
   if (!href || href === 'https://') return
   // Alt text: the file name from the address, without its extension.
   let name = ''

@@ -3,6 +3,7 @@ import { Check, File as FileIcon, Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { attachmentUrl, listAttachments, type Attachment } from '../attachments'
 import { insertAttachments, useAttachmentBrowser as useBrowser } from './attachments'
+import { useT } from '../i18n'
 
 /* Pick files already in the attachments folder and put them in the note. */
 
@@ -17,6 +18,7 @@ export function AttachmentBrowser() {
 type Load = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; items: Attachment[] }
 
 function BrowserDialog({ editor }: { editor: Editor }) {
+  const t = useT()
   const [load, setLoad] = useState<Load>({ state: 'loading' })
   const [query, setQuery] = useState('')
   const [picked, setPicked] = useState<string[]>([])
@@ -74,11 +76,11 @@ function BrowserDialog({ editor }: { editor: Editor }) {
     >
       <div className="flex max-h-[80vh] w-full max-w-2xl flex-col rounded-xl bg-white shadow-xl dark:bg-neutral-900">
         <div className="flex items-center justify-between gap-3 border-b border-neutral-200 px-4 py-3 dark:border-neutral-800">
-          <h2 id="attachments-title" className="text-base font-semibold">Insert from attachments</h2>
+          <h2 id="attachments-title" className="text-base font-semibold">{t('Insert from attachments')}</h2>
           <button
             type="button"
             onClick={cancel}
-            aria-label="Close"
+            aria-label={t('Close')}
             className="rounded-md p-1 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"
           >
             <X size={18} />
@@ -94,26 +96,26 @@ function BrowserDialog({ editor }: { editor: Editor }) {
               onKeyDown={(e) => {
                 if (e.key === 'Enter') insert(picked.length ? picked : shown.slice(0, 1).map((a) => a.href))
               }}
-              placeholder="Filter by name or month"
-              aria-label="Filter attachments"
+              placeholder={t('Filter by name or month')}
+              aria-label={t('Filter attachments')}
               className="min-w-0 flex-1 bg-transparent text-sm outline-none"
             />
           </label>
         </div>
         <div className="min-h-48 flex-1 overflow-y-auto p-4">
-          {load.state === 'loading' && <p className="text-sm text-neutral-500">Loading attachments…</p>}
+          {load.state === 'loading' && <p className="text-sm text-neutral-500">{t('Loading attachments…')}</p>}
           {load.state === 'error' && (
             <p className="text-sm text-red-600 dark:text-red-400">Couldn't load attachments: {load.message}</p>
           )}
           {load.state === 'ready' && load.items.length === 0 && (
             <p className="text-sm text-neutral-500">
-              No uploads yet. Paste or drop an image into a note, or use the paperclip, to add one.
+              {t('No uploads yet. Paste or drop an image into a note, or use the paperclip, to add one.')}
             </p>
           )}
           {load.state === 'ready' && load.items.length > 0 && shown.length === 0 && (
             <p className="text-sm text-neutral-500">Nothing matches “{query}”.</p>
           )}
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4" aria-label="Attachments">
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4" aria-label={t('Attachments')}>
             {shown.map((a) => (
               <Tile
                 key={a.href}
@@ -127,7 +129,7 @@ function BrowserDialog({ editor }: { editor: Editor }) {
         </div>
         <div className="flex items-center justify-between gap-3 border-t border-neutral-200 px-4 py-3 dark:border-neutral-800">
           <p className="text-xs text-neutral-500">
-            {picked.length ? `${picked.length} selected` : 'Click to select, double-click to insert one.'}
+            {picked.length ? t('{n} selected', { n: picked.length }) : t('Click to select, double-click to insert one.')}
           </p>
           <div className="flex gap-2">
             <button
@@ -135,7 +137,7 @@ function BrowserDialog({ editor }: { editor: Editor }) {
               onClick={cancel}
               className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800"
             >
-              Cancel
+              {t('Cancel')}
             </button>
             <button
               type="button"

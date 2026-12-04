@@ -15,6 +15,7 @@ import {
 import { tagNotes, tagOfItem, useApp } from '../state'
 import { addField, fieldsOf, openTag, removeField, renameField } from '../tagIndex'
 import type { DriveItem } from '../storage/types'
+import { useT } from '../i18n'
 
 const chip =
   'inline-flex items-center gap-0.5 rounded-full bg-teal-50 px-2 py-0.5 text-xs text-teal-800 dark:bg-teal-900/40 dark:text-teal-200'
@@ -43,6 +44,7 @@ export function TagBar({
   /** False while it's mounted but hidden (the closed side panel): its tags' fields aren't read then. */
   visible?: boolean
 }) {
+  const t = useT()
   // Beside the note there's no room for names and values side by side.
   const pairs = side ? 'flex flex-col gap-y-0.5 [&_dd]:mb-1.5' : 'grid grid-cols-[max-content_1fr] gap-x-4 gap-y-0.5'
   const tags = useMemo(() => readTags(front), [front])
@@ -82,10 +84,10 @@ export function TagBar({
       <div data-tagbar className={`flex flex-col gap-2 text-sm ${side ? '' : 'mb-6'}`}>
         {tags.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
-            {tags.map((t) => (
-              <button key={t} type="button" onClick={() => void openTag(t)} title={`Open the tag “${t}”`} className={`${chip} hover:bg-teal-100 dark:hover:bg-teal-900/70`}>
+            {tags.map((tag) => (
+              <button key={tag} type="button" onClick={() => void openTag(tag)} title={t('Open the tag “{name}”', { name: tag })} className={`${chip} hover:bg-teal-100 dark:hover:bg-teal-900/70`}>
                 <Hash size={11} />
-                {t}
+                {tag}
               </button>
             ))}
           </div>
@@ -125,7 +127,7 @@ export function TagBar({
       {others.length > 0 && (
         <dl className={`${pairs} text-neutral-500`}>
           {others.map(([k, v]) => (
-            <div key={k} className="contents" title="Change it in “Edit plaintext”">
+            <div key={k} className="contents" title={t('Change it in “Edit plaintext”')}>
               <dt className="text-neutral-400">{k}</dt>
               <dd className="min-w-0 break-words">{v}</dd>
             </div>
@@ -169,6 +171,7 @@ function FieldInput({ kind, value, onChange }: { kind: FieldKind; value: string;
 
 /** The note's tags as chips, and a box to add one (Enter or comma). */
 function TagInput({ tags, known, onChange }: { tags: string[]; known: string[]; onChange: (tags: string[]) => void }) {
+  const t = useT()
   const [draft, setDraft] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
@@ -222,11 +225,11 @@ function TagInput({ tags, known, onChange }: { tags: string[]; known: string[]; 
   return (
     <div className="flex flex-col gap-1">
       <div className="flex flex-wrap items-center gap-1.5">
-        {tags.map((t) => (
-          <span key={t} className={chip}>
+        {tags.map((tag) => (
+          <span key={tag} className={chip}>
             <Hash size={11} />
-            {t}
-            <button type="button" onClick={() => onChange(tags.filter((x) => x !== t))} aria-label={`Remove the tag ${t}`} className="ml-0.5 rounded-full p-0.5 hover:bg-teal-200 dark:hover:bg-teal-800">
+            {tag}
+            <button type="button" onClick={() => onChange(tags.filter((x) => x !== tag))} aria-label={t('Remove the tag {name}', { name: tag })} className="ml-0.5 rounded-full p-0.5 hover:bg-teal-200 dark:hover:bg-teal-800">
               <X size={10} />
             </button>
           </span>
@@ -246,8 +249,8 @@ function TagInput({ tags, known, onChange }: { tags: string[]; known: string[]; 
               setOpen(false)
               add()
             }}
-            placeholder={tags.length ? 'Add tag' : 'Add a tag'}
-            aria-label="Add a tag"
+            placeholder={tags.length ? t('Add tag') : t('Add a tag')}
+            aria-label={t('Add a tag')}
             role="combobox"
             aria-expanded={showMenu}
             aria-controls="noteit-tag-suggestions"
@@ -258,7 +261,7 @@ function TagInput({ tags, known, onChange }: { tags: string[]; known: string[]; 
             <div
               id="noteit-tag-suggestions"
               role="listbox"
-              aria-label="Tags"
+              aria-label={t('Tags')}
               // Keep focus in the box while picking.
               onMouseDown={(e) => e.preventDefault()}
               className="absolute top-full left-0 z-50 mt-1 max-h-72 w-56 overflow-y-auto rounded-lg border border-neutral-200 bg-white p-1 text-sm shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
@@ -290,6 +293,7 @@ const kindLabel = (k: FieldKind) => (Array.isArray(k) ? `choice: ${k.join(', ')}
 
 /** On a tag note: its fields, which every note with the tag gets. Changes save at once. */
 function FieldsEditor({ tagNote, front }: { tagNote: DriveItem; front: string }) {
+  const t = useT()
   const fields = useMemo(() => readFields(front), [front])
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -324,9 +328,9 @@ function FieldsEditor({ tagNote, front }: { tagNote: DriveItem; front: string })
   }
 
   return (
-    <section aria-label="Fields" className="mt-2 rounded-md border border-neutral-200 p-3 dark:border-neutral-800">
-      <h3 className="mb-2 text-xs font-medium tracking-wide text-neutral-500 uppercase">Fields of notes with this tag</h3>
-      {fields.length === 0 && <p className="mb-2 text-neutral-500">No fields yet.</p>}
+    <section aria-label={t('Fields')} className="mt-2 rounded-md border border-neutral-200 p-3 dark:border-neutral-800">
+      <h3 className="mb-2 text-xs font-medium tracking-wide text-neutral-500 uppercase">{t('Fields of notes with this tag')}</h3>
+      {fields.length === 0 && <p className="mb-2 text-neutral-500">{t('No fields yet.')}</p>}
       <ul className="mb-2 flex flex-col gap-1">
         {fields.map(([n, k]) => (
           <li key={n} className="flex flex-wrap items-center gap-2">
@@ -338,22 +342,22 @@ function FieldsEditor({ tagNote, front }: { tagNote: DriveItem; front: string })
                   if (await act(() => renameField(tagNote, n, renaming.to))) setRenaming(null)
                 }}
               >
-                <input autoFocus value={renaming.to} onChange={(e) => setRenaming({ from: n, to: e.target.value })} className={`${input} w-32 min-w-0 flex-1`} aria-label="New field name" />
+                <input autoFocus value={renaming.to} onChange={(e) => setRenaming({ from: n, to: e.target.value })} className={`${input} w-32 min-w-0 flex-1`} aria-label={t('New field name')} />
                 <button type="submit" disabled={busy} className="rounded px-2 py-1 text-teal-700 hover:bg-neutral-100 dark:text-teal-400 dark:hover:bg-neutral-800">
-                  Rename
+                  {t('Rename')}
                 </button>
                 <button type="button" onClick={() => setRenaming(null)} className="rounded px-2 py-1 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800">
-                  Cancel
+                  {t('Cancel')}
                 </button>
               </form>
             ) : (
               <>
                 <span className="font-medium">{n}</span>
                 <span className="text-neutral-500">{kindLabel(k)}</span>
-                <button type="button" onClick={() => setRenaming({ from: n, to: n })} title="Rename (renames it in every note with this tag)" aria-label={`Rename ${n}`} className="rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800">
+                <button type="button" onClick={() => setRenaming({ from: n, to: n })} title={t('Rename (renames it in every note with this tag)')} aria-label={t('Rename {name}', { name: n })} className="rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800">
                   <Pencil size={12} />
                 </button>
-                <button type="button" onClick={() => setRemoving(n)} title="Remove" aria-label={`Remove ${n}`} className="rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-red-600 dark:hover:bg-neutral-800">
+                <button type="button" onClick={() => setRemoving(n)} title={t('Remove')} aria-label={t('Remove {name}', { name: n })} className="rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-red-600 dark:hover:bg-neutral-800">
                   <Trash2 size={12} />
                 </button>
               </>
@@ -362,13 +366,13 @@ function FieldsEditor({ tagNote, front }: { tagNote: DriveItem; front: string })
               <span className="flex flex-wrap items-center gap-1 text-xs">
                 Remove “{n}”:
                 <button type="button" disabled={busy} onClick={() => void act(() => removeField(tagNote, n, false)).then(() => setRemoving(null))} className="rounded px-2 py-0.5 hover:bg-neutral-100 dark:hover:bg-neutral-800">
-                  Keep values in notes
+                  {t('Keep values in notes')}
                 </button>
                 <button type="button" disabled={busy} onClick={() => void act(() => removeField(tagNote, n, true)).then(() => setRemoving(null))} className="rounded px-2 py-0.5 text-red-600 hover:bg-neutral-100 dark:hover:bg-neutral-800">
-                  Delete values too
+                  {t('Delete values too')}
                 </button>
                 <button type="button" onClick={() => setRemoving(null)} className="rounded px-2 py-0.5 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800">
-                  Cancel
+                  {t('Cancel')}
                 </button>
               </span>
             )}
@@ -376,19 +380,19 @@ function FieldsEditor({ tagNote, front }: { tagNote: DriveItem; front: string })
         ))}
       </ul>
       <form onSubmit={(e) => void onAdd(e)} className="flex flex-wrap items-center gap-1.5">
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="New field" aria-label="New field name" className={`${input} w-32`} />
-        <select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} aria-label="Field kind" className={`${input} dark:bg-neutral-900`}>
-          <option value="text">Text</option>
-          <option value="number">Number</option>
-          <option value="date">Date</option>
-          <option value="choice">Choice</option>
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('New field')} aria-label={t('New field name')} className={`${input} w-32`} />
+        <select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} aria-label={t('Field kind')} className={`${input} dark:bg-neutral-900`}>
+          <option value="text">{t('Text')}</option>
+          <option value="number">{t('Number')}</option>
+          <option value="date">{t('Date')}</option>
+          <option value="choice">{t('Choice')}</option>
         </select>
         {kind === 'choice' && (
-          <input value={options} onChange={(e) => setOptions(e.target.value)} placeholder="Options, comma-separated" aria-label="Choice options" className={`${input} w-full min-w-0`} />
+          <input value={options} onChange={(e) => setOptions(e.target.value)} placeholder={t('Options, comma-separated')} aria-label={t('Choice options')} className={`${input} w-full min-w-0`} />
         )}
         <button type="submit" disabled={busy || !name.trim()} className="flex items-center gap-1 rounded px-2 py-1 text-teal-700 hover:bg-neutral-100 disabled:opacity-50 dark:text-teal-400 dark:hover:bg-neutral-800">
           <Plus size={13} />
-          Add field
+          {t('Add field')}
         </button>
       </form>
       {problem && <p className="mt-2 text-xs text-red-600 dark:text-red-400">{problem}</p>}

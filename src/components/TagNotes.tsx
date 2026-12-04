@@ -6,6 +6,7 @@ import { pathOf, readNoteCached, tagNotes, tagOfItem, useApp } from '../state'
 import { pendingFor, useJournal } from '../tagIndex'
 import type { DriveItem } from '../storage/types'
 import { displayName } from './noteMatch'
+import { useT } from '../i18n'
 
 /**
  * Under a tag note in view mode: links to the notes with its tag, from the
@@ -13,6 +14,7 @@ import { displayName } from './noteMatch'
  * the notes of its nested tags (project/alpha under project), by tag.
  */
 export function TagNotes({ noteId, front }: { noteId: string; front: string }) {
+  const t = useT()
   const tag = useApp((s) => tagOfItem(noteId, s))
   const tree = useApp(useShallow((s) => ({ folder: s.folder, children: s.children, parentOf: s.parentOf })))
   const journal = useJournal((s) => s.entries)
@@ -55,7 +57,7 @@ export function TagNotes({ noteId, front }: { noteId: string; front: string }) {
 
   const list = (noteIds: string[]) => {
     const items = noteIds.map(itemOf).filter((i): i is DriveItem => !!i)
-    if (!items.length) return <p className="text-neutral-500">No notes yet.</p>
+    if (!items.length) return <p className="text-neutral-500">{t('No notes yet.')}</p>
     return (
       <ul className="flex flex-col gap-0.5">
         {items.map((item) => {
@@ -81,11 +83,11 @@ export function TagNotes({ noteId, front }: { noteId: string; front: string }) {
   }
 
   return (
-    <section aria-label={`Notes tagged ${tag}`} className="mt-8 border-t border-neutral-200 pt-4 text-sm dark:border-neutral-800">
+    <section aria-label={t('Notes tagged {tag}', { tag })} className="mt-8 border-t border-neutral-200 pt-4 text-sm dark:border-neutral-800">
       <h3 className="mb-2 flex items-center gap-2 font-medium text-neutral-700 dark:text-neutral-300">
-        Notes tagged #{tag}
+        {t('Notes tagged {tag}', { tag: `#${tag}` })}
         {updating && (
-          <span className="flex items-center gap-1 text-xs font-normal text-neutral-400" title="Updating this list in the background">
+          <span className="flex items-center gap-1 text-xs font-normal text-neutral-400" title={t('Updating this list in the background')}>
             <Loader2 size={12} className="animate-spin" />
             updating…
           </span>

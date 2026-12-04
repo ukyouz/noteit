@@ -5,29 +5,33 @@ import type { DriveItem } from '../storage/types'
 import { useSettings } from '../settings'
 import { useApp } from '../state'
 import { NewNotesFolderForm } from './Welcome'
+import { useT } from '../i18n'
 
 export function ConflictDialog() {
   const conflict = useApp((s) => s.conflict)
   const resolve = useApp((s) => s.resolveConflict)
   const source = useApp((s) => s.source)
+  const t = useT()
   if (!conflict) return null
   const btn = 'rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800'
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="conflict-title">
       <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl dark:bg-neutral-900">
-        <h2 id="conflict-title" className="text-base font-semibold">This note changed on another device</h2>
+        <h2 id="conflict-title" className="text-base font-semibold">{t('This note changed on another device')}</h2>
         <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">
-          Someone saved a newer version {isCloud(source) ? `in ${providers[source].label}` : 'of this note'} while you were editing. Choose which version to keep.
+          {isCloud(source)
+            ? t('Someone saved a newer version in {service} while you were editing. Choose which version to keep.', { service: providers[source].label })
+            : t('Someone saved a newer version of this note while you were editing. Choose which version to keep.')}
         </p>
         <div className="mt-5 flex flex-wrap justify-end gap-2">
-          <button type="button" className={btn} onClick={() => void resolve('theirs')}>Load theirs</button>
-          <button type="button" className={btn} onClick={() => void resolve('copy')}>Save mine as a copy</button>
+          <button type="button" className={btn} onClick={() => void resolve('theirs')}>{t('Load theirs')}</button>
+          <button type="button" className={btn} onClick={() => void resolve('copy')}>{t('Save mine as a copy')}</button>
           <button
             type="button"
             className="rounded-md bg-teal-600 px-3 py-1.5 text-sm text-white hover:bg-teal-700 dark:bg-teal-600 dark:hover:bg-teal-500"
             onClick={() => void resolve('mine')}
           >
-            Keep mine
+            {t('Keep mine')}
           </button>
         </div>
       </div>
@@ -38,6 +42,7 @@ export function ConflictDialog() {
 export function ErrorToast() {
   const error = useApp((s) => s.error)
   const dismiss = useApp((s) => s.dismissError)
+  const t = useT()
   if (!error) return null
   return (
     <div className="fixed right-4 bottom-4 z-50 flex max-w-[min(28rem,calc(100vw-2rem))] items-start gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 shadow-lg dark:border-red-900 dark:bg-red-950 dark:text-red-200" role="alert">
@@ -46,7 +51,7 @@ export function ErrorToast() {
       <button
         type="button"
         onClick={dismiss}
-        aria-label="Dismiss"
+        aria-label={t('Dismiss')}
         className="-my-1.5 -mr-2.5 flex h-8 w-8 shrink-0 items-center justify-center rounded opacity-70 hover:bg-red-100 hover:opacity-100 dark:hover:bg-red-900"
       >
         <X size={14} />
@@ -60,6 +65,7 @@ export function NoticeToast() {
   const notice = useApp((s) => s.notice)
   const dismiss = useApp((s) => s.dismissNotice)
   const hasError = useApp((s) => !!s.error)
+  const t = useT()
   useEffect(() => {
     if (!notice) return
     const timer = setTimeout(dismiss, 10_000)
@@ -75,7 +81,7 @@ export function NoticeToast() {
       <button
         type="button"
         onClick={dismiss}
-        aria-label="Dismiss"
+        aria-label={t('Dismiss')}
         className="-my-1.5 -mr-2.5 flex h-8 w-8 shrink-0 items-center justify-center rounded opacity-70 hover:bg-amber-100 hover:opacity-100 dark:hover:bg-amber-900"
       >
         <X size={14} />
@@ -87,6 +93,7 @@ export function NoticeToast() {
 export function UnsavedChangesDialog() {
   const prompt = useApp((s) => s.unsavedPrompt)
   const answer = useApp((s) => s.answerUnsavedPrompt)
+  const t = useT()
 
   useEffect(() => {
     if (!prompt) return
@@ -109,20 +116,20 @@ export function UnsavedChangesDialog() {
       onMouseDown={(e) => e.target === e.currentTarget && answer('cancel')}
     >
       <div className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl dark:bg-neutral-900">
-        <h2 id="unsaved-title" className="text-base font-semibold">Save changes to “{prompt.name}”?</h2>
+        <h2 id="unsaved-title" className="text-base font-semibold">{t('Save changes to “{name}”?', { name: prompt.name })}</h2>
         <p id="unsaved-desc" className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">
-          Your changes will be lost if you don’t save them.
+          {t('Your changes will be lost if you don’t save them.')}
         </p>
         <div className="mt-5 flex flex-wrap justify-end gap-2">
-          <button type="button" className={btn} onClick={() => answer('cancel')}>Cancel</button>
-          <button type="button" className={btn} onClick={() => answer('discard')}>Don’t save</button>
+          <button type="button" className={btn} onClick={() => answer('cancel')}>{t('Cancel')}</button>
+          <button type="button" className={btn} onClick={() => answer('discard')}>{t('Don’t save')}</button>
           <button
             type="button"
             autoFocus
             className="rounded-md bg-teal-600 px-3 py-1.5 text-sm text-white hover:bg-teal-700 dark:bg-teal-600 dark:hover:bg-teal-500"
             onClick={() => answer('save')}
           >
-            Save
+            {t('Save')}
           </button>
         </div>
       </div>
@@ -134,6 +141,7 @@ export function DiscardChangesDialog() {
   const prompt = useApp((s) => s.discardPrompt)
   const answer = useApp((s) => s.answerDiscardPrompt)
   const autoSave = useSettings((s) => s.autoSave)
+  const t = useT()
 
   useEffect(() => {
     if (!prompt) return
@@ -158,11 +166,11 @@ export function DiscardChangesDialog() {
       onMouseDown={(e) => e.target === e.currentTarget && answer(false)}
     >
       <div className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl dark:bg-neutral-900">
-        <h2 id="discard-title" className="text-base font-semibold">Discard changes to “{prompt.name}”?</h2>
+        <h2 id="discard-title" className="text-base font-semibold">{t('Discard changes to “{name}”?', { name: prompt.name })}</h2>
         <p id="discard-desc" className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">
           {autoSave
-            ? 'Changes since the last auto save will be lost. Changes already saved stay saved.'
-            : 'Your unsaved changes will be lost.'}
+            ? t('Changes since the last auto save will be lost. Changes already saved stay saved.')
+            : t('Your unsaved changes will be lost.')}
         </p>
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <button
@@ -171,14 +179,14 @@ export function DiscardChangesDialog() {
             className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800"
             onClick={() => answer(false)}
           >
-            Keep editing
+            {t('Keep editing')}
           </button>
           <button
             type="button"
             className="rounded-md bg-red-600 px-3 py-1.5 text-sm text-white hover:bg-red-700"
             onClick={() => answer(true)}
           >
-            Discard
+            {t('Discard')}
           </button>
         </div>
       </div>
@@ -195,6 +203,7 @@ export function WorkspaceChooser() {
   const openWorkspace = useApp((s) => s.openWorkspace)
   const [folders, setFolders] = useState<DriveItem[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const t = useT()
 
   useEffect(() => {
     if (!choosing) return
@@ -223,10 +232,9 @@ export function WorkspaceChooser() {
       onClick={(e) => e.target === e.currentTarget && close()}
     >
       <div className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl dark:bg-neutral-900">
-        <h2 id="workspaces-title" className="text-base font-semibold">Workspaces</h2>
+        <h2 id="workspaces-title" className="text-base font-semibold">{t('Workspaces')}</h2>
         <p className="mt-1 text-xs text-neutral-500">
-          A workspace is simply a folder in your Dropbox, under Apps, that holds your <code>.md</code> files. You can rename
-          it or switch workspaces any time later.
+          {t('A workspace is simply a folder in your Dropbox, under Apps, that holds your .md files. You can rename it or switch workspaces any time later.')}
         </p>
         <div className="mt-3 max-h-64 overflow-y-auto">
           {error ? (
@@ -248,7 +256,7 @@ export function WorkspaceChooser() {
           )}
         </div>
         <div className="mt-3 border-t border-neutral-200 pt-3 dark:border-neutral-800">
-          <p className="mb-2 text-sm text-neutral-500">New workspace</p>
+          <p className="mb-2 text-sm text-neutral-500">{t('New workspace')}</p>
           <NewNotesFolderForm />
         </div>
       </div>

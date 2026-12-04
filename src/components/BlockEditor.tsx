@@ -7,12 +7,14 @@ import { GripVertical } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { inlineTools, listTools } from './editorTools'
 import { closed, useSlash } from './slashCommands'
+import { useT } from '../i18n'
 
 /* Notion-like editing: "/" commands, a menu over selected text, and drag
    handles to move blocks. Used when the editor style setting is "blocks". */
 
 function SlashMenu() {
   const { items, index, rect, pick } = useSlash()
+  const t = useT()
   const list = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -30,12 +32,12 @@ function SlashMenu() {
     <div
       ref={list}
       role="listbox"
-      aria-label="Insert block"
+      aria-label={t('Insert block')}
       style={style}
       onMouseDown={(e) => e.preventDefault()}
       className="fixed z-50 max-h-72 w-64 overflow-y-auto rounded-lg border border-neutral-200 bg-white p-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
     >
-      {items.length === 0 && <p className="px-2 py-1.5 text-sm text-neutral-500">No matches</p>}
+      {items.length === 0 && <p className="px-2 py-1.5 text-sm text-neutral-500">{t('No matches')}</p>}
       {items.map((c, i) => {
         const Icon = c.icon
         return (
@@ -52,8 +54,8 @@ function SlashMenu() {
               <Icon size={16} />
             </span>
             <span className="min-w-0">
-              <span className="block text-sm">{c.title}</span>
-              <span className="block truncate text-xs text-neutral-500">{c.hint}</span>
+              <span className="block text-sm">{t(c.title)}</span>
+              <span className="block truncate text-xs text-neutral-500">{t(c.hint)}</span>
             </span>
           </button>
         )
@@ -64,6 +66,7 @@ function SlashMenu() {
 
 function SelectionMenu({ editor }: { editor: Editor }) {
   const tools = [inlineTools, listTools]
+  const t = useT()
   const state = useEditorState({
     editor,
     selector: ({ editor }) => tools.flat().map((t) => [t.isActive(editor), t.can?.(editor) ?? true] as const),
@@ -92,8 +95,8 @@ function SelectionMenu({ editor }: { editor: Editor }) {
               <button
                 key={tool.label}
                 type="button"
-                title={tool.label}
-                aria-label={tool.label}
+                title={t(tool.label)}
+                aria-label={t(tool.label)}
                 aria-pressed={on}
                 disabled={!enabled}
                 onMouseDown={(e) => e.preventDefault()}
@@ -140,6 +143,7 @@ const handleButton =
 /** The drag grip beside the block under the mouse, on its first line. */
 function BlockHandle({ editor }: { editor: Editor }) {
   const [shift, setShift] = useState(0)
+  const t = useT()
   const pos = useRef(-1)
   // Glide between blocks only while already showing: appearing after being
   // hidden, the handle goes straight to its block instead of sliding there.
@@ -163,7 +167,7 @@ function BlockHandle({ editor }: { editor: Editor }) {
           the handle, so moving the mouse left from the text onto it never
           crosses a gap that hides it. */}
       <div className="flex items-start pr-3" style={{ transform: `translateY(${shift}px)` }}>
-        <div title="Drag to move" className={`${handleButton} cursor-grab active:cursor-grabbing`}>
+        <div title={t('Drag to move')} className={`${handleButton} cursor-grab active:cursor-grabbing`}>
           <GripVertical size={16} />
         </div>
       </div>

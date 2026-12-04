@@ -3,9 +3,11 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useApp } from '../state'
 import { noteSuggestions, useNoteSuggest } from './noteSuggest'
 import { NoteLabel } from './SearchBox'
+import { useT } from '../i18n'
 
 /** The list of notes "[[" opens at the cursor; see noteSuggest. */
 export function NoteSuggestMenu() {
+  const t = useT()
   const { query, index, rect, pick } = useNoteSuggest()
   // Recomputed as folders load, so notes not loaded when "[[" was typed still show up.
   const children = useApp((s) => s.children)
@@ -28,12 +30,12 @@ export function NoteSuggestMenu() {
     <div
       ref={list}
       role="listbox"
-      aria-label="Link to a note"
+      aria-label={t('Link to a note')}
       style={style}
       onMouseDown={(e) => e.preventDefault()}
       className="fixed z-50 max-h-72 w-72 overflow-y-auto rounded-lg border border-neutral-200 bg-white p-1 text-sm shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
     >
-      {items.length === 0 && <p className="px-2 py-1.5 text-neutral-500">No matching notes</p>}
+      {items.length === 0 && <p className="px-2 py-1.5 text-neutral-500">{t('No matching notes')}</p>}
       {items.map((entry, i) => (
         <button
           key={entry.item.id}

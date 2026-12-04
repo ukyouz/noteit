@@ -1,6 +1,7 @@
 import type { Editor } from '@tiptap/react'
 import { useEditorState } from '@tiptap/react'
 import { useEffect, useState } from 'react'
+import { useT } from '../i18n'
 
 type Heading = { level: number; text: string; pos: number }
 
@@ -12,6 +13,7 @@ const domOf = (editor: Editor, pos: number) => {
 /** The note's headings, as links that scroll to them. */
 /** `onPick` runs after a heading is picked (a floating list closes then). */
 export function Toc({ editor, onPick }: { editor: Editor; onPick?: () => void }) {
+  const t = useT()
   const headings = useEditorState({
     editor,
     selector: ({ editor }) => {
@@ -53,9 +55,9 @@ export function Toc({ editor, onPick }: { editor: Editor; onPick?: () => void })
   const minLevel = Math.min(...headings.map((h) => h.level))
 
   return (
-    <nav aria-label="Contents" className="text-sm">
+    <nav aria-label={t('Contents')} className="text-sm">
       {headings.length === 0 ? (
-        <p className="text-xs text-neutral-400">No headings</p>
+        <p className="text-xs text-neutral-400">{t('No headings')}</p>
       ) : (
         <ul>
           {headings.map((h, i) => (
