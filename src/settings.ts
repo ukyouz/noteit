@@ -10,6 +10,7 @@ const PANEL_OPEN_KEY = 'noteit.panelOpen'
 const TAG_PANEL_WIDTH_KEY = 'noteit.tagPanelWidth'
 const INFO_OPEN_KEY = 'noteit.infoOpen'
 const SIDE_DIFF_KEY = 'noteit.sideBySideDiff'
+const SHOW_UNCHANGED_KEY = 'noteit.showUnchanged'
 const TOC_OPEN_KEY = 'noteit.tocOpen'
 const TOC_WIDTH_KEY = 'noteit.tocWidth'
 const TRASH_DAYS_KEY = 'noteit.trashDays'
@@ -90,6 +91,9 @@ type Settings = {
   /** Show a version's changes in two columns (before, after) instead of one. Off by default. */
   sideBySideDiff: boolean
   setSideBySideDiff: (on: boolean) => void
+  /** Show every unchanged line in a diff instead of folding runs away from the changes. Off by default. */
+  showUnchanged: boolean
+  setShowUnchanged: (on: boolean) => void
   /** Show the table of contents in a column left of the note (wide windows). On by default. */
   tocOpen: boolean
   setTocOpen: (open: boolean) => void
@@ -154,6 +158,12 @@ export const useSettings = create<Settings>((set) => ({
     if (sideBySideDiff) localStorage.setItem(SIDE_DIFF_KEY, 'on')
     else localStorage.removeItem(SIDE_DIFF_KEY)
     set({ sideBySideDiff })
+  },
+  showUnchanged: localStorage.getItem(SHOW_UNCHANGED_KEY) === 'on',
+  setShowUnchanged(showUnchanged) {
+    if (showUnchanged) localStorage.setItem(SHOW_UNCHANGED_KEY, 'on')
+    else localStorage.removeItem(SHOW_UNCHANGED_KEY)
+    set({ showUnchanged })
   },
   tocOpen: localStorage.getItem(TOC_OPEN_KEY) !== 'off',
   setTocOpen(tocOpen) {

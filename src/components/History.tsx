@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Columns2, History as HistoryIcon, Loader2, RotateCcw, Rows2, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Columns2, FoldVertical, UnfoldVertical, History as HistoryIcon, Loader2, RotateCcw, Rows2, X } from 'lucide-react'
 import { Fragment, useEffect, useMemo } from 'react'
 import { useHistory } from '../history'
 import { foldUnchanged, lineDiff, sideBySide, type DiffLine } from '../lineDiff'
@@ -79,6 +79,7 @@ export function RevisionBar() {
       </span>
       {loading && <Loader2 size={14} className="animate-spin text-neutral-400" />}
       <span className="mr-auto" />
+      <UnchangedToggle />
       <LayoutToggle />
       <button
         type="button"
@@ -101,13 +102,18 @@ export function RevisionBar() {
 export function RevisionDiff() {
   const { revisions, index, texts, error } = useHistory()
   const sideBySideDiff = useSettings((s) => s.sideBySideDiff)
+  const showUnchanged = useSettings((s) => s.showUnchanged)
   const rev = revisions[index]
   const prev = revisions[index - 1]
   const after = rev ? texts[rev.id] : undefined
   const before = prev ? texts[prev.id] : ''
   const rows = useMemo(
-    () => (after === undefined || before === undefined ? null : foldUnchanged(lineDiff(before, after))),
-    [before, after],
+    () => {
+      if (after === undefined || before === undefined) return null
+      const lines = lineDiff(before, after)
+      return showUnchanged ? lines : foldUnchanged(lines)
+    },
+    [before, after, showUnchanged],
   )
   const counts = useMemo(() => {
     let added = 0
@@ -161,6 +167,25 @@ export function RevisionDiff() {
         )}
       </div>
     </div>
+  )
+}
+
+/** Shows every unchanged line, or folds runs of them away from the changes. */
+function UnchangedToggle() {
+  const on = useSettings((s) => s.showUnchanged)
+  const setOn = useSettings((s) => s.setShowUnchanged)
+  const label = on ? 'Fold unchanged lines' : 'Show unchanged lines'
+  return (
+    <button
+      type="button"
+      className={`${barButton} ${on ? 'bg-amber-200/70 dark:bg-amber-900/70' : ''}`}
+      aria-pressed={on}
+      onClick={() => setOn(!on)}
+      title={label}
+      aria-label="Show unchanged lines"
+    >
+      {on ? <FoldVertical size={16} /> : <UnfoldVertical size={16} />}
+    </button>
   )
 }
 
