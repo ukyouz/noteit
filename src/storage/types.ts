@@ -24,6 +24,9 @@ export type LoadedNote = {
 /** A file in the attachments folder, by its path from the root folder. */
 export type AttachmentFile = { path: string[]; modifiedTime?: string; size?: number }
 
+/** A past version of a note's content, from the store's own history. */
+export type Revision = { id: string; modifiedTime?: string; size?: number }
+
 export type SaveResult = { version: string; modifiedTime?: string }
 
 export type CreatedNote = { item: DriveItem; version: string }
@@ -84,6 +87,10 @@ export interface NoteStore {
    * reads every note.
    */
   findText?(query: string): Promise<string[]>
+  /** Optional: a note's past versions, oldest first. Without it the app shows no history. */
+  listRevisions?(id: string): Promise<Revision[]>
+  /** The markdown of one of the note's past versions, by its id from listRevisions. */
+  readRevision?(id: string, revisionId: string): Promise<string>
   /**
    * Store a file under the root folder at `path` (folder names, then the file
    * name), creating missing folders.

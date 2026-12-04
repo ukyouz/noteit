@@ -1,9 +1,7 @@
 import { ChevronRight } from 'lucide-react'
 import { useApp } from '../state'
+import { formatTime as format } from '../formatTime'
 import { useSettings } from '../settings'
-
-const format = (time?: string) =>
-  time ? new Date(time).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—'
 
 const WORD = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]|[\p{L}\p{N}][\p{L}\p{N}\p{M}'’_-]*/gu
 

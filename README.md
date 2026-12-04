@@ -55,6 +55,15 @@ sidebar hides. Each remembers the folder it came from and when it was deleted (a
 `appProperties`). When a workspace opens, anything older than the *Keep deleted notes*
 setting (30 days by default) goes on to Google Drive's own trash.
 
+### History
+
+**History** (the clock beside a note's title) shows the note's past versions, which Google Drive
+keeps itself. A bar at the top steps through them (*Prev* / *Next*, or ← / →). The page
+shows what each version changed from the one before it. **Restore** saves that version as
+the note's current text, a new version, so nothing is lost. Drive merges or drops old
+versions after about 30 days. A folder on this computer keeps no history, so the button
+is hidden there.
+
 ## Local folders
 
 In Chrome, Edge and other Chromium browsers, **Open a folder on this computer** (on the sign-in screen, or in the account menu) uses a folder on disk as the workspace instead of Drive. Notes are read and saved in place; deleted ones go to the folder's `.trash`, then are deleted for good.

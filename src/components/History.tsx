@@ -1,0 +1,167 @@
+import { ChevronLeft, ChevronRight, History as HistoryIcon, Loader2, RotateCcw, X } from 'lucide-react'
+import { useEffect, useMemo } from 'react'
+import { useHistory } from '../history'
+import { foldUnchanged, lineDiff } from '../lineDiff'
+import { useApp } from '../state'
+import { formatTime as format } from '../formatTime'
+
+const barButton =
+  'flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-sm text-neutral-600 hover:bg-neutral-100 disabled:opacity-40 disabled:hover:bg-transparent dark:text-neutral-400 dark:hover:bg-neutral-800'
+
+/** Opens the open note's history; only where the store keeps past versions, and not while editing. */
+export function HistoryToggle({ noteId, className }: { noteId: string; className: string }) {
+  const supported = useApp((s) => !!s.store.listRevisions)
+  const editing = useApp((s) => s.editing)
+  const open = useHistory((s) => s.open)
+  if (!supported || editing) return null
+  return (
+    <button type="button" onClick={() => void open(noteId)} title="History" aria-label="History" className={className}>
+      <HistoryIcon size={16} />
+    </button>
+  )
+}
+
+/** Replaces the note's header while its history is open: step through versions, restore one, or close. */
+export function RevisionBar() {
+  const { revisions, index, loading, restoring, step, close, restore, texts } = useHistory()
+  const rev = revisions[index]
+  const latest = index === revisions.length - 1
+
+  // ← and → step through versions; Esc closes.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable="true"]')) return
+      if (document.querySelector('[aria-modal="true"]')) return
+      if (e.key === 'ArrowLeft') step(-1)
+      else if (e.key === 'ArrowRight') step(1)
+      else if (e.key === 'Escape') close()
+      else return
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [step, close])
+
+  return (
+    <div
+      role="toolbar"
+      aria-label="Version history"
+      className="flex items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 dark:border-amber-900 dark:bg-amber-950/40"
+    >
+      <HistoryIcon size={16} className="shrink-0 text-amber-700 dark:text-amber-400" />
+      <button type="button" className={barButton} onClick={() => step(-1)} disabled={index <= 0} title="Older version (←)">
+        <ChevronLeft size={16} />
+        Prev
+      </button>
+      <span className="min-w-0 truncate text-sm text-neutral-800 dark:text-neutral-200" aria-live="polite">
+        {revisions.length === 0 ? (
+          loading ? 'Loading versions…' : 'No earlier versions'
+        ) : (
+          <>
+            Version {index + 1} of {revisions.length}
+            <span className="text-neutral-500"> · {format(rev?.modifiedTime)}</span>
+            {latest && <span className="ml-1.5 rounded bg-teal-600 px-1.5 py-0.5 text-xs text-white">Current</span>}
+          </>
+        )}
+      </span>
+      <button
+        type="button"
+        className={barButton}
+        onClick={() => step(1)}
+        disabled={index >= revisions.length - 1}
+        title="Newer version (→)"
+      >
+        Next
+        <ChevronRight size={16} />
+      </button>
+      {loading && <Loader2 size={14} className="animate-spin text-neutral-400" />}
+      <span className="mr-auto" />
+      <button
+        type="button"
+        onClick={() => void restore()}
+        disabled={latest || !rev || texts[rev.id] === undefined || restoring}
+        title="Make this version the note's current text (saved as a new version)"
+        className="flex shrink-0 items-center gap-1.5 rounded-md border border-teal-600 bg-teal-600 px-3 py-1 text-sm text-white hover:border-teal-700 hover:bg-teal-700 disabled:opacity-40 disabled:hover:bg-teal-600"
+      >
+        {restoring ? <Loader2 size={15} className="animate-spin" /> : <RotateCcw size={15} />}
+        Restore
+      </button>
+      <button type="button" className={barButton} onClick={close} title="Close history (Esc)" aria-label="Close history">
+        <X size={16} />
+      </button>
+    </div>
+  )
+}
+
+/** The body while history is open: what the shown version changed from the one before it. */
+export function RevisionDiff() {
+  const { revisions, index, texts, error } = useHistory()
+  const rev = revisions[index]
+  const prev = revisions[index - 1]
+  const after = rev ? texts[rev.id] : undefined
+  const before = prev ? texts[prev.id] : ''
+  const rows = useMemo(
+    () => (after === undefined || before === undefined ? null : foldUnchanged(lineDiff(before, after))),
+    [before, after],
+  )
+  const counts = useMemo(() => {
+    let added = 0
+    let removed = 0
+    for (const r of rows ?? []) {
+      if (r.kind === 'added') added++
+      else if (r.kind === 'removed') removed++
+    }
+    return { added, removed }
+  }, [rows])
+
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto bg-neutral-50 dark:bg-neutral-950">
+      <div className="mx-auto flex min-h-full max-w-3xl flex-col bg-white px-4 py-6 shadow-sm md:px-10 dark:bg-neutral-900">
+        {error ? (
+          <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+        ) : !rows ? (
+          <div className="space-y-3" role="status" aria-label="Loading version">
+            {['60%', '85%', '45%', '75%', '55%'].map((width, i) => (
+              <div key={i} style={{ width }} className="skeleton h-3.5 rounded" />
+            ))}
+          </div>
+        ) : (
+          <>
+            <p className="mb-3 text-xs text-neutral-500">
+              {prev ? `Changes since ${format(prev.modifiedTime)}` : 'The first version kept'}
+              {' · '}
+              <span className="text-green-700 dark:text-green-400">+{counts.added}</span>{' '}
+              <span className="text-red-700 dark:text-red-400">−{counts.removed}</span>
+            </p>
+            {counts.added + counts.removed === 0 && <p className="text-sm text-neutral-500">No changes to the text.</p>}
+            <div className="overflow-x-auto rounded-md border border-neutral-200 font-mono text-[13px] leading-6 dark:border-neutral-800">
+              {rows.map((r, k) =>
+                r.kind === 'fold' ? (
+                  <div key={k} className="bg-neutral-50 px-3 text-xs leading-7 text-neutral-400 dark:bg-neutral-800/50">
+                    ⋯ {r.count} unchanged {r.count === 1 ? 'line' : 'lines'}
+                  </div>
+                ) : (
+                  <div
+                    key={k}
+                    className={`flex whitespace-pre-wrap break-words ${
+                      r.kind === 'added'
+                        ? 'bg-green-50 text-green-900 dark:bg-green-950/60 dark:text-green-200'
+                        : r.kind === 'removed'
+                          ? 'bg-red-50 text-red-900 line-through decoration-red-400/60 dark:bg-red-950/60 dark:text-red-200'
+                          : 'text-neutral-700 dark:text-neutral-300'
+                    }`}
+                  >
+                    <span className="w-6 shrink-0 text-center text-neutral-400 select-none">
+                      {r.kind === 'added' ? '+' : r.kind === 'removed' ? '−' : ''}
+                    </span>
+                    <span className="min-w-0 flex-1 pr-3">{r.text || ' '}</span>
+                  </div>
+                ),
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}

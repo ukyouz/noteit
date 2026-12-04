@@ -5,6 +5,7 @@ import {
   type DriveItem,
   type LoadedNote,
   type NoteStore,
+  type Revision,
   type SaveResult,
   type TrashedItem,
   TRASH_FOLDER,
@@ -358,6 +359,28 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
         pageToken = data.nextPageToken
       } while (pageToken)
       return ids
+    },
+
+    async listRevisions(id) {
+      // Drive keeps a file's past contents itself (merging or expiring old ones
+      // after about 30 days unless they are kept forever).
+      const revisions: Revision[] = []
+      let pageToken: string | undefined
+      do {
+        const params = new URLSearchParams({ fields: 'nextPageToken, revisions(id, modifiedTime, size)', pageSize: '200' })
+        if (pageToken) params.set('pageToken', pageToken)
+        const res = await request(`${API}/files/${id}/revisions?${params}`)
+        const data: { revisions?: { id: string; modifiedTime?: string; size?: string }[]; nextPageToken?: string } =
+          await res.json()
+        for (const r of data.revisions ?? [])
+          revisions.push({ id: r.id, modifiedTime: r.modifiedTime, size: r.size ? Number(r.size) : undefined })
+        pageToken = data.nextPageToken
+      } while (pageToken)
+      return revisions
+    },
+
+    async readRevision(id, revisionId) {
+      return (await request(`${API}/files/${id}/revisions/${revisionId}?alt=media`)).text()
     },
 
     async createNote(folderId, name, markdown) {

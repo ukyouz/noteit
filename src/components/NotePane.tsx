@@ -5,6 +5,8 @@ import { isModKey, modLabel } from '../shortcuts'
 import { useSettings } from '../settings'
 import { pathOf, useApp } from '../state'
 import { useWide } from '../useWide'
+import { useHistory } from '../history'
+import { HistoryToggle, RevisionBar, RevisionDiff } from './History'
 import { NoteEditor } from './NoteEditor'
 import { useNoteSuggest } from './noteSuggest'
 import { useSlash } from './slashCommands'
@@ -24,6 +26,7 @@ export function NotePane() {
   const headerRawSwitch = useSettings((s) => s.editorStyle === 'blocks')
   const path = useApp(useShallow((s) => (s.note ? pathOf(s.note.id, s) : [])))
   const hasNote = !!note
+  const historyOpen = useHistory((s) => !!note && s.noteId === note.id)
 
   // Cmd/Ctrl+E enters edit mode (Cmd/Ctrl+S saves and leaves it).
   useEffect(() => {
@@ -63,6 +66,15 @@ export function NotePane() {
         <FileText size={32} strokeWidth={1.5} />
         <p className="font-medium text-neutral-700 dark:text-neutral-300">Open a note</p>
         <p className="text-sm">Pick a markdown file from the sidebar, or create a new one.</p>
+      </div>
+    )
+  }
+
+  if (historyOpen) {
+    return (
+      <div className="flex min-w-0 flex-1 flex-col">
+        <RevisionBar />
+        <RevisionDiff />
       </div>
     )
   }
@@ -107,6 +119,7 @@ export function NotePane() {
           {editing ? <Save size={15} /> : <Pencil size={15} />}
           {editing ? 'Save' : 'Edit'}
         </button>
+        <HistoryToggle noteId={note.id} className={toggleClass(false)} />
         <PanelToggle />
         {noteLoading && <Loader2 size={14} className="animate-spin text-neutral-400" />}
       </div>

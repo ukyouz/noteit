@@ -53,6 +53,17 @@ function seed(): Entry[] {
 
 export function createDemoStore(): NoteStore {
   const entries = new Map<string, Entry>(seed().map((e) => [e.id, e]))
+  // Each note's past contents, oldest first, like Drive's revisions.
+  const history = new Map<string, { id: string; modifiedTime: string; markdown: string }[]>()
+  const remember = (e: Entry) => {
+    const list = history.get(e.id) ?? []
+    list.push({ id: String(e.version), modifiedTime: e.modifiedTime ?? new Date().toISOString(), markdown: e.markdown ?? '' })
+    history.set(e.id, list)
+  }
+  const revisionsOf = (e: Entry) => {
+    if (!history.has(e.id)) remember(e)
+    return history.get(e.id)!
+  }
   const attachments = new Map<string, { file: Blob; modifiedTime: string }>()
   // Like Drive, nothing goes through while the browser is offline.
   const delay = async () => {
@@ -103,10 +114,29 @@ export function createDemoStore(): NoteStore {
       const e = entries.get(id)
       if (!e) throw new Error('Note not found')
       if (!force && String(e.version) !== baseVersion) throw new ConflictError(e.modifiedTime)
+      revisionsOf(e)
       e.markdown = markdown
       e.version += 1
       e.modifiedTime = new Date().toISOString()
+      remember(e)
       return { version: String(e.version), modifiedTime: e.modifiedTime }
+    },
+    async listRevisions(id) {
+      await delay()
+      const e = entries.get(id)
+      if (!e) throw new Error('Note not found')
+      return revisionsOf(e).map(({ id, modifiedTime, markdown }) => ({
+        id,
+        modifiedTime,
+        size: new TextEncoder().encode(markdown).length,
+      }))
+    },
+    async readRevision(id, revisionId) {
+      await delay()
+      const e = entries.get(id)
+      const r = e && revisionsOf(e).find((x) => x.id === revisionId)
+      if (!r) throw new Error('Version not found')
+      return r.markdown
     },
     async createFolder(parentId, name) {
       await delay()
