@@ -37,6 +37,8 @@ export function canRun(check: () => boolean): boolean {
 
 export type Tool = {
   label: string
+  /** A word shown beside the icon. */
+  text?: string
   icon: LucideIcon
   isActive: (e: Editor) => boolean
   run: (e: Editor) => void

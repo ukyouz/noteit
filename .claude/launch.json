@@ -19,6 +19,7 @@
       "runtimeExecutable": "env",
       "runtimeArgs": [
         "VITE_GOOGLE_CLIENT_ID=",
+        "VITE_DROPBOX_APP_KEY=",
         "npx",
         "vite",
         "--port",

@@ -20,7 +20,7 @@ import {
 } from 'lucide-react'
 import { create } from 'zustand'
 import { useSettings } from '../settings'
-import { attachFromPicker, insertImageFromUrl, openAttachmentBrowser } from './attachments'
+import { insertImageFromUrl, openAttachmentBrowser } from './attachments'
 import { insertTable, toggleList } from './editorTools'
 
 /* The "/" command menu's commands and plugin. SlashMenu in BlockEditor draws it. */
@@ -46,7 +46,7 @@ const commands: Command[] = [
   { title: 'Collapsible', hint: 'Section that folds away', icon: ChevronRight, keywords: 'toggle fold details expand collapse', run: (e, r) => chain(e, r).setDetails().run() },
   { title: 'Quote', hint: 'Quoted text', icon: Quote, keywords: 'blockquote', run: (e, r) => chain(e, r).setBlockquote().run() },
   { title: 'Code block', hint: 'Code snippet', icon: SquareCode, keywords: 'pre', run: (e, r) => chain(e, r).setCodeBlock().run() },
-  { title: 'Image or file', hint: 'Upload from your device', icon: Paperclip, keywords: 'image picture photo file attachment upload', run: (e, r) => { chain(e, r).run(); attachFromPicker(e) } },
+  { title: 'Image or file', hint: 'Upload or drag and drop', icon: Paperclip, keywords: 'image picture photo file attachment upload', run: (e, r) => chain(e, r).insertContent({ type: 'imageUpload' }).run() },
   { title: 'From attachments', hint: 'Reuse an uploaded file', icon: Images, keywords: 'image picture photo file attachment existing browse library', run: (e, r) => { chain(e, r).run(); openAttachmentBrowser(e) } },
   { title: 'Image from URL', hint: 'Show an image from the web', icon: ImagePlus, keywords: 'image picture photo url link web address', run: (e, r) => { chain(e, r).run(); insertImageFromUrl(e) } },
   { title: 'Table', hint: 'Rows and columns', icon: Table, keywords: 'grid rows columns', run: (e, r) => { chain(e, r).run(); insertTable(e) } },

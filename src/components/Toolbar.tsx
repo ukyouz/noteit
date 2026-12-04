@@ -7,8 +7,8 @@ import {
   Images,
   List,
   ListChecks,
+  Link2,
   ListOrdered,
-  Paperclip,
   Quote,
   Redo2,
   SquareCode,
@@ -21,7 +21,8 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useApp } from '../state'
-import { attachFromPicker, insertImageFromUrl, openAttachmentBrowser } from './attachments'
+import { insertImageFromUrl, openAttachmentBrowser } from './attachments'
+import { insertImageUpload } from './imageUpload'
 import { canRun, columnAlign, inlineTools, insertTable, listTools, setColumnAlign, toggleList, type Align, type Tool } from './editorTools'
 
 const SUB_SUP = ['Subscript', 'Superscript']
@@ -42,9 +43,9 @@ const tools: Tool[][] = [
     { label: 'Table', icon: Table, isActive: (e) => e.isActive('table'), run: insertTable },
   ],
   [
-    { label: 'Upload image or file', icon: Paperclip, isActive: () => false, run: attachFromPicker },
+    { label: 'Add image or file', text: 'Add', icon: ImagePlus, isActive: () => false, run: insertImageUpload },
     { label: 'Insert from attachments', icon: Images, isActive: () => false, run: openAttachmentBrowser },
-    { label: 'Image from URL', icon: ImagePlus, isActive: () => false, run: insertImageFromUrl },
+    { label: 'Image from URL', icon: Link2, isActive: () => false, run: insertImageFromUrl },
   ],
   inlineTools.filter((t) => SUB_SUP.includes(t.label)),
 ]
@@ -257,9 +258,10 @@ export function Toolbar({ editor }: { editor: Editor }) {
         disabled={raw || !enabled}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => tool.run(editor)}
-        className={`shrink-0 rounded-md p-1.5 disabled:opacity-30 disabled:hover:bg-transparent ${on && !raw ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800'}`}
+        className={`flex shrink-0 items-center gap-1 rounded-md p-1.5 text-sm disabled:opacity-30 disabled:hover:bg-transparent ${on && !raw ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800'}`}
       >
         <Icon size={16} strokeWidth={tool.strokeWidth} />
+        {tool.text && <span className="pr-0.5 leading-none">{tool.text}</span>}
       </button>
     )
   }

@@ -23,6 +23,7 @@ import { Backlinks } from './Backlinks'
 import { FloatingPanel } from './FloatingPanel'
 import { Toc } from './Toc'
 import { AttachmentImage, Attachments } from './attachments'
+import { ImageUpload } from './imageUpload'
 import { BlockEditorUI } from './BlockEditor'
 import { CodeBlockWithLanguage } from './codeBlock'
 import { DetailsContent, DetailsMd, DetailsSummary } from './details'
@@ -152,6 +153,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
       TableKit.configure({ table: { resizable: false } }),
       AttachmentImage,
       Attachments,
+      ImageUpload,
       NoteLinkClicks,
       PasteLinkOnSelection,
       Markdown,
