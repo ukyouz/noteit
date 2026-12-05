@@ -513,3 +513,20 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .skeleton { animation: none; }
 }
+
+/* The sidebar's New note and New folder labels, shown only when the sidebar (its
+   nav, an @container) has room for them beside the paperclip button: longer
+   labels, as in Japanese, need a wider sidebar. Narrower, the buttons show icons only. */
+.sidebar-label {
+  display: none;
+}
+@container (width >= 14.5rem) {
+  :root:not(:lang(ja)) .sidebar-label {
+    display: inline;
+  }
+}
+@container (width >= 16.25rem) {
+  .sidebar-label {
+    display: inline;
+  }
+}

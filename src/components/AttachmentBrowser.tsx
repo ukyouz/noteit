@@ -1,38 +1,77 @@
 import type { Editor } from '@tiptap/core'
-import { Check, File as FileIcon, Search, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { attachmentUrl, listAttachments, type Attachment } from '../attachments'
-import { insertAttachments, useAttachmentBrowser as useBrowser } from './attachments'
+import { Check, File as FileIcon, Search, Upload } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
+import { attachmentUrl, listAttachments, openAttachment, uploadAttachment, type Attachment } from '../attachments'
+import { insertAttachments, pickFiles, useAttachmentBrowser as useBrowser } from './attachments'
 import { useT } from '../i18n'
 
-/* Pick files already in the attachments folder and put them in the note. */
+/*
+ * Files in the attachments folder: pick some to put in the note, or (opened
+ * from the sidebar, with no note to insert into) open them. Both can upload.
+ */
 
-const close = () => useBrowser.setState({ editor: null })
+const close = () => useBrowser.setState({ open: false, editor: null })
 
 export function AttachmentBrowser() {
+  const open = useBrowser((s) => s.open)
   const editor = useBrowser((s) => s.editor)
-  if (!editor) return null
-  return <BrowserDialog editor={editor} />
+  if (!open) return null
+  return <BrowserDialog editor={editor && !editor.isDestroyed ? editor : null} />
 }
 
 type Load = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; items: Attachment[] }
 
-function BrowserDialog({ editor }: { editor: Editor }) {
+function BrowserDialog({ editor }: { editor: Editor | null }) {
   const t = useT()
   const [load, setLoad] = useState<Load>({ state: 'loading' })
   const [query, setQuery] = useState('')
   const [picked, setPicked] = useState<string[]>([])
+  const [uploading, setUploading] = useState(0)
+  const [dragOver, setDragOver] = useState(false)
+  const downOnBackdrop = useRef(false)
+  const live = useRef(true)
+
+  const reload = useCallback(
+    () =>
+      listAttachments().then(
+        (items) => live.current && setLoad({ state: 'ready', items }),
+        (e: unknown) => live.current && setLoad({ state: 'error', message: e instanceof Error ? e.message : String(e) }),
+      ),
+    [],
+  )
 
   useEffect(() => {
-    let live = true
-    listAttachments().then(
-      (items) => live && setLoad({ state: 'ready', items }),
-      (e: unknown) => live && setLoad({ state: 'error', message: e instanceof Error ? e.message : String(e) }),
-    )
+    live.current = true
+    void reload()
     return () => {
-      live = false
+      live.current = false
     }
-  }, [])
+  }, [reload])
+
+  const upload = (files: File[]) => {
+    if (!files.length) return
+    setUploading((n) => n + files.length)
+    const hrefs: string[] = []
+    const done = files.map((file) => {
+      const { href, done } = uploadAttachment(file)
+      hrefs.push(href)
+      // A failed upload already shows an error; just stop counting it.
+      return done.catch(() => {}).finally(() => live.current && setUploading((n) => n - 1))
+    })
+    void Promise.all(done).then(() => {
+      if (!live.current) return
+      void reload()
+      // Ready to insert what was just uploaded.
+      if (editor) setPicked((p) => [...p, ...hrefs.filter((h) => !p.includes(h))])
+    })
+  }
+
+  const onDrop = (e: DragEvent) => {
+    if (!e.dataTransfer.types.includes('Files')) return
+    e.preventDefault()
+    setDragOver(false)
+    upload([...e.dataTransfer.files])
+  }
 
   const shown = useMemo(() => {
     if (load.state !== 'ready') return []
@@ -41,7 +80,7 @@ function BrowserDialog({ editor }: { editor: Editor }) {
   }, [load, query])
 
   const insert = (hrefs: string[]) => {
-    if (load.state !== 'ready' || !hrefs.length) return
+    if (!editor || load.state !== 'ready' || !hrefs.length) return
     const byHref = new Map(load.items.map((a) => [a.href, a]))
     close()
     insertAttachments(editor, hrefs.map((h) => byHref.get(h)).filter((a) => a !== undefined))
@@ -52,7 +91,7 @@ function BrowserDialog({ editor }: { editor: Editor }) {
 
   const cancel = () => {
     close()
-    editor.commands.focus()
+    editor?.commands.focus()
   }
 
   useEffect(() => {
@@ -68,25 +107,29 @@ function BrowserDialog({ editor }: { editor: Editor }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 max-[400px]:p-1.5"
       role="dialog"
       aria-modal="true"
       aria-labelledby="attachments-title"
-      onMouseDown={(e) => e.target === e.currentTarget && cancel()}
+      // Closed on click, not mousedown, so a click on the sidebar's paperclip
+      // (under this backdrop) ends here and doesn't reopen the browser.
+      onMouseDown={(e) => (downOnBackdrop.current = e.target === e.currentTarget)}
+      onClick={(e) => downOnBackdrop.current && e.target === e.currentTarget && cancel()}
     >
-      <div className="flex max-h-[80vh] w-full max-w-2xl flex-col rounded-xl bg-white shadow-xl dark:bg-neutral-900">
-        <div className="flex items-center justify-between gap-3 border-b border-neutral-200 px-4 py-3 dark:border-neutral-800">
-          <h2 id="attachments-title" className="text-base font-semibold">{t('Insert from attachments')}</h2>
-          <button
-            type="button"
-            onClick={cancel}
-            aria-label={t('Close')}
-            className="rounded-md p-1 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"
-          >
-            <X size={18} />
-          </button>
+      <div
+        onDragOver={(e) => {
+          if (!e.dataTransfer.types.includes('Files')) return
+          e.preventDefault()
+          setDragOver(true)
+        }}
+        onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setDragOver(false)}
+        onDrop={onDrop}
+        className={`flex max-h-[80vh] w-full max-w-2xl flex-col rounded-xl bg-white shadow-xl dark:bg-neutral-900 ${dragOver ? 'ring-2 ring-teal-500' : ''}`}
+      >
+        <div className="border-b border-neutral-200 px-4 py-3 max-[400px]:px-2.5 dark:border-neutral-800">
+          <h2 id="attachments-title" className="text-base font-semibold">{editor ? t('Insert from attachments') : t('Attachments')}</h2>
         </div>
-        <div className="px-4 pt-3">
+        <div className="px-4 pt-3 max-[400px]:px-2.5">
           <label className="flex items-center gap-2 rounded-md border border-neutral-300 px-2.5 py-1.5 focus-within:border-teal-500 dark:border-neutral-700">
             <Search size={15} className="shrink-0 text-neutral-400" />
             <input
@@ -94,7 +137,9 @@ function BrowserDialog({ editor }: { editor: Editor }) {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') insert(picked.length ? picked : shown.slice(0, 1).map((a) => a.href))
+                if (e.key !== 'Enter') return
+                if (editor) insert(picked.length ? picked : shown.slice(0, 1).map((a) => a.href))
+                else if (shown[0]) openAttachment(shown[0].href)
               }}
               placeholder={t('Filter by name or month')}
               aria-label={t('Filter attachments')}
@@ -102,7 +147,7 @@ function BrowserDialog({ editor }: { editor: Editor }) {
             />
           </label>
         </div>
-        <div className="min-h-48 flex-1 overflow-y-auto p-4">
+        <div className="min-h-48 flex-1 overflow-y-auto p-4 max-[400px]:p-2.5">
           {load.state === 'loading' && <p className="text-sm text-neutral-500">{t('Loading attachments…')}</p>}
           {load.state === 'error' && (
             <p className="text-sm text-red-600 dark:text-red-400">Couldn't load attachments: {load.message}</p>
@@ -115,23 +160,40 @@ function BrowserDialog({ editor }: { editor: Editor }) {
           {load.state === 'ready' && load.items.length > 0 && shown.length === 0 && (
             <p className="text-sm text-neutral-500">Nothing matches “{query}”.</p>
           )}
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4" aria-label={t('Attachments')}>
+          <ul className="grid grid-cols-2 gap-3 max-[400px]:gap-2 sm:grid-cols-3 md:grid-cols-4" aria-label={t('Attachments')}>
             {shown.map((a) => (
               <Tile
                 key={a.href}
                 item={a}
                 picked={picked.includes(a.href)}
-                onToggle={() => toggle(a.href)}
-                onInsert={() => insert([a.href])}
+                onToggle={() => (editor ? toggle(a.href) : openAttachment(a.href))}
+                onInsert={() => editor && insert([a.href])}
               />
             ))}
           </ul>
         </div>
-        <div className="flex items-center justify-between gap-3 border-t border-neutral-200 px-4 py-3 dark:border-neutral-800">
-          <p className="text-xs text-neutral-500">
-            {picked.length ? t('{n} selected', { n: picked.length }) : t('Click to select, double-click to insert one.')}
-          </p>
-          <div className="flex gap-2">
+        <div className="flex items-center justify-between gap-3 border-t border-neutral-200 px-4 py-3 max-[400px]:px-2.5 dark:border-neutral-800">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              disabled={load.state === 'loading'}
+              onClick={() => void pickFiles().then(upload)}
+              title={t('Upload files to the attachments folder')}
+              className="flex shrink-0 items-center gap-1.5 rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 disabled:opacity-40 dark:border-neutral-700 dark:hover:bg-neutral-800"
+            >
+              <Upload size={15} /> {t('Upload')}
+            </button>
+            <p className="truncate text-xs text-neutral-500">
+              {uploading
+                ? t('Uploading {n}…', { n: uploading })
+                : picked.length
+                  ? t('{n} selected', { n: picked.length })
+                  : editor
+                    ? t('Click to select, double-click to insert one.')
+                    : t('Click a file to open it, or drop files here to upload.')}
+            </p>
+          </div>
+          {editor && <div className="flex shrink-0 gap-2">
             <button
               type="button"
               onClick={cancel}
@@ -147,7 +209,7 @@ function BrowserDialog({ editor }: { editor: Editor }) {
             >
               Insert{picked.length > 1 ? ` ${picked.length}` : ''}
             </button>
-          </div>
+          </div>}
         </div>
       </div>
     </div>

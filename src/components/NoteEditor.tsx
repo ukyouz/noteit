@@ -18,7 +18,6 @@ import { isModKey } from '../shortcuts'
 import { splitFrontmatter, withFront } from '../frontmatter'
 import { registerEditor, tagOfItem, useApp } from '../state'
 import type { LoadedNote } from '../storage/types'
-import { AttachmentBrowser } from './AttachmentBrowser'
 import { Backlinks } from './Backlinks'
 import { FloatingPanel } from './FloatingPanel'
 import { Toc } from './Toc'
@@ -451,7 +450,6 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
     <div data-note-col data-toolbar={editing && editorStyle === 'toolbar' ? '' : undefined} className="flex min-h-0 flex-1 flex-col">
       {editing && editor && editorStyle === 'toolbar' && <Toolbar editor={editor} />}
       {editing && !raw && editor && editorStyle === 'blocks' && <BlockEditorUI editor={editor} />}
-      {editing && !raw && <AttachmentBrowser />}
       {/* Always mounted (they show only while editing): a bubble menu mounted with
           the cursor already in a table or link is shown, then detached by Tiptap's
           cleanup of the previous mount, and stays hidden until the cursor leaves. */}
@@ -511,7 +509,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
           </aside>
         )}
         {/* Small screens: room on the left only for the block style's drag grip (20px, centred in it). */}
-        <div ref={content} className={`relative col-start-2 flex min-w-0 flex-col bg-white shadow-sm dark:bg-neutral-900 py-8 pr-4 md:pr-10 md:pl-14 ${editing && editorStyle === 'blocks' && !raw ? 'blocks-gutter pl-10' : 'pl-4'}`}>
+        <div ref={content} className={`relative col-start-2 flex min-w-0 flex-col bg-white shadow-sm dark:bg-neutral-900 py-8 pr-4 max-[400px]:pr-3 md:pr-10 md:pl-14 ${editing && editorStyle === 'blocks' && !raw ? 'blocks-gutter pl-10' : 'pl-4 max-[400px]:pl-3'}`}>
           {/* The bars sit on the note's left edge, clear of the drag grip dots. */}
           {editing && !raw && editor && (
             <ChangeGutter editor={editor} container={content} />

@@ -63,18 +63,18 @@ function useDismiss(ref: RefObject<HTMLElement | null>, open: boolean, close: ()
  * dimmed page.
  */
 const dialogOnSmall =
-  'max-[24rem]:fixed max-[24rem]:inset-x-3 max-[24rem]:top-3 max-[24rem]:bottom-auto max-[24rem]:z-50 max-[24rem]:m-0 max-[24rem]:w-auto max-[24rem]:max-w-none'
+  'max-[400px]:fixed max-[400px]:inset-x-3 max-[400px]:top-3 max-[400px]:bottom-auto max-[400px]:z-50 max-[400px]:m-0 max-[400px]:w-auto max-[400px]:max-w-none'
 
 /** The dimmed page behind a menu shown as a dialog; a tap on it closes the menu. */
 function SmallScreenBackdrop({ onClose }: { onClose: () => void }) {
-  return <div className="fixed inset-0 z-40 bg-black/30 min-[24rem]:hidden" onClick={onClose} />
+  return <div className="fixed inset-0 z-40 bg-black/30 min-[400px]:hidden" onClick={onClose} />
 }
 
 /** A menu's title and close button, shown only while it is a dialog (see dialogOnSmall). */
 function SmallScreenHeader({ title, onClose, className = '' }: { title: string; onClose: () => void; className?: string }) {
   const t = useT()
   return (
-    <div className={`flex items-center justify-between border-b border-neutral-200 px-3 py-2 min-[24rem]:hidden dark:border-neutral-800 ${className}`}>
+    <div className={`flex items-center justify-between border-b border-neutral-200 px-3 py-2 min-[400px]:hidden dark:border-neutral-800 ${className}`}>
       <h2 className="text-sm font-semibold">{title}</h2>
       <button
         type="button"
@@ -182,7 +182,7 @@ function MenuPointer({ right = 'right-2' }: { right?: string }) {
   return (
     <span
       aria-hidden
-      className={`absolute ${right} size-3 rotate-45 border-neutral-200 max-[24rem]:hidden bg-white dark:border-neutral-800 dark:bg-neutral-900 ${atBottom ? '-bottom-1.5 border-r border-b' : '-top-1.5 border-t border-l'}`}
+      className={`absolute ${right} size-3 rotate-45 border-neutral-200 max-[400px]:hidden bg-white dark:border-neutral-800 dark:bg-neutral-900 ${atBottom ? '-bottom-1.5 border-r border-b' : '-top-1.5 border-t border-l'}`}
     />
   )
 }
@@ -239,7 +239,7 @@ function SettingsMenu() {
         >
           <MenuPointer right="right-[9px]" />
           {/* Scrolls when the window is too short for it; the pointer stays outside. */}
-          <div className="max-h-[calc(100dvh-4.5rem)] overflow-y-auto p-3 max-[24rem]:max-h-[calc(100dvh-1.5rem)]">
+          <div className="max-h-[calc(100dvh-4.5rem)] overflow-y-auto p-3 max-[400px]:max-h-[calc(100dvh-1.5rem)]">
           <SmallScreenHeader title={t('Settings')} onClose={() => setOpen(false)} className="-mx-3 -mt-3 mb-3" />
           <p className="mb-2 text-xs font-semibold text-neutral-500">{t('Interface')}</p>
           <div className="flex min-h-8 items-center justify-between gap-3">

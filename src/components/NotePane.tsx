@@ -1,6 +1,7 @@
 import { FileCode, FileText, Loader2, ListTree, Info, Pencil, Save, X } from 'lucide-react'
 import { atBarEnd, atBarStart, barPadding, iconButton, iconOnlyBelowLarge, iconOnlyOnMobile } from './barStyles'
 import { useEffect, useState, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import { useShallow } from 'zustand/react/shallow'
 import { isModKey, modLabel } from '../shortcuts'
 import { useSettings } from '../settings'
@@ -85,7 +86,7 @@ export function NotePane() {
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
-      <div className={`note-bar flex h-(--note-bar-h) shrink-0 items-center gap-3 border-b border-neutral-200 bg-white ${barPadding} dark:border-neutral-800 dark:bg-neutral-950`}>
+      <div className={`note-bar flex h-(--note-bar-h) shrink-0 items-center gap-3 max-[400px]:gap-1 border-b border-neutral-200 bg-white ${barPadding} dark:border-neutral-800 dark:bg-neutral-950`}>
         <TocToggle />
         <NoteTitle key={note.id} path={path} name={note.name} />
         {/* Left of the buttons, so the last one keeps its place at the bar's right edge. */}
@@ -218,17 +219,17 @@ function LoadingNote() {
   const item = pending ? { name: pending[pending.length - 1], path: pending.slice(0, -1) } : { name, path }
   return (
     <div className="flex min-w-0 flex-1 flex-col" aria-busy="true">
-      <div className={`note-bar flex h-(--note-bar-h) shrink-0 items-center gap-3 border-b border-neutral-200 bg-white ${barPadding} dark:border-neutral-800 dark:bg-neutral-950`}>
+      <div className={`note-bar flex h-(--note-bar-h) shrink-0 items-center gap-3 max-[400px]:gap-1 border-b border-neutral-200 bg-white ${barPadding} dark:border-neutral-800 dark:bg-neutral-950`}>
         <TocToggle />
-        <h2 className="mr-auto -ml-1 flex min-w-0 items-center text-xs" title={[...item.path, item.name].join('/')}>
-          {item.path.length > 0 && <span className="shrink-0 text-neutral-400">{item.path.join('/')}/</span>}
-          <span className="truncate text-neutral-900 dark:text-neutral-100">{item.name}</span>
+        <h2 className="mr-auto -ml-1 max-[400px]:ml-0 flex min-w-0 items-center text-xs" title={[...item.path, item.name].join('/')}>
+          {item.path.length > 0 && <span className="min-w-0 shrink-[999] truncate text-neutral-400">{item.path.join('/')}/</span>}
+          <span className="min-w-0 truncate text-neutral-900 dark:text-neutral-100">{item.name}</span>
         </h2>
         <Loader2 size={14} className="shrink-0 animate-spin text-neutral-400" />
         <PanelToggle />
       </div>
       <div className="note-scroller min-h-0 flex-1 overflow-y-auto bg-neutral-50 dark:bg-neutral-950">
-        <div className="mx-auto flex min-h-full max-w-3xl flex-col bg-white px-4 py-8 shadow-sm md:px-14 dark:bg-neutral-900">
+        <div className="mx-auto flex min-h-full max-w-3xl flex-col bg-white px-4 py-8 shadow-sm max-[400px]:px-3 md:px-14 dark:bg-neutral-900">
           {/* Grey bars where the text will be, a light band sweeping across until it arrives. */}
           <div className="space-y-3" role="status" aria-label={t('Loading note')}>
             <div className="skeleton mb-6 h-7 w-2/5 rounded" />
@@ -244,9 +245,13 @@ function LoadingNote() {
 
 const NOTE_EXT = /\.(md|markdown)$/i
 
-/** The note's folder path and file name, with a pencil button to rename it in place. */
+/**
+ * The note's folder path and file name, with a pencil button to rename it: in place,
+ * or below 400px wide (too little room in the bar) in a popup.
+ */
 function NoteTitle({ path, name }: { path: string[]; name: string }) {
   const t = useT()
+  const tiny = useWide('(max-width: 399.98px)')
   // The name being typed (without its extension), while renaming.
   const [draft, setDraft] = useState<string | null>(null)
   const ext = name.match(NOTE_EXT)?.[0] ?? ''
@@ -257,38 +262,43 @@ function NoteTitle({ path, name }: { path: string[]; name: string }) {
     if (useApp.getState().renameNote(draft)) setDraft(null)
   }
 
+  const nameInput = (
+    <input
+      autoFocus
+      aria-label={t('Note name')}
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onFocus={(e) => e.currentTarget.select()}
+      // In the popup, leaving the box doesn't rename: Rename or Enter does.
+      onBlur={tiny ? undefined : commit}
+      onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing) return
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          commit()
+        } else if (e.key === 'Escape') {
+          // Keep Esc from also cancelling edit mode.
+          e.preventDefault()
+          e.stopPropagation()
+          setDraft(null)
+        }
+      }}
+      style={tiny ? undefined : ({ fieldSizing: 'content' } as CSSProperties)}
+      className={tiny ? 'min-w-0 flex-1 rounded-md border border-neutral-300 bg-transparent px-2 py-1.5 text-sm outline-none focus:border-teal-500 dark:border-neutral-700' : 'max-w-80 min-w-16 rounded bg-neutral-100 px-1 py-0.5 outline-none focus:ring-1 focus:ring-teal-600 dark:bg-neutral-800'}
+    />
+  )
+
   // 8px after the contents toggle (instead of the bar's 12px gap): the name then sits
-  // 16px from its icon.
+  // 16px from its icon. Below 400px the bar's gap is 4px, so the name sits 12px from it.
   return (
-    <div className="mr-auto -ml-1 flex min-w-0 items-center gap-1">
+    <div className="mr-auto -ml-1 max-[400px]:ml-0 flex min-w-0 items-center gap-1">
       <h2 className="flex min-w-0 items-center text-xs" title={[...path, name].join('/')}>
-        {path.length > 0 && <span className="shrink-0 text-neutral-400">{path.join('/')}/</span>}
-        {draft === null ? (
-          <span className="truncate text-neutral-900 dark:text-neutral-100">{name}</span>
+        {path.length > 0 && <span className="min-w-0 shrink-[999] truncate text-neutral-400">{path.join('/')}/</span>}
+        {draft === null || tiny ? (
+          <span className="min-w-0 truncate text-neutral-900 dark:text-neutral-100">{name}</span>
         ) : (
           <span className="flex min-w-0 items-center text-neutral-900 dark:text-neutral-100">
-            <input
-              autoFocus
-              aria-label={t('Note name')}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onFocus={(e) => e.currentTarget.select()}
-              onBlur={commit}
-              onKeyDown={(e) => {
-                if (e.nativeEvent.isComposing) return
-                if (e.key === 'Enter') {
-                  e.preventDefault()
-                  commit()
-                } else if (e.key === 'Escape') {
-                  // Keep Esc from also cancelling edit mode.
-                  e.preventDefault()
-                  e.stopPropagation()
-                  setDraft(null)
-                }
-              }}
-              style={{ fieldSizing: 'content' } as CSSProperties}
-              className="max-w-80 min-w-16 rounded bg-neutral-100 px-1 py-0.5 outline-none focus:ring-1 focus:ring-teal-600 dark:bg-neutral-800"
-            />
+            {nameInput}
             <span className="text-neutral-400">{ext}</span>
           </span>
         )}
@@ -299,11 +309,51 @@ function NoteTitle({ path, name }: { path: string[]; name: string }) {
           onClick={() => setDraft(name.replace(NOTE_EXT, ''))}
           title={t('Rename note')}
           aria-label={t('Rename note')}
-          // As big a target as the bar's other buttons (32px), the icon still small beside the name.
-          className={`${iconButton} text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-200`}
+          // As big a target as the bar's other buttons (32px), the icon still small beside the name;
+          // below 400px pulled 8px towards the name, the icon then about 6px from it.
+          className={`${iconButton} max-[400px]:-ml-2 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-200`}
         >
           <Pencil size={13} />
         </button>
+      )}
+      {tiny && draft !== null && createPortal(
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 max-[400px]:p-1.5"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="rename-title"
+          onMouseDown={(e) => e.target === e.currentTarget && setDraft(null)}
+        >
+          <form
+            className="w-full max-w-sm rounded-xl bg-white p-4 shadow-xl dark:bg-neutral-900"
+            onSubmit={(e) => {
+              e.preventDefault()
+              commit()
+            }}
+          >
+            <h2 id="rename-title" className="text-base font-semibold">{t('Rename note')}</h2>
+            <div className="mt-3 flex items-center gap-1.5">
+              {nameInput}
+              <span className="shrink-0 text-sm text-neutral-400">{ext}</span>
+            </div>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDraft(null)}
+                className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800"
+              >
+                {t('Cancel')}
+              </button>
+              <button
+                type="submit"
+                className="rounded-md bg-teal-600 px-3 py-1.5 text-sm text-white hover:bg-teal-700 dark:bg-teal-600 dark:hover:bg-teal-500"
+              >
+                {t('Rename')}
+              </button>
+            </div>
+          </form>
+        </div>,
+        document.body,
       )}
     </div>
   )

@@ -192,7 +192,12 @@ export function insertImageFromUrl(editor: Editor) {
   insertAttachments(editor, [{ href, name: name.replace(/\.[^.]+$/, ''), isImage: true }])
 }
 
-/** Which editor the "Insert from attachments" dialog is open for, if any. */
-export const useAttachmentBrowser = create<{ editor: Editor | null }>(() => ({ editor: null }))
+/**
+ * The attachments dialog: open for an editor to insert into, or with none
+ * (from the sidebar) to look through and upload files.
+ */
+export const useAttachmentBrowser = create<{ open: boolean; editor: Editor | null }>(() => ({ open: false, editor: null }))
 
-export const openAttachmentBrowser = (editor: Editor) => useAttachmentBrowser.setState({ editor })
+export const openAttachmentBrowser = (editor: Editor) => useAttachmentBrowser.setState({ open: true, editor })
+
+export const browseAttachments = () => useAttachmentBrowser.setState((s) => ({ open: !s.open, editor: null }))

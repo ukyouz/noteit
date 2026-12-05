@@ -15,12 +15,14 @@ import {
   Tag,
   Trash2,
   type LucideIcon,
+  Paperclip,
 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode, useId, type MouseEvent as ReactMouseEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { create } from 'zustand'
 import { usePins, type PinnedItem } from '../pins'
 import { TrashButton } from './Trash'
+import { browseAttachments } from './attachments'
 import { TAGS_DIR, TEMP_PREFIX, useApp } from '../state'
 import type { DriveItem } from '../storage/types'
 import { t, useT } from '../i18n'
@@ -599,9 +601,10 @@ function useDropTarget(folderId: string, expandOnHover: boolean) {
   }
 }
 
-// Button labels that would wrap in a narrow sidebar: below this width the
-// buttons show only their icons (their titles still name them).
-const narrowHidden = 'hidden whitespace-nowrap @[12.5rem]:inline'
+// Button labels that would wrap in a narrow sidebar: below the width set in
+// index.css (room for New note, New folder and the paperclip side by side, in
+// the current language) the buttons show only their icons (their titles still name them).
+const narrowHidden = 'sidebar-label whitespace-nowrap'
 
 const dropHighlight = 'bg-teal-50 ring-1 ring-teal-400 dark:bg-teal-950/50'
 
@@ -951,6 +954,15 @@ export function Sidebar() {
           className="flex h-6.5 flex-1 items-center justify-center gap-1.5 rounded-md border border-neutral-300 bg-white px-2 py-1 text-xs text-neutral-900 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800"
         >
           <FolderPlus size={14} className="shrink-0" /> <span className={narrowHidden}>{t('New folder')}</span>
+        </button>
+        <button
+          type="button"
+          onClick={browseAttachments}
+          title={t('Browse and upload attachments')}
+          aria-label={t('Attachments')}
+          className="flex h-6.5 shrink-0 items-center justify-center rounded-md border border-neutral-300 bg-white px-2 py-1 text-xs text-neutral-900 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800"
+        >
+          <Paperclip size={14} className="shrink-0" />
         </button>
       </div>
       <PinnedSection />

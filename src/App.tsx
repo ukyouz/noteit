@@ -1,6 +1,7 @@
 import { useEffect, type CSSProperties } from 'react'
 import { ConflictDialog, DiscardChangesDialog, ErrorToast, NoticeToast, UnsavedChangesDialog, WorkspaceChooser } from './components/Dialogs'
 import { NotePane } from './components/NotePane'
+import { AttachmentBrowser } from './components/AttachmentBrowser'
 import { Sidebar } from './components/Sidebar'
 import { SidebarResizeHandle } from './components/SidebarResizeHandle'
 import { useSettings } from './settings'
@@ -41,6 +42,7 @@ function MainLayout() {
         <main className="relative z-0 flex min-w-0 flex-1">
           <NotePane />
         </main>
+        <AttachmentBrowser />
       </div>
     </div>
   )
