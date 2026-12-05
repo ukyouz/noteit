@@ -938,7 +938,7 @@ export function Sidebar() {
           onClick={() => startCreating('note')}
           title={t('New note in the selected folder')}
           aria-label={t('New note')}
-          className="flex h-6.5 flex-1 items-center justify-center gap-1.5 rounded-md border border-neutral-200 px-2 py-1 text-xs text-neutral-600 hover:bg-neutral-100 dark:border-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-900"
+          className="flex h-6.5 flex-1 items-center justify-center gap-1.5 rounded-md border border-neutral-300 bg-white px-2 py-1 text-xs text-neutral-900 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800"
         >
           <Plus size={14} className="shrink-0" /> <span className={narrowHidden}>{t('New note')}</span>
         </button>
@@ -947,7 +947,7 @@ export function Sidebar() {
           onClick={() => startCreating('folder')}
           title={t('New folder in the selected folder')}
           aria-label={t('New folder')}
-          className="flex h-6.5 flex-1 items-center justify-center gap-1.5 rounded-md border border-neutral-200 px-2 py-1 text-xs text-neutral-600 hover:bg-neutral-100 dark:border-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-900"
+          className="flex h-6.5 flex-1 items-center justify-center gap-1.5 rounded-md border border-neutral-300 bg-white px-2 py-1 text-xs text-neutral-900 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800"
         >
           <FolderPlus size={14} className="shrink-0" /> <span className={narrowHidden}>{t('New folder')}</span>
         </button>
