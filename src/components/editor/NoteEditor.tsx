@@ -504,7 +504,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
             aria-hidden={!tocOpen}
             inert={!tocOpen}
             style={{ width: tocOpen ? tocWidth : 0 }}
-            className={`relative col-start-1 flex min-w-0 shrink-0 flex-col justify-self-start ${PANEL_SLIDE}`}
+            className={`relative col-start-1 flex min-w-0 shrink-0 flex-col justify-self-start ${tocOpen ? 'border-r border-neutral-200 dark:border-neutral-800' : ''} ${PANEL_SLIDE}`}
           >
             {tocOpen && <TocResizeHandle />}
             <div className="flex flex-1 overflow-x-clip">
@@ -560,7 +560,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
             aria-hidden={!panelOpen}
             inert={!panelOpen}
             style={{ width: panelOpen ? panelWidth : 0 }}
-            className={`relative col-start-3 flex min-w-0 shrink-0 flex-col justify-self-end ${PANEL_SLIDE}`}
+            className={`relative col-start-3 flex min-w-0 shrink-0 flex-col justify-self-end ${panelOpen ? 'border-l border-neutral-200 dark:border-neutral-800' : ''} ${PANEL_SLIDE}`}
           >
             {panelOpen && <PanelResizeHandle tag={isTagNote} />}
             <div className="flex flex-1 justify-end overflow-x-clip">
