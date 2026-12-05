@@ -57,11 +57,15 @@ html:has(.nav-top) #root {
    it) stick to the top. The note's own scroller stops scrolling, and whatever
    stuck to its top now sticks under those bars. */
 .nav-top {
+  --nav-bot: 0px; /* Height of a navbar stuck to the bottom (.nav-bottom). */
   --nav-off: 0px; /* Height of a navbar that stays at the top (.nav-fixed). */
   --note-head: calc(var(--nav-off) + var(--note-bar-h));
 }
 .nav-fixed {
   --nav-off: var(--nav-h);
+}
+.nav-bottom {
+  --nav-bot: calc(var(--nav-h) + 1px + env(safe-area-inset-bottom));
 }
 .nav-top [data-note-col][data-toolbar] {
   --note-head: calc(var(--nav-off) + var(--note-bar-h) + var(--toolbar-h));
@@ -83,7 +87,7 @@ html:has(.nav-top) #root {
   top: var(--note-head);
 }
 .nav-top .toc-sticky {
-  max-height: calc(100dvh - var(--note-head) - 2rem);
+  max-height: calc(100dvh - var(--note-head) - var(--nav-bot) - 2rem);
 }
 .nav-top .find-bar {
   position: fixed;
@@ -91,7 +95,7 @@ html:has(.nav-top) #root {
 }
 .nav-top .floating-panel {
   top: calc(var(--note-head) + 0.5rem);
-  max-height: calc(100dvh - var(--note-head) - 1rem);
+  max-height: calc(100dvh - var(--note-head) - var(--nav-bot) - 1rem);
 }
 .nav-top .ProseMirror :is(h1, h2, h3, h4, h5, h6) {
   scroll-margin-top: calc(var(--note-head) + 1rem);
@@ -100,7 +104,7 @@ html:has(.nav-top) #root {
   .nav-top .app-sidebar {
     position: sticky;
     top: var(--nav-off);
-    height: calc(100dvh - var(--nav-off));
+    height: calc(100dvh - var(--nav-off) - var(--nav-bot));
     align-self: flex-start;
   }
 }

@@ -19,18 +19,18 @@ function MainLayout() {
   const sidebarWidth = useSettings((s) => s.sidebarWidth)
   const sidebarHidden = useSettings((s) => s.sidebarHidden)
   const navPosition = useSettings((s) => s.navPosition)
-  // Top and fixed top: the document itself scrolls, so the browser's native
-  // behavior works (tap the status bar to go to the top, address bar collapsing,
+  // The document itself scrolls in every mode, so the browser's native behavior
+  // works (tap the status bar to go to the top, address bar collapsing,
   // overscroll). The navbar scrolls away, or sticks (see .nav-top in index.css).
-  const pageScroll = navPosition !== 'bottom'
+  const navClass = navPosition === 'fixedTop' ? 'nav-fixed' : navPosition === 'bottom' ? 'nav-bottom' : ''
   return (
-    <div className={`flex flex-col ${pageScroll ? 'min-h-dvh' : 'h-full'} ${pageScroll ? `nav-top ${navPosition === 'fixedTop' ? 'nav-fixed' : ''}` : 'overflow-hidden'}`}>
+    <div className={`nav-top flex min-h-dvh flex-col ${navClass}`}>
       {/* Always rendered here, moved to the bottom by flex order, so changing the
           position keeps the navbar (and an open Settings menu) in place in the tree. */}
-      <div className={`z-30 shrink-0 ${navPosition === 'fixedTop' ? 'sticky top-0' : 'relative'} ${navPosition === 'bottom' ? 'order-last' : ''}`}>
+      <div className={`z-30 shrink-0 ${navPosition === 'fixedTop' ? 'sticky top-0' : navPosition === 'bottom' ? 'sticky bottom-0 order-last' : 'relative'}`}>
         <TopBar />
       </div>
-      <div className={`relative flex ${pageScroll ? 'shrink-0 flex-1' : 'min-h-0 flex-1'}`}>
+      <div className={`relative flex ${'shrink-0 flex-1'}`}>
         {/* Always there, so it fades out as well as in, in step with the sidebar's slide. */}
         <div
           aria-hidden
