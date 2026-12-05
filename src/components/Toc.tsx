@@ -71,7 +71,7 @@ export function Toc({ editor, onPick }: { editor: Editor; onPick?: () => void })
                 onClick={() => go(h)}
                 title={h.text}
                 style={{ paddingLeft: `${(h.level - minLevel) * 0.75}rem` }}
-                className={`flex w-full gap-1.5 rounded py-1 pr-2 text-left ${i === active ? 'font-medium text-teal-700 dark:text-teal-400' : 'text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100'} hover:bg-neutral-100 dark:hover:bg-neutral-800`}
+                className={`flex w-full gap-1.5 rounded py-1 pr-2 text-left ${i === active ? 'font-medium text-teal-700 dark:text-teal-400' : 'text-neutral-900 dark:text-neutral-100'} hover:bg-neutral-100 dark:hover:bg-neutral-800`}
               >
                 {/* A dash marks each entry, like a markdown list. */}
                 <span aria-hidden className="shrink-0 text-neutral-400 dark:text-neutral-500">-</span>
