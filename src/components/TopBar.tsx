@@ -693,7 +693,7 @@ export function TopBar({ minimal = false }: { minimal?: boolean }) {
     <NavAtBottom.Provider value={atBottom}>
     <header
       // Lightly tinted with the primary colour (teal), its edge and greys inside too (index.css).
-      className={`app-navbar relative flex h-(--nav-h) shrink-0 items-center gap-3 border-(--navbar-edge) bg-(--navbar-bg) ${barPadding} ${atBottom ? 'border-t' : 'border-b'}`}
+      className={`app-navbar relative flex h-(--nav-h) shrink-0 items-center gap-3 border-(--navbar-edge) bg-(--navbar-bg) ${barPadding} ${atBottom ? 'box-content border-t pb-[env(safe-area-inset-bottom)]' : 'border-b'}`}
     >
       {!minimal && (
         <button

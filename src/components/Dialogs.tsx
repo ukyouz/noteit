@@ -60,7 +60,7 @@ export function ErrorToast() {
 /** All toasts in one corner, bottom right: the first at the bottom, the rest stacked above it. */
 export function ToastStack() {
   return (
-    <div className="pointer-events-none fixed right-4 bottom-4 z-50 flex flex-col-reverse items-end gap-4">
+    <div className="pointer-events-none fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 flex flex-col-reverse items-end gap-4">
       <ErrorToast />
       <NoticeToast />
       <UpdateToast />
