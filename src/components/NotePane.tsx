@@ -1,6 +1,7 @@
-import { FileCode, FileText, Loader2, ListTree, Info, Pencil, Save, X } from 'lucide-react'
+import { FileCode, FileText, Loader2, ListTree, Info, MoreHorizontal, Pencil, Save, TextCursorInput, X } from 'lucide-react'
 import { atBarEnd, atBarStart, barPadding, iconButton, iconOnlyBelowLarge, iconOnlyOnMobile } from './barStyles'
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useNoteMenu, useRenameRequest } from './noteMenu'
 import { createPortal } from 'react-dom'
 import { useShallow } from 'zustand/react/shallow'
 import { isModKey, modLabel } from '../shortcuts'
@@ -32,6 +33,8 @@ export function NotePane() {
   const path = useApp(useShallow((s) => (s.note ? pathOf(s.note.id, s) : [])))
   const hasNote = !!note
   const historyOpen = useHistory((s) => !!note && s.noteId === note.id)
+  // Below 400px wide, Edit, History, Rename and Edit plaintext fold into one menu.
+  const tiny = useWide('(max-width: 399.98px)')
 
   // Cmd/Ctrl+E enters edit mode (Cmd/Ctrl+S saves and leaves it).
   useEffect(() => {
@@ -86,14 +89,15 @@ export function NotePane() {
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
-      <div className={`note-bar flex h-(--note-bar-h) shrink-0 items-center gap-3 max-[400px]:gap-1 border-b border-neutral-200 bg-white ${barPadding} dark:border-neutral-800 dark:bg-neutral-950`}>
+      <div className={`note-bar flex h-(--note-bar-h) shrink-0 items-center gap-3 max-[400px]:gap-px border-b border-neutral-200 bg-white ${barPadding} dark:border-neutral-800 dark:bg-neutral-950`}>
         <TocToggle />
         <NoteTitle key={note.id} path={path} name={note.name} />
         {/* Left of the buttons, so the last one keeps its place at the bar's right edge. */}
         {noteLoading && <Loader2 size={14} className="shrink-0 animate-spin text-neutral-400" />}
         {/* Edit switches to edit mode; Save saves and switches back to view mode;
             Cancel switches back without saving. */}
-        {editing && headerRawSwitch && (
+        {tiny && <NoteMenu />}
+        {editing && headerRawSwitch && !tiny && (
           // 32px tall, like every button of the bar.
           // 8px padding, like the icon buttons, so its text sits as far from Cancel as the
           // page info icon from Save. On mobile (below md, where the sidebar becomes a drawer), only its icon.
@@ -111,10 +115,10 @@ export function NotePane() {
         {/* History and Edit (Save then Cancel while editing, when History hides) sit close
             together, apart from the page info toggle; below lg (1024px) Cancel and Save
             show only their icons, in buttons the size of the panel toggles (32px). */}
-        <div className="flex shrink-0 items-center gap-1">
+        {(editing || !tiny) && <div className="flex shrink-0 items-center gap-1">
         {/* Bordered like Cancel: a button of the Edit group, not a panel toggle. */}
-        <HistoryToggle noteId={note.id} className={outlineButton} labelClassName={iconOnlyBelowLarge.label} />
-        <button
+        {!tiny && <HistoryToggle noteId={note.id} className={outlineButton} labelClassName={iconOnlyBelowLarge.label} />}
+        {(editing || !tiny) && <button
           type="button"
           onClick={() => setEditing(!editing)}
           // Saves need the note's version, which loads after its text.
@@ -125,7 +129,7 @@ export function NotePane() {
         >
           {editing ? <Save size={16} /> : <Pencil size={16} />}
           <span className={iconOnlyBelowLarge.label}>{editing ? 'Save' : 'Edit'}</span>
-        </button>
+        </button>}
         {editing && (
           <button
             type="button"
@@ -137,7 +141,7 @@ export function NotePane() {
             <span className={iconOnlyBelowLarge.label}>{t('Cancel')}</span>
           </button>
         )}
-        </div>
+        </div>}
         <PanelToggle />
       </div>
       {/* Keyed by load, not id: a new note's temporary id becomes its real id
@@ -219,9 +223,9 @@ function LoadingNote() {
   const item = pending ? { name: pending[pending.length - 1], path: pending.slice(0, -1) } : { name, path }
   return (
     <div className="flex min-w-0 flex-1 flex-col" aria-busy="true">
-      <div className={`note-bar flex h-(--note-bar-h) shrink-0 items-center gap-3 max-[400px]:gap-1 border-b border-neutral-200 bg-white ${barPadding} dark:border-neutral-800 dark:bg-neutral-950`}>
+      <div className={`note-bar flex h-(--note-bar-h) shrink-0 items-center gap-3 max-[400px]:gap-px border-b border-neutral-200 bg-white ${barPadding} dark:border-neutral-800 dark:bg-neutral-950`}>
         <TocToggle />
-        <h2 className="mr-auto -ml-1 max-[400px]:ml-0 flex min-w-0 items-center text-xs" title={[...item.path, item.name].join('/')}>
+        <h2 className="mr-auto -ml-1 max-[400px]:ml-0.75 flex min-w-0 items-center text-xs" title={[...item.path, item.name].join('/')}>
           {item.path.length > 0 && <span className="min-w-0 shrink-[999] truncate text-neutral-400">{item.path.join('/')}/</span>}
           <span className="min-w-0 truncate text-neutral-900 dark:text-neutral-100">{item.name}</span>
         </h2>
@@ -245,6 +249,25 @@ function LoadingNote() {
 
 const NOTE_EXT = /\.(md|markdown)$/i
 
+/** Below 400px wide: opens the note menu (see noteMenu.tsx), a floating panel like the note info. */
+function NoteMenu() {
+  const t = useT()
+  const open = useNoteMenu((s) => s.open)
+  return (
+    <button
+      type="button"
+      data-panel-toggle="menu"
+      onClick={() => useNoteMenu.setState({ open: !open })}
+      aria-expanded={open}
+      title={t('More')}
+      aria-label={t('More')}
+      className={`shrink-0 ${toggleClass(open)}`}
+    >
+      <MoreHorizontal size={16} />
+    </button>
+  )
+}
+
 /**
  * The note's folder path and file name, with a pencil button to rename it: in place,
  * or below 400px wide (too little room in the bar) in a popup.
@@ -255,6 +278,14 @@ function NoteTitle({ path, name }: { path: string[]; name: string }) {
   // The name being typed (without its extension), while renaming.
   const [draft, setDraft] = useState<string | null>(null)
   const ext = name.match(NOTE_EXT)?.[0] ?? ''
+  // Rename from the note menu (below 400px, where the pencil folds into it).
+  const asked = useRenameRequest((s) => s.n)
+  const seen = useRef(asked)
+  useEffect(() => {
+    if (asked === seen.current) return
+    seen.current = asked
+    setDraft(name.replace(NOTE_EXT, ''))
+  }, [asked, name])
 
   const commit = () => {
     if (draft === null) return
@@ -266,7 +297,7 @@ function NoteTitle({ path, name }: { path: string[]; name: string }) {
     <input
       autoFocus
       aria-label={t('Note name')}
-      value={draft}
+      value={draft ?? ''}
       onChange={(e) => setDraft(e.target.value)}
       onFocus={(e) => e.currentTarget.select()}
       // In the popup, leaving the box doesn't rename: Rename or Enter does.
@@ -289,9 +320,9 @@ function NoteTitle({ path, name }: { path: string[]; name: string }) {
   )
 
   // 8px after the contents toggle (instead of the bar's 12px gap): the name then sits
-  // 16px from its icon. Below 400px the bar's gap is 4px, so the name sits 12px from it.
+  // 16px from its icon. Below 400px the bar's gap is 1px, so a 3px margin sets it 12px from it.
   return (
-    <div className="mr-auto -ml-1 max-[400px]:ml-0 flex min-w-0 items-center gap-1">
+    <div className="mr-auto -ml-1 max-[400px]:ml-0.75 flex min-w-0 items-center gap-1">
       <h2 className="flex min-w-0 items-center text-xs" title={[...path, name].join('/')}>
         {path.length > 0 && <span className="min-w-0 shrink-[999] truncate text-neutral-400">{path.join('/')}/</span>}
         {draft === null || tiny ? (
@@ -303,7 +334,7 @@ function NoteTitle({ path, name }: { path: string[]; name: string }) {
           </span>
         )}
       </h2>
-      {draft === null && (
+      {draft === null && !tiny && (
         <button
           type="button"
           onClick={() => setDraft(name.replace(NOTE_EXT, ''))}
@@ -313,7 +344,7 @@ function NoteTitle({ path, name }: { path: string[]; name: string }) {
           // below 400px pulled 8px towards the name, the icon then about 6px from it.
           className={`${iconButton} max-[400px]:-ml-2 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-200`}
         >
-          <Pencil size={13} />
+          <TextCursorInput size={13} />
         </button>
       )}
       {tiny && draft !== null && createPortal(

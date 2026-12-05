@@ -33,7 +33,9 @@ export function FloatingPanel({
       const b = box.current.getBoundingClientRect()
       // The pointer is placed inside the panel's border, so measure from there.
       const x = t.left + t.width / 2 - b.left - box.current.clientLeft - 6
-      pointer.current.style.left = `${Math.min(Math.max(x, 10), b.width - 22)}px`
+      // Kept 5px clear of the corners (their radius), so it can reach a toggle at the
+      // screen edge (below 400px wide, the bar's end buttons sit 4px from it).
+      pointer.current.style.left = `${Math.min(Math.max(x, 5), b.width - 17)}px`
       // Lift the panel so the pointer's tip touches the toggle's bottom edge. Measured
       // from what follows the note bar, which scrolls with the layer, as the bar itself
       // may be stuck at the top of the page.
@@ -84,12 +86,13 @@ export function FloatingPanel({
   return (
     // A layer over the note: the panel sits just below its top edge, at the left or
     // right, and (when the page scrolls as a whole) sticks below the note's bars.
-    // Its side gap is half the toggle's (12px from the pane edge: the bar's 16px padding less 4px).
-    <div className={`pointer-events-none absolute inset-0 z-20 flex flex-col px-1.5 py-2 ${side === 'left' ? 'items-start' : 'items-end'}`}>
+    // Its side gap lines up with the end toggles' backgrounds: 8px from the pane edge
+    // (the bar's 12px padding less 4px), 4px below 400px wide.
+    <div className={`pointer-events-none absolute inset-0 z-20 flex flex-col px-2 py-2 max-[400px]:px-1 ${side === 'left' ? 'items-start' : 'items-end'}`}>
     <section
       ref={box}
       aria-label={label}
-      className="floating-panel pointer-events-auto sticky flex max-h-full w-72 max-w-full flex-col rounded-popup border border-neutral-200 bg-white shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
+      className="floating-panel pointer-events-auto sticky flex max-h-full w-72 max-w-full flex-col max-[400px]:w-full rounded-popup border border-neutral-200 bg-white shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
     >
       {/* Points up at the panel's toggle in the note bar. */}
       <span
@@ -97,8 +100,8 @@ export function FloatingPanel({
         aria-hidden
         className="absolute -top-1.5 size-3 rotate-45 border-t border-l border-neutral-200 bg-white dark:border-neutral-700 dark:bg-neutral-900"
       />
-      <h2 className="shrink-0 px-4 pt-3 text-xs font-medium tracking-wide text-neutral-500 uppercase">{label}</h2>
-      <div className="min-h-0 overflow-y-auto px-4 pt-2 pb-3">{children}</div>
+      <h2 className="shrink-0 px-4 pt-3 max-[400px]:px-3 text-xs font-medium tracking-wide text-neutral-500 uppercase">{label}</h2>
+      <div className="min-h-0 overflow-y-auto px-4 pt-2 pb-3 max-[400px]:px-3">{children}</div>
     </section>
     </div>
   )

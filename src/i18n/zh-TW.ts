@@ -139,6 +139,8 @@ const zhTW: Record<string, string> = {
   "New folder": "新資料夾",
   "Unpin": "取消釘選",
   "Pin": "釘選",
+  "Edit": "編輯",
+  "More": "更多",
   "Move to…": "移動到…",
   "Move “{name}” to": "將「{name}」移動到",
   "Folders": "資料夾",

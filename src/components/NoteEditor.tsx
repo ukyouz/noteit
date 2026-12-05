@@ -20,6 +20,7 @@ import { registerEditor, tagOfItem, useApp } from '../state'
 import type { LoadedNote } from '../storage/types'
 import { Backlinks } from './Backlinks'
 import { FloatingPanel } from './FloatingPanel'
+import { closeNoteMenu, NoteMenuItems, useNoteMenu } from './noteMenu'
 import { Toc } from './Toc'
 import { AttachmentImage, Attachments } from './attachments'
 import { ImageUpload } from './imageUpload'
@@ -120,6 +121,8 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
   const panelFloating = useSettings((s) => s.panelFloating)
   const closeToc = useCallback(() => useSettings.getState().setTocFloating(false), [])
   const closePanel = useCallback(() => useSettings.getState().setPanelFloating(false), [])
+  // The note bar's menu (below 400px wide), floating like the panels.
+  const menuOpen = useNoteMenu((s) => s.open)
   const panelWidth = useSettings((s) => (isTagNote ? s.tagPanelWidth : s.panelWidth))
   /** The find bar: closed, find only, or opened for replacing. */
   const [find, setFind] = useState<null | { mode: 'find' | 'replace'; at: number }>(null)
@@ -479,6 +482,11 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
             <TagBar noteId={note.id} front={front} editing={editing} onChange={onFrontChange} side />
           )}
           <NoteInfo noteId={note.id} words={words} />
+        </FloatingPanel>
+      )}
+      {menuOpen && (
+        <FloatingPanel name="menu" label={t('Actions')} side="right" editing={editing} onClose={closeNoteMenu}>
+          <NoteMenuItems noteId={note.id} />
         </FloatingPanel>
       )}
       {/* A darker ground behind the note (also seen when scrolling past its ends), which sits on it like a sheet of paper. */}

@@ -23,7 +23,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
-import { atBarEnd, atBarStart, barPadding, iconButton } from './barStyles'
+import { barPadding, closeButton, iconButton } from './barStyles'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { Account } from '../account'
 import { cloudSources, isCloud, isDemoMode, providers } from '../cloud'
@@ -74,22 +74,24 @@ function SmallScreenBackdrop({ onClose }: { onClose: () => void }) {
 function SmallScreenHeader({ title, onClose, className = '' }: { title: string; onClose: () => void; className?: string }) {
   const t = useT()
   return (
-    <div className={`flex items-center justify-between border-b border-neutral-200 px-3 py-2 min-[400px]:hidden dark:border-neutral-800 ${className}`}>
+    <div className={`flex items-center justify-between border-b border-neutral-200 px-3 py-1 min-[400px]:hidden dark:border-neutral-800 ${className}`}>
       <h2 className="text-sm font-semibold">{title}</h2>
       <button
         type="button"
         onClick={onClose}
         aria-label={t('Close')}
-        className="rounded-md p-1 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+        // A 32px target, pulled 8px into the padding: its icon sits 12px from the top and
+        // right, in line with the rows' right edge, as the title with their left.
+        className={`-mr-2 ${closeButton}`}
       >
-        <X size={17} />
+        <X size={16} />
       </button>
     </div>
   )
 }
 
 const popup =
-  'absolute right-0 z-20 rounded-popup border border-neutral-200 bg-white p-1 text-sm shadow-lg dark:border-neutral-800 dark:bg-neutral-900'
+  'navbar-popup absolute right-0 z-20 rounded-popup border border-neutral-200 bg-white p-1 text-sm shadow-lg dark:border-neutral-800 dark:bg-neutral-900'
 
 type Sync = 'saved' | 'unsaved' | 'saving' | 'offline' | 'error'
 
@@ -140,7 +142,7 @@ function SyncStatus() {
       role="status"
       aria-live="polite"
     >
-      <Icon size={15} />
+      <Icon size={17} />
       <span className="hidden sm:inline">{t(label)}</span>
     </span>
   )
@@ -216,7 +218,8 @@ function SettingsMenu() {
   return (
     // Pulled right like the sidebar toggle is pulled left, so the gear sits as far
     // from the bar's right edge as the menu icon from its left.
-    <div className={`relative ${atBarEnd}`} ref={ref}>
+    // 1px further out than atBarEnd: an optical nudge.
+    <div className={`relative -mr-1.25 max-[400px]:-mr-2.25`} ref={ref}>
       <button
         type="button"
         onClick={() => setOpen(!open)}
@@ -710,17 +713,20 @@ export function TopBar({ minimal = false }: { minimal?: boolean }) {
   return (
     <NavAtBottom.Provider value={atBottom}>
     <header
-      className={`relative flex h-(--nav-h) shrink-0 items-center gap-3 border-neutral-200 bg-white ${barPadding} dark:border-neutral-800 dark:bg-neutral-950 ${atBottom ? 'border-t' : 'border-b'}`}
+      // Lightly tinted with the primary colour (teal), its edge and greys inside too (index.css).
+      className={`app-navbar relative flex h-(--nav-h) shrink-0 items-center gap-3 border-(--navbar-edge) bg-(--navbar-bg) ${barPadding} ${atBottom ? 'border-t' : 'border-b'}`}
     >
       {!minimal && (
         <button
           type="button"
           // A 32px target like the note bar's buttons; pulled left so the icon stays where it was.
-          className={`${atBarStart} ${iconButton} text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800`}
+          // 2px further out than atBarStart: an optical nudge, so its panel icon lines up by eye
+          // with the sidebar's (smaller) workspace icon below.
+          className={`-ml-1.5 max-[400px]:-ml-2.5 ${iconButton} text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800`}
           onClick={toggleSidebar}
           aria-label={t('Toggle sidebar')}
         >
-          <PanelLeft size={18} />
+          <PanelLeft size={17} />
         </button>
       )}
       {/* The brand, in the accent color (teal), like the tab icon. Beside the sidebar

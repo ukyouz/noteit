@@ -5,6 +5,7 @@ import { allNotes, searchNoteText, useApp, type NoteEntry, type TextHit } from '
 import { displayName, matchNames, recentNotes } from './noteMatch'
 import { useT } from '../i18n'
 import { menuSide, useNavAtBottom } from './navPlacement'
+import { closeButton } from './barStyles'
 
 type TextSearchState =
   | { status: 'loading'; query: string }
@@ -182,7 +183,7 @@ export function SearchBox() {
       // On small screens the open box covers the whole navbar, so it has room to type.
       className={`relative z-30 -ml-1 max-w-md flex-1 ${
         expanded
-          ? 'max-md:absolute max-md:inset-0 max-md:ml-0 max-md:flex max-md:max-w-none max-md:items-center max-md:gap-2 max-md:bg-white max-md:px-3 max-md:dark:bg-neutral-950'
+          ? 'max-md:absolute max-md:inset-0 max-md:ml-0 max-md:flex max-md:max-w-none max-md:items-center max-md:gap-2 max-md:bg-(--navbar-bg) max-md:px-3'
           : ''
       }`}
     >
@@ -191,15 +192,16 @@ export function SearchBox() {
       <div className="relative min-w-0 flex-1">
         <label
           title={expanded ? undefined : `${t('Search notes')} (${modLabel}P)`}
-          className={`flex items-center gap-2 overflow-hidden rounded-md px-2.5 py-1 text-sm transition-[width,background-color] duration-200 ease-out ${
+          className={`flex h-8 items-center gap-2 overflow-hidden rounded-md px-2 text-sm transition-[width,background-color] duration-200 ease-out ${
             expanded
               ? `w-full bg-neutral-100 dark:bg-neutral-900 ${showList ? (atBottom ? 'max-md:rounded-t-none' : 'max-md:rounded-b-none') : ''}`
-              : 'w-[35px] cursor-pointer hover:bg-neutral-100 dark:hover:bg-neutral-900'
+              : 'w-8 cursor-pointer hover:bg-neutral-100 dark:hover:bg-neutral-800'
           }`}
         >
+          {/* 32px square when folded, its icon 17px: like the bar's other buttons. */}
           <Search
-            size={15}
-            className={`shrink-0 transition-colors ${expanded ? 'text-neutral-400' : 'text-neutral-600 dark:text-neutral-300'}`}
+            size={17}
+            className={`shrink-0 transition-colors ${expanded ? 'text-neutral-400' : 'text-neutral-500'}`}
           />
           <input
             ref={input}
@@ -244,7 +246,7 @@ export function SearchBox() {
             // Keep focus in the input while clicking options.
             onMouseDown={(e) => e.preventDefault()}
             // On small screens the list joins the input's edge, at the input's width.
-            className={`absolute left-0 z-20 ${menuSide(atBottom)} max-h-[min(28rem,70vh)] w-full min-w-72 overflow-y-auto rounded-popup border border-neutral-200 bg-white p-1 text-sm shadow-lg max-md:my-0 max-md:min-w-0 ${atBottom ? 'max-md:rounded-b-none' : 'max-md:rounded-t-none'} dark:border-neutral-800 dark:bg-neutral-900`}
+            className={`navbar-popup absolute left-0 z-20 ${menuSide(atBottom)} max-h-[min(28rem,70vh)] w-full min-w-72 overflow-y-auto rounded-popup border border-neutral-200 bg-white p-1 text-sm shadow-lg max-md:my-0 max-md:min-w-0 ${atBottom ? 'max-md:rounded-b-none' : 'max-md:rounded-t-none'} dark:border-neutral-800 dark:bg-neutral-900`}
           >
             {textSearch ? (
               <>
@@ -339,8 +341,9 @@ export function SearchBox() {
             input.current?.blur()
           }}
           aria-label={t('Close search')}
-          className="shrink-0 rounded-md p-1 text-neutral-500 hover:bg-neutral-100 md:hidden dark:hover:bg-neutral-800"
+          className={`${closeButton} md:hidden`}
         >
+          {/* 17px, like the navbar's other icons. */}
           <X size={17} />
         </button>
       )}

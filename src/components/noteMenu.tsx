@@ -1,0 +1,60 @@
+import { FileCode, History as HistoryIcon, Pencil, TextCursorInput, type LucideIcon } from 'lucide-react'
+import { create } from 'zustand'
+import { useHistory } from '../history'
+import { useSettings } from '../settings'
+import { useApp } from '../state'
+import { useT } from '../i18n'
+
+/**
+ * Below 400px wide, the note bar's less used actions (Edit, History, Rename; Edit
+ * plaintext while editing) fold into a menu, shown as a floating panel like the
+ * note info. Save and Cancel stay in the bar.
+ */
+export const useNoteMenu = create<{ open: boolean }>(() => ({ open: false }))
+export const closeNoteMenu = () => useNoteMenu.setState({ open: false })
+
+/** Counts Rename picks in the note menu; the note's title opens its rename popup on each. */
+export const useRenameRequest = create<{ n: number }>(() => ({ n: 0 }))
+
+/** The menu's items, for inside its floating panel. */
+export function NoteMenuItems({ noteId }: { noteId: string }) {
+  const t = useT()
+  const editing = useApp((s) => s.editing)
+  const noteLoading = useApp((s) => s.noteLoading)
+  const noteReadOnly = useApp((s) => s.noteReadOnly)
+  const rawMode = useApp((s) => s.rawMode)
+  const historySupported = useApp((s) => !!s.store.listRevisions)
+  const headerRawSwitch = useSettings((s) => s.editorStyle === 'blocks')
+
+  const items: { label: string; icon: LucideIcon; run: () => void; disabled?: boolean; pressed?: boolean; separated?: boolean }[] = []
+  if (!editing) {
+    items.push({ label: t('Edit'), icon: Pencil, run: () => useApp.getState().setEditing(true), disabled: noteLoading || noteReadOnly })
+    if (historySupported) items.push({ label: t('History'), icon: HistoryIcon, run: () => void useHistory.getState().open(noteId) })
+  } else if (headerRawSwitch) {
+    items.push({ label: t('Edit plaintext'), icon: FileCode, run: () => useApp.getState().setRawMode(!rawMode), pressed: rawMode })
+  }
+  items.push({ label: t('Rename note'), icon: TextCursorInput, separated: items.length > 0, run: () => useRenameRequest.setState((s) => ({ n: s.n + 1 })) })
+
+  return (
+    <div role="menu" className="-mx-1.5 text-sm">
+      {items.map((item) => [
+        item.separated && <div key={`${item.label}-separator`} role="separator" className="my-1 border-t border-neutral-200 dark:border-neutral-700" />,
+        <button
+          key={item.label}
+          type="button"
+          role={item.pressed === undefined ? 'menuitem' : 'menuitemcheckbox'}
+          aria-checked={item.pressed}
+          disabled={item.disabled}
+          onClick={() => {
+            closeNoteMenu()
+            item.run()
+          }}
+          className={`flex w-full items-center gap-2.5 rounded-md px-1.5 py-1.5 text-left hover:bg-neutral-100 disabled:opacity-40 dark:hover:bg-neutral-800 ${item.pressed ? 'text-teal-700 dark:text-teal-400' : 'text-neutral-700 dark:text-neutral-300'}`}
+        >
+          <item.icon size={15} className="shrink-0" />
+          {item.label}
+        </button>,
+      ])}
+    </div>
+  )
+}

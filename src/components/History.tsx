@@ -6,6 +6,7 @@ import { useSettings } from '../settings'
 import { useApp } from '../state'
 import { formatTime as format } from '../formatTime'
 import { useT } from '../i18n'
+import { iconButton } from './barStyles'
 
 const barButton =
   'flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-sm text-amber-900 hover:bg-amber-100 disabled:opacity-40 disabled:hover:bg-transparent dark:text-amber-200 dark:hover:bg-amber-900/50'
@@ -105,7 +106,7 @@ export function RevisionBar() {
         {restoring ? <Loader2 size={15} className="animate-spin" /> : <RotateCcw size={15} />}
         <span className="hidden @3xl:inline">{t('Restore')}</span>
       </button>
-      <button type="button" className={barButton} onClick={close} title={t('Close history (Esc)')} aria-label={t('Close history')}>
+      <button type="button" className={`${iconButton} text-amber-900 hover:bg-amber-100 dark:text-amber-200 dark:hover:bg-amber-900/50`} onClick={close} title={t('Close history (Esc)')} aria-label={t('Close history')}>
         <X size={16} />
       </button>
     </div>

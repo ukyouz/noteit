@@ -139,6 +139,8 @@ const ja: Record<string, string> = {
   "New folder": "新規フォルダ",
   "Unpin": "固定を解除",
   "Pin": "固定",
+  "Edit": "編集",
+  "More": "その他",
   "Move to…": "移動…",
   "Move “{name}” to": "「{name}」の移動先",
   "Folders": "フォルダ",
