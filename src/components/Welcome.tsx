@@ -1,5 +1,5 @@
-import { FolderOpen, FolderPlus, HardDrive, Loader2 } from 'lucide-react'
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { Download, FolderOpen, FolderPlus, HardDrive, Loader2 } from 'lucide-react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { cloudSources, isCloud, isDemoMode, lastCloud, providers } from '../backends/cloud'
 import { ServiceIcon } from './ServiceIcons'
 import { supportsLocalFolders } from '../backends/local/localFolder'
@@ -79,6 +79,49 @@ export function LocalFolderLink() {
   )
 }
 
+interface InstallPromptEvent extends Event {
+  prompt: () => Promise<void>
+}
+
+/** Offers to install the app as a PWA (works fully offline); disabled with a browser tip where install isn't offered, hidden once installed. */
+export function InstallAppButton() {
+  const [evt, setEvt] = useState<InstallPromptEvent | null>(null)
+  const [installed, setInstalled] = useState(() => window.matchMedia('(display-mode: standalone)').matches)
+  const t = useT()
+  useEffect(() => {
+    const onPrompt = (e: Event) => {
+      e.preventDefault()
+      setEvt(e as InstallPromptEvent)
+    }
+    const onInstalled = () => {
+      setEvt(null)
+      setInstalled(true)
+    }
+    window.addEventListener('beforeinstallprompt', onPrompt)
+    window.addEventListener('appinstalled', onInstalled)
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onPrompt)
+      window.removeEventListener('appinstalled', onInstalled)
+    }
+  }, [])
+  if (installed) return null
+  return (
+    <div className="mt-2 flex w-full max-w-md flex-col items-center gap-1 border-t border-neutral-200 pt-4 dark:border-neutral-800">
+      <p className="text-sm text-neutral-500">{t('Or run completely locally')}</p>
+      <button
+        type="button"
+        disabled={!evt}
+        className={`${link} flex items-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:no-underline`}
+        title={t('Install noteit as an app to use it fully offline on this device.')}
+        onClick={() => void evt?.prompt()}
+      >
+        <Download size={15} /> {t('Install as an app')}
+      </button>
+      {!evt && <p className="max-w-xs text-xs text-neutral-500">{t('Not supported by this browser. Chrome or Edge is recommended.')}</p>}
+    </div>
+  )
+}
+
 export function ReconnectScreen() {
   const name = useApp((s) => s.reconnectName)
   const reopen = useApp((s) => s.reopenLocalFolder)
@@ -137,6 +180,7 @@ export function SignInScreen() {
         ))}
       </div>
       <LocalFolderLink />
+      <InstallAppButton />
     </Screen>
   )
 }
