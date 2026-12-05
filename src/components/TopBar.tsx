@@ -701,11 +701,11 @@ export function TopBar({ minimal = false }: { minimal?: boolean }) {
         <button
           type="button"
           // A 32px target like the note bar's buttons; pulled left so the icon stays where it was.
-          className={`${atBarStart} ${iconButton} hover:bg-neutral-100 dark:hover:bg-neutral-800`}
+          className={`${atBarStart} ${iconButton} text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800`}
           onClick={toggleSidebar}
           aria-label={t('Toggle sidebar')}
         >
-          <PanelLeft size={18} className="text-neutral-600 dark:text-neutral-300" />
+          <PanelLeft size={18} />
         </button>
       )}
       {/* The brand, in the accent color (teal), like the tab icon. Beside the sidebar
