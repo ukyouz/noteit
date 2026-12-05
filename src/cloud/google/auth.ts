@@ -1,5 +1,5 @@
 import { googleConfig, loadScript } from './config'
-import { t } from '../i18n'
+import { t } from '../../i18n'
 
 // Browser-only OAuth with Google Identity Services (token model). Tokens last
 // about an hour and come without a refresh token, so they are renewed by asking

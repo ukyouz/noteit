@@ -1,5 +1,5 @@
 import type { Account } from '../account'
-import { t } from '../i18n'
+import { t } from '../../i18n'
 
 /** Who the current token belongs to. Drive's about endpoint works with any Drive scope. */
 export async function fetchAccount(token: string): Promise<Account> {

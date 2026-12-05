@@ -1,4 +1,4 @@
-import type { CloudSource } from '../cloud'
+import type { CloudSource } from '../cloud/cloud'
 
 // The services' own logos, for sign-in buttons and menus.
 

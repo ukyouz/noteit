@@ -1,6 +1,6 @@
 import { Folder, Loader2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { isCloud, providers } from '../cloud'
+import { isCloud, providers } from '../cloud/cloud'
 import type { DriveItem } from '../storage/types'
 import { useSettings } from '../settings'
 import { useApp } from '../state'

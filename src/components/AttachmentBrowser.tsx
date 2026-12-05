@@ -7,7 +7,7 @@ import { useT } from '../i18n'
 import { useSettings } from '../settings'
 import { formatTime } from '../utils/formatTime'
 import { Modal, modalButton, modalDangerButton, modalDangerIconButton, modalIconButton, modalPrimaryButton } from './Modal'
-import { isCloud, providers } from '../cloud'
+import { isCloud, providers } from '../cloud/cloud'
 import { useApp } from '../state'
 
 /*

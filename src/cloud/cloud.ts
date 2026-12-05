@@ -4,9 +4,9 @@ import { hasDropbox } from './dropbox/config'
 import { fetchAccount as fetchGoogleAccount } from './google/account'
 import * as google from './google/auth'
 import { hasGoogle } from './google/config'
-import { createDropboxStore } from './storage/dropboxStore'
-import { createDriveStore } from './storage/driveStore'
-import type { NoteStore } from './storage/types'
+import { createDropboxStore } from '../storage/dropboxStore'
+import { createDriveStore } from '../storage/driveStore'
+import type { NoteStore } from '../storage/types'
 
 // The cloud services a workspace can live in, behind one shape.
 

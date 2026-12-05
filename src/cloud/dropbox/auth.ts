@@ -1,6 +1,6 @@
 import type { Account } from '../account'
 import { dropboxConfig } from './config'
-import { t } from '../i18n'
+import { t } from '../../i18n'
 
 // Browser-only OAuth 2 with PKCE: no client secret. Sign-in leaves the page for
 // Dropbox and comes back with ?code=…, which finishSignIn() exchanges. The
