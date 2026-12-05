@@ -5,7 +5,7 @@ import { attachmentUrl, deleteAttachments, listAttachments, openAttachment, rena
 import { insertAttachments, pickFiles, useAttachmentBrowser as useBrowser } from './attachments'
 import { useT } from '../i18n'
 import { useSettings } from '../settings'
-import { formatTime } from '../formatTime'
+import { formatTime } from '../utils/formatTime'
 import { Modal, modalButton, modalDangerButton, modalDangerIconButton, modalIconButton, modalPrimaryButton } from './Modal'
 import { isCloud, providers } from '../cloud'
 import { useApp } from '../state'

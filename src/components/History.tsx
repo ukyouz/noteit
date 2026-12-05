@@ -4,7 +4,7 @@ import { useHistory } from '../history'
 import { foldUnchanged, lineDiff, sideBySide, type DiffLine } from '../lineDiff'
 import { useSettings } from '../settings'
 import { useApp } from '../state'
-import { formatTime as format } from '../formatTime'
+import { formatTime as format } from '../utils/formatTime'
 import { useT } from '../i18n'
 import { iconButton } from './barStyles'
 

@@ -1,6 +1,6 @@
 import { FileText, Loader2, Search, TextSearch, X } from 'lucide-react'
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { isModKey, modLabel } from '../shortcuts'
+import { isModKey, modLabel } from '../utils/shortcuts'
 import { allNotes, searchNoteText, useApp, type NoteEntry, type TextHit } from '../state'
 import { displayName, matchNames, matchRuns, recentNotes } from './noteMatch'
 import { useT } from '../i18n'

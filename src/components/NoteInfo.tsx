@@ -1,6 +1,6 @@
 import { ChevronRight } from 'lucide-react'
 import { useApp } from '../state'
-import { formatTime as format } from '../formatTime'
+import { formatTime as format } from '../utils/formatTime'
 import { useSettings } from '../settings'
 import { useT } from '../i18n'
 

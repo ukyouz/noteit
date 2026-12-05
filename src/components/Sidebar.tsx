@@ -27,7 +27,7 @@ import { loadFolderOnce, TAGS_DIR, TEMP_PREFIX, useApp } from '../state'
 import type { DriveItem } from '../storage/types'
 import { t, useT } from '../i18n'
 import { Modal, modalButton, modalPrimaryButton } from './Modal'
-import { useWide } from '../useWide'
+import { useWide } from '../utils/useWide'
 
 /** Very small screens, where the name form is a prompt instead of a row in the tree. */
 const TINY = '(max-width: 399.98px)'

@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { formatTime as format } from './formatTime'
+import { formatTime as format } from './utils/formatTime'
 import { useApp } from './state'
 import { t } from './i18n'
 import type { Revision } from './storage/types'
