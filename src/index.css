@@ -484,6 +484,11 @@ body {
   margin-block: 0.75em;
 }
 
+/* Nested lists: no margin at all, so they sit flush under their item. */
+.ProseMirror li :is(ul, ol) {
+  margin-block: 0;
+}
+
 /* Code blocks and tables: same spacing as paragraphs instead of prose's larger default. */
 .ProseMirror pre,
 .ProseMirror table {
