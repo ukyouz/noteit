@@ -47,7 +47,7 @@ export function NoteSuggestMenu() {
           className={`flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left ${i === active ? 'bg-neutral-100 dark:bg-neutral-800' : ''}`}
         >
           <FileSymlink size={16} className="mt-0.5 shrink-0 text-neutral-400" />
-          <NoteLabel entry={entry} />
+          <NoteLabel entry={entry} query={query} />
         </button>
       ))}
     </div>

@@ -24,3 +24,20 @@ export function recentNotes(notes: NoteEntry[]): NoteEntry[] {
   const time = (e: NoteEntry) => (e.item.modifiedTime ? Date.parse(e.item.modifiedTime) : 0)
   return [...notes].sort((a, b) => time(b) - time(a)).slice(0, MAX_NAME_MATCHES)
 }
+
+/** Splits text into runs, flagging the runs that match any word of the query (case-insensitive). */
+export function matchRuns(text: string, query: string): { text: string; hit: boolean }[] {
+  const lower = text.toLowerCase()
+  const hit = new Array<boolean>(text.length).fill(false)
+  for (const w of query.trim().toLowerCase().split(/\s+/)) {
+    if (!w) continue
+    for (let i = lower.indexOf(w); i !== -1; i = lower.indexOf(w, i + 1)) hit.fill(true, i, i + w.length)
+  }
+  const runs: { text: string; hit: boolean }[] = []
+  for (let i = 0; i < text.length; i++) {
+    const last = runs[runs.length - 1]
+    if (last && last.hit === hit[i]) last.text += text[i]
+    else runs.push({ text: text[i], hit: hit[i] })
+  }
+  return runs
+}

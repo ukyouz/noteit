@@ -1,8 +1,8 @@
 import { FileText, Loader2, Search, TextSearch, X } from 'lucide-react'
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { isModKey, modLabel } from '../shortcuts'
 import { allNotes, searchNoteText, useApp, type NoteEntry, type TextHit } from '../state'
-import { displayName, matchNames, recentNotes } from './noteMatch'
+import { displayName, matchNames, matchRuns, recentNotes } from './noteMatch'
 import { useT } from '../i18n'
 import { menuSide, useNavAtBottom } from './navPlacement'
 import { iconButton } from './barStyles'
@@ -15,12 +15,34 @@ type TextSearchState =
 const optionClass = (active: boolean) =>
   `flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left ${active ? 'bg-neutral-100 dark:bg-neutral-800' : ''}`
 
-export function NoteLabel({ entry }: { entry: NoteEntry }) {
+/** Text with the characters matching the query highlighted in pink. */
+function Highlighted({ text, query }: { text: string; query?: string }) {
+  if (!query?.trim()) return <>{text}</>
   return (
-    <span className="min-w-0">
-      <span className="block truncate">{displayName(entry.item.name)}</span>
+    <>
+      {matchRuns(text, query).map((run, i) =>
+        run.hit ? (
+          <span key={i} className="font-semibold text-pink-600 dark:text-pink-400">
+            {run.text}
+          </span>
+        ) : (
+          <Fragment key={i}>{run.text}</Fragment>
+        ),
+      )}
+    </>
+  )
+}
+
+export function NoteLabel({ entry, query }: { entry: NoteEntry; query?: string }) {
+  return (
+    <span className="flex min-w-0 items-baseline gap-2">
+      <span className="min-w-0 truncate">
+        <Highlighted text={displayName(entry.item.name)} query={query} />
+      </span>
       {entry.path.length > 0 && (
-        <span className="block truncate text-xs text-neutral-500">{entry.path.join(' / ')}</span>
+        <span className="min-w-0 flex-1 truncate text-xs text-neutral-500">
+          <Highlighted text={entry.path.join(' / ')} query={query} />
+        </span>
       )}
     </span>
   )
@@ -339,7 +361,7 @@ export function SearchBox() {
                 {nameMatches.map((entry, i) => (
                   <div key={entry.item.id} {...optionProps(i)}>
                     <FileText size={15} className="mt-0.5 shrink-0" />
-                    <NoteLabel entry={entry} />
+                    <NoteLabel entry={entry} query={query} />
                   </div>
                 ))}
                 {nameMatches.length === 0 &&
@@ -360,7 +382,18 @@ export function SearchBox() {
                     <div {...optionProps(nameMatches.length)}>
                       <TextSearch size={15} className="mt-0.5 shrink-0" />
                       <span className="min-w-0 truncate">
-                        Search note contents for “<span className="font-medium">{query}</span>”
+                        {t('Search note contents for “{query}”')
+                          .split('{query}')
+                          .map((part, i) =>
+                            i ? (
+                              <Fragment key={i}>
+                                <span className="font-medium">{query}</span>
+                                {part}
+                              </Fragment>
+                            ) : (
+                              part
+                            ),
+                          )}
                       </span>
                     </div>
                   </>
