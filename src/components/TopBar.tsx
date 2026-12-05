@@ -146,6 +146,10 @@ function SyncStatus() {
   )
 }
 
+/** One option of the settings menu's segmented controls (color theme, navigation bar, editor style). */
+const segment = (on: boolean) =>
+  `flex items-center justify-center gap-1.5 rounded px-1 py-1 text-[11px] ${on ? 'bg-white text-neutral-900 shadow-sm dark:bg-neutral-950 dark:text-white' : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'}`
+
 const themes: { value: Theme; label: string; icon: LucideIcon }[] = [
   { value: 'system', label: 'System', icon: Monitor },
   { value: 'light', label: 'Light', icon: Sun },
@@ -234,7 +238,7 @@ function SettingsMenu() {
           <div className="max-h-[calc(100dvh-4.5rem)] overflow-y-auto rounded-lg p-3 max-[24rem]:max-h-[calc(100dvh-1.5rem)]">
           <SmallScreenHeader title={t('Settings')} onClose={() => setOpen(false)} className="-mx-3 -mt-3 mb-3" />
           <p className="mb-2 text-xs font-semibold text-neutral-500">{t('Interface')}</p>
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex min-h-8 items-center justify-between gap-3">
             <label htmlFor="ui-lang" className="text-sm font-medium">{t('Language')}</label>
             <select
               id="ui-lang"
@@ -247,7 +251,7 @@ function SettingsMenu() {
               ))}
             </select>
           </div>
-          <div className="mt-3 flex items-center justify-between gap-3">
+          <div className="mt-3 flex min-h-8 items-center justify-between gap-3">
             <p id="theme-label" className="text-sm font-medium">
               {t('Color theme')}
             </p>
@@ -263,7 +267,7 @@ function SettingsMenu() {
                   role="radio"
                   aria-checked={theme === value}
                   onClick={() => setTheme(value)}
-                  className={`flex items-center justify-center gap-1.5 rounded px-1 py-1 text-[11px] ${theme === value ? 'bg-white text-neutral-900 shadow-sm dark:bg-neutral-950 dark:text-white' : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'}`}
+                  className={segment(theme === value)}
                 >
                   <Icon size={16} />
                   {t(label)}
@@ -271,7 +275,7 @@ function SettingsMenu() {
               ))}
             </div>
           </div>
-          <div className="mt-3 flex items-center justify-between gap-3">
+          <div className="mt-3 flex min-h-8 items-center justify-between gap-3">
             <p id="nav-position-label" className="text-sm font-medium">
               {t('Navigation bar')}
             </p>
@@ -287,7 +291,7 @@ function SettingsMenu() {
                   role="radio"
                   aria-checked={navPosition === value}
                   onClick={() => setNavPosition(value)}
-                  className={`flex items-center justify-center gap-1 rounded px-1 py-1 text-[11px] ${navPosition === value ? 'bg-white text-neutral-900 shadow-sm dark:bg-neutral-950 dark:text-white' : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'}`}
+                  className={segment(navPosition === value)}
                 >
                   <Icon size={16} />
                   {t(label)}
@@ -297,7 +301,7 @@ function SettingsMenu() {
           </div>
           <div className="-mx-3 my-3 border-t border-neutral-200 dark:border-neutral-800" />
           <p className="mb-2 text-xs font-semibold text-neutral-500">{t('Notes')}</p>
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex min-h-8 items-center justify-between gap-3">
             <p id="editor-style-label" className="text-sm font-medium">
               {t('Editor style')}
             </p>
@@ -314,7 +318,7 @@ function SettingsMenu() {
                   role="radio"
                   aria-checked={editorStyle === value}
                   onClick={() => setEditorStyle(value)}
-                  className={`flex items-center justify-center gap-1.5 rounded px-1 py-1 text-[11px] ${editorStyle === value ? 'bg-white text-neutral-900 shadow-sm dark:bg-neutral-950 dark:text-white' : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'}`}
+                  className={segment(editorStyle === value)}
                 >
                   <Icon size={16} />
                   {t(label)}
@@ -322,11 +326,11 @@ function SettingsMenu() {
               ))}
             </div>
           </div>
-          <p id="editor-style-desc" className="mt-1.5 text-xs text-neutral-500">
+          <p id="editor-style-desc" className="mt-0.5 text-xs text-neutral-500">
             {t(editorStyles.find((s) => s.value === editorStyle)?.desc ?? '')}
           </p>
           <div className="mt-3">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex min-h-8 items-center justify-between gap-3">
               <label htmlFor="toc-depth" className="text-sm font-medium">{t('Contents depth')}</label>
               <select
                 id="toc-depth"
@@ -370,7 +374,7 @@ function SettingsMenu() {
           />
           {/* The label and its menu on one line, the description below at full width. */}
           <div className="mt-3">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex min-h-8 items-center justify-between gap-3">
               <label htmlFor="trash-days" className="text-sm font-medium">{t('Keep deleted notes')}</label>
               <select
                 id="trash-days"
@@ -467,7 +471,7 @@ function SettingSwitch(props: { id: string; label: string; desc: string; on: boo
   return (
     // The label and its switch on one line, the description below at full width.
     <div className="mt-3">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex min-h-8 items-center justify-between gap-3">
         <p id={`${id}-label`} className="text-sm font-medium">{label}</p>
         <button
           type="button"
