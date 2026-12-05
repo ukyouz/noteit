@@ -273,7 +273,7 @@ export function SearchBox() {
                 {textSearch.status === 'done' &&
                   textSearch.hits.map((hit, i) => (
                     <div key={hit.item.id} {...optionProps(i)}>
-                      <FileText size={15} className="mt-0.5 shrink-0 text-neutral-400" />
+                      <FileText size={15} className="mt-0.5 shrink-0" />
                       <span className="min-w-0">
                         <span className="flex items-baseline gap-2">
                           <span className="truncate">{displayName(hit.item.name)}</span>
@@ -297,7 +297,7 @@ export function SearchBox() {
                 {!query && <div className="px-2 py-1 text-xs text-neutral-500">{t('Recent notes')}</div>}
                 {nameMatches.map((entry, i) => (
                   <div key={entry.item.id} {...optionProps(i)}>
-                    <FileText size={15} className="mt-0.5 shrink-0 text-neutral-400" />
+                    <FileText size={15} className="mt-0.5 shrink-0" />
                     <NoteLabel entry={entry} />
                   </div>
                 ))}
@@ -317,7 +317,7 @@ export function SearchBox() {
                   <>
                     <div className="my-1 border-t border-neutral-200 dark:border-neutral-800" />
                     <div {...optionProps(nameMatches.length)}>
-                      <TextSearch size={15} className="mt-0.5 shrink-0 text-neutral-400" />
+                      <TextSearch size={15} className="mt-0.5 shrink-0" />
                       <span className="min-w-0 truncate">
                         Search note contents for “<span className="font-medium">{query}</span>”
                       </span>
