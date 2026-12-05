@@ -127,6 +127,19 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
   const frontRef = useRef(front)
   const isTagNote = useApp((s) => tagOfItem(note.id, s) !== null)
   const side = useWide()
+  // Side by side needs room for two halves: narrower than this (the middle column, not the
+  // window), they stack as tabs, one at a time.
+  const centre = useRef<HTMLDivElement>(null)
+  const [splitWide, setSplitWide] = useState(true)
+  useLayoutEffect(() => {
+    const el = centre.current
+    if (!el) return
+    const measure = () => setSplitWide(el.clientWidth >= 768)
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [split])
   const panelOpen = useSettings((s) => s.panelOpen)
   const tocOpen = useSettings((s) => s.tocOpen)
   const tocFloating = useSettings((s) => s.tocFloating)
@@ -484,7 +497,8 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
   // Show a half (below md) and put the cursor in it, once it's no longer hidden.
   const showPane = (p: 'preview' | 'text') => {
     setPane(p)
-    requestAnimationFrame(() => (p === 'text' ? textBox.current?.focus() : editor?.commands.focus()))
+    // No scrolling to the cursor: a tab click shouldn't throw the page to the end of the note.
+    requestAnimationFrame(() => (p === 'text' ? textBox.current?.focus({ preventScroll: true }) : editor?.commands.focus(null, { scrollIntoView: false })))
   }
 
   const focusFromBlank = (e: MouseEvent) => {
@@ -566,22 +580,13 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
         </FloatingPanel>
       )}
       {/* A darker ground behind the note (also seen when scrolling past its ends), which sits on it like a sheet of paper. */}
-      <div className={`note-scroller min-h-0 flex-1 overflow-y-auto bg-neutral-50 dark:bg-neutral-950 ${editing ? 'cursor-text' : ''} ${split ? 'md:overflow-hidden' : ''}`} onMouseDown={raw ? undefined : focusFromBlank}>
+      <div data-split-wide={split && splitWide ? '' : undefined} className={`group/split note-scroller min-h-0 flex-1 overflow-y-auto bg-neutral-50 dark:bg-neutral-950 ${editing ? 'cursor-text' : ''} ${split ? 'data-split-wide:overflow-hidden' : ''}`} onMouseDown={raw ? undefined : focusFromBlank}>
         {/* Three columns, the note in the middle: the side columns share the free space
             equally, so the note keeps its place when a panel opens or closes, and only
             moves over when a panel needs more room than its half of the space. */}
-        <div className={`grid min-h-full ${split ? 'md:h-full md:grid-rows-[minmax(0,1fr)]' : ''} ${fullWidth ? 'grid-cols-[auto_minmax(0,1fr)_auto]' : split ? 'grid-cols-[1fr_minmax(0,96rem)_1fr]' : 'grid-cols-[1fr_minmax(0,48rem)_1fr]'}`}>
+        <div className={`grid min-h-full ${split ? 'group-data-split-wide/split:h-full group-data-split-wide/split:grid-rows-[minmax(0,1fr)]' : ''} ${barInGrid || fullWidth ? 'grid-cols-[auto_minmax(0,1fr)_auto]' : split ? 'grid-cols-[auto_minmax(0,1fr)_auto]' : 'grid-cols-[1fr_minmax(0,48rem)_1fr]'}`}>
         {/* Wide panes: the contents in a column left of the note, staying in view.
             Kept mounted while closed so it can slide shut (its width goes to 0). */}
-        {/* The toolbar spans the grid (whatever the note's width), up to the side panels. */}
-        {barInGrid && editor && (
-          <div
-            style={{ marginLeft: tocOpen ? tocWidth : 0, marginRight: panelOpen ? panelWidth : 0 }}
-            className="pointer-events-none sticky top-0 z-20 col-span-full row-[1/-1] flex self-start transition-[margin] duration-150 motion-reduce:transition-none [&>*]:pointer-events-auto [&>*]:flex-1"
-          >
-            <Toolbar editor={editor} />
-          </div>
-        )}
         {side && !textOnly && editor && (
           <aside
             aria-label={t('Contents')}
@@ -601,13 +606,15 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
             </div>
           </aside>
         )}
-        <div className={`col-start-2 row-start-1 flex min-w-0 flex-col ${barInGrid ? 'pt-(--toolbar-h)' : ''}`}>
+        <div ref={centre} className={`col-start-2 row-start-1 flex min-h-0 min-w-0 flex-col ${split && !fullWidth && !barInGrid ? 'w-full max-w-[96rem] justify-self-center' : ''}`}>
+        {/* The toolbar lives in the centre column, so it runs between the side panels and follows them as they open, close or resize. */}
+        {barInGrid && editor && <Toolbar editor={editor} className="sticky top-0 z-20" />}
         {/* Small screens: room on the left only for the block style's drag grip (20px, centred in it). */}
-        <div ref={content} className={`relative flex min-w-0 flex-1 flex-col bg-white shadow-sm dark:bg-neutral-900 ${
+        <div ref={content} className={`relative flex min-w-0 flex-1 flex-col bg-white shadow-sm dark:bg-neutral-900 ${barInGrid && !fullWidth ? `mx-auto w-full ${split ? 'max-w-[96rem]' : 'max-w-3xl'}` : ''} ${
           split
             ? // Side by side (md and up), each half scrolls on its own, the full height of the pane.
               // Below md, one half at a time, picked by the headers.
-              'md:grid md:h-full md:grid-cols-2 md:grid-rows-[auto_minmax(0,1fr)]'
+              `group-data-split-wide/split:grid ${barInGrid ? 'group-data-split-wide/split:min-h-0' : 'group-data-split-wide/split:h-full'} group-data-split-wide/split:grid-cols-2 group-data-split-wide/split:grid-rows-[auto_minmax(0,1fr)]`
             : `py-8 pr-4 max-[400px]:pr-3 md:pr-10 md:pl-14 ${editing && editorStyle === 'blocks' && !raw ? 'blocks-gutter pl-10' : 'pl-4 max-[400px]:pl-3'}`
         }`}>
           {/* The bars sit on the note's left edge, clear of the drag grip dots. */}
@@ -616,17 +623,17 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
           )}
           {split && (
             // Side by side, each half's header; below md they're tabs showing one half at a time.
-            <div role="tablist" aria-label={t('Side by side')} className="sticky top-0 z-10 flex shrink-0 items-end gap-0.5 border-b border-neutral-200 bg-neutral-50 px-2 pt-1 md:static md:col-span-2 md:grid md:grid-cols-2 md:gap-0 md:px-0 dark:border-neutral-800 dark:bg-neutral-950">
+            <div role="tablist" aria-label={t('Side by side')} className={`sticky ${barInGrid ? 'top-(--toolbar-h) tabs-under-toolbar' : 'top-0'} z-10 flex shrink-0 items-end gap-0.5 border-b border-neutral-200 bg-neutral-50 px-2 pt-1 group-data-split-wide/split:static group-data-split-wide/split:col-span-2 group-data-split-wide/split:grid group-data-split-wide/split:grid-cols-2 group-data-split-wide/split:gap-0 group-data-split-wide/split:px-0 dark:border-neutral-800 dark:bg-neutral-950`}>
               {(['preview', 'text'] as const).map((p) => (
                 // Wide, each tab sits over its own half, both showing as selected.
-                <div key={p} className="contents md:flex md:items-end md:px-2">
+                <div key={p} className="contents group-data-split-wide/split:flex group-data-split-wide/split:items-end group-data-split-wide/split:px-2">
                   <button
                     type="button"
                     role="tab"
                     aria-selected={pane === p}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => showPane(p)}
-                    className={`relative top-px flex-1 rounded-t-md border border-b-0 px-3 py-1 text-xs md:flex-none md:pointer-events-none md:border-neutral-200 md:bg-white md:text-neutral-800 dark:md:border-neutral-800 dark:md:bg-neutral-900 dark:md:text-neutral-200 ${
+                    className={`relative top-px flex-1 rounded-t-md border border-b-0 px-3 py-1 text-xs group-data-split-wide/split:flex-none group-data-split-wide/split:pointer-events-none group-data-split-wide/split:border-neutral-200 group-data-split-wide/split:bg-white group-data-split-wide/split:text-neutral-800 dark:group-data-split-wide/split:border-neutral-800 dark:group-data-split-wide/split:bg-neutral-900 dark:group-data-split-wide/split:text-neutral-200 ${
                       pane === p
                         ? 'border-neutral-200 bg-white text-neutral-800 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-200'
                         : 'border-transparent text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300'
@@ -650,7 +657,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
               onKeyDown={onRawKey}
               onFocus={() => useSplitFocus.setState({ preview: false })}
               style={{ fieldSizing: 'content' } as CSSProperties}
-              className={`block min-h-[60vh] w-full resize-none bg-transparent font-mono text-base leading-6 md:text-sm text-neutral-800 outline-none dark:text-neutral-200 ${split ? `order-2 px-4 pt-4 pb-6 max-[400px]:px-3 md:h-full md:min-h-0 md:overflow-y-auto md:pb-8 md:pr-10 md:pl-10 md:[field-sizing:fixed] ${pane === 'text' ? '' : 'max-md:hidden'}` : ''}`}
+              className={`block min-h-[60vh] w-full resize-none bg-transparent font-mono text-base leading-6 md:text-sm text-neutral-800 outline-none dark:text-neutral-200 ${split ? `order-2 px-4 pt-4 pb-6 max-[400px]:px-3 group-data-split-wide/split:h-full group-data-split-wide/split:min-h-0 group-data-split-wide/split:overflow-y-auto group-data-split-wide/split:pb-8 group-data-split-wide/split:pr-10 group-data-split-wide/split:pl-10 group-data-split-wide/split:[field-sizing:fixed] ${pane === 'text' ? '' : 'group-[:not([data-split-wide])]/split:hidden'}` : ''}`}
             />
           )}
           {/* In view mode, hide the empty paragraph Tiptap keeps at the end of the
@@ -662,7 +669,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
             aria-label={split ? t('Preview') : undefined}
             className={
               split
-                ? `order-1 min-w-0 pt-4 pb-6 pr-4 max-[400px]:pr-3 md:h-full md:overflow-y-auto md:border-r md:border-neutral-200 md:pb-8 md:pr-10 md:pl-14 dark:border-neutral-800 ${editing && editorStyle === 'blocks' ? 'blocks-gutter pl-10' : 'pl-4 max-[400px]:pl-3'} ${pane === 'preview' ? '' : 'max-md:hidden'} [&_.ProseMirror>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:hidden`
+                ? `order-1 min-w-0 pt-4 pb-6 pr-4 max-[400px]:pr-3 group-data-split-wide/split:h-full group-data-split-wide/split:overflow-y-auto group-data-split-wide/split:border-r group-data-split-wide/split:border-neutral-200 group-data-split-wide/split:pb-8 group-data-split-wide/split:pr-10 dark:border-neutral-800 ${editing && editorStyle === 'blocks' ? 'blocks-gutter pl-10 group-data-split-wide/split:pl-14' : 'pl-4 max-[400px]:pl-3 group-data-split-wide/split:pl-10'} ${pane === 'preview' ? '' : 'group-[:not([data-split-wide])]/split:hidden'} [&_.ProseMirror>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:hidden`
                 : editing
                   ? ''
                   : '[&_.ProseMirror>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:hidden'

@@ -86,6 +86,10 @@ html:has(.nav-top) #root {
 .nav-top .note-scroller .sticky.top-0 {
   top: var(--note-head);
 }
+/* The Preview/Plaintext tabs (stacked side by side) stick under the toolbar, which is in the note's column. */
+.nav-top .note-scroller .tabs-under-toolbar {
+  top: calc(var(--note-head) + var(--toolbar-h));
+}
 .nav-top .toc-sticky {
   max-height: calc(100dvh - var(--note-head) - var(--nav-bot) - 2rem);
 }
