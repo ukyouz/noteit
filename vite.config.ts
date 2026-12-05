@@ -90,7 +90,7 @@ export default defineConfig(({ command }) => ({
         name: 'noteit',
         short_name: 'noteit',
         description: 'Markdown notes, kept in Google Drive, Dropbox or a folder on your computer.',
-        theme_color: '#0f766e',
+        theme_color: '#009689',
         background_color: '#ffffff',
         display: 'standalone',
         start_url: '/',
