@@ -1,13 +1,14 @@
 {
   "name": "noteit",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "deploy": "npm run build && set -a && . ./.env.local && set +a && wrangler pages deploy --branch main"
   },
   "dependencies": {
     "@tiptap/extension-code": "^3.35.1",
@@ -54,6 +55,7 @@
     "tailwindcss": "^4.3.5",
     "typescript": "~7.0.2",
     "vite": "^8.4.0",
-    "vite-plugin-pwa": "^2.0.0"
+    "vite-plugin-pwa": "^2.0.0",
+    "wrangler": "^4.86.0"
   }
 }

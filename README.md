@@ -142,3 +142,18 @@ normalized (for example `*` bullets become `-`). Only notes you actually edit ar
 
 Metadata such as tags, favorites or a search index can go in Firestore without changing the
 note files. Add it alongside `NoteStore` rather than inside the components.
+
+## Deploy to Cloudflare Pages
+
+The site is static, so it goes to Cloudflare Pages as plain files. `wrangler.toml` names
+the project (`noteit`) and the folder to upload (`dist`).
+
+1. Log in once: `npx wrangler login`.
+2. Create the project once: `npx wrangler pages project create noteit --production-branch main`.
+3. Deploy: `npm run deploy` (builds, then uploads `dist`). Run it again for every update.
+   It reads `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` from `.env.local`; nothing to export.
+
+The build reads `VITE_*` settings from `.env.local`, and they end up in the page, so keep
+only public client IDs there. The custom domain is attached once in the dashboard
+(the project → **Custom domains**). Add the site's address to Google's *Authorized JavaScript
+origins* and Dropbox's *Redirect URIs* (with the trailing `/`).
