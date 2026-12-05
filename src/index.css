@@ -379,12 +379,57 @@ body {
   background-color: rgb(249 115 22 / 0.6);
 }
 
+/* Note text in black (near-white in dark mode), like the headings, rather
+   than the typography plugin's softer grey. */
+.ProseMirror {
+  --tw-prose-body: var(--color-neutral-900);
+}
+/* prose-invert reads its colour from --tw-prose-body too, so dark mode sets it here. */
+.dark .ProseMirror {
+  --tw-prose-body: var(--color-neutral-100);
+}
+/* Quotes, Notion style: a 3px bar in the text colour, the text 14px from it,
+   the bar exactly as tall as the text, with the paragraphs inside close together. */
+.ProseMirror blockquote {
+  margin-block: 0.25em;
+  border-left: 3px solid var(--tw-prose-body);
+  padding: 0 0.9em;
+}
+/* (p named too, to outrank the note-wide paragraph spacing further down.) */
+.ProseMirror blockquote > *,
+.ProseMirror blockquote > p {
+  margin-block: 0.25em;
+}
+.ProseMirror blockquote > :first-child {
+  margin-top: 0;
+}
+.ProseMirror blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+/* Quotes and list bullets and numbers in the note's text colour. */
+.ProseMirror blockquote,
+.ProseMirror :is(ul, ol) > li::marker {
+  color: var(--tw-prose-body);
+}
+/* The typography plugin's dark greys are fixed values, so they miss the dark
+   theme's blue tint; take them from the tinted neutrals instead (same shades). */
+.ProseMirror {
+  --tw-prose-invert-hr: var(--color-neutral-700);
+  --tw-prose-invert-th-borders: var(--color-neutral-600);
+  --tw-prose-invert-td-borders: var(--color-neutral-700);
+  --tw-prose-invert-captions: var(--color-neutral-400);
+  --tw-prose-invert-lead: var(--color-neutral-400);
+}
+
 /* Collapsible sections (<details>): arrow button beside the title, body indented under it. */
 .ProseMirror div[data-type="details"] {
   @apply my-2 flex gap-1 py-1;
 }
 .ProseMirror div[data-type="details"] > button {
-  @apply flex h-6 w-6 shrink-0 items-center justify-center cursor-pointer rounded border-0 bg-transparent p-0 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800;
+  @apply flex h-6 w-6 shrink-0 items-center justify-center cursor-pointer rounded border-0 bg-transparent p-0 hover:bg-neutral-100 dark:hover:bg-neutral-800;
+  /* The arrow in the note's own text colour. */
+  color: var(--tw-prose-body);
 }
 .ProseMirror div[data-type="details"] > button > svg {
   transition: transform 0.15s;
