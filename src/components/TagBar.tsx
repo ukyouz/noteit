@@ -45,8 +45,8 @@ export function TagBar({
   visible?: boolean
 }) {
   const t = useT()
-  // Beside the note there's no room for names and values side by side.
-  const pairs = side ? 'flex flex-col gap-y-0.5 [&_dd]:mb-1.5' : 'grid grid-cols-[max-content_1fr] gap-x-4 gap-y-0.5'
+  // Names in a column left of their values; beside the note, spaced like its Info section.
+  const pairs = side ? 'grid grid-cols-[auto_1fr] gap-x-3 gap-y-1' : 'grid grid-cols-[max-content_1fr] gap-x-4 gap-y-0.5'
   const tags = useMemo(() => readTags(front), [front])
   const entries = useMemo(() => readEntries(front), [front])
   const tagNote = useApp((s) => (tagOfItem(noteId, s) === null ? undefined : itemIn(s, noteId)))
@@ -93,10 +93,10 @@ export function TagBar({
           </div>
         )}
         {shown.length > 0 && (
-          <dl className={`${pairs} text-neutral-600 dark:text-neutral-400`}>
+          <dl className={`${pairs} text-neutral-900 dark:text-neutral-100`}>
             {shown.map(([k, v]) => (
               <div key={k} className="contents">
-                <dt className="text-neutral-400 dark:text-neutral-500">{k}</dt>
+                <dt className="text-neutral-500">{k}</dt>
                 <dd className="min-w-0 break-words">{v}</dd>
               </div>
             ))}

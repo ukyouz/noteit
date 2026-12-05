@@ -38,7 +38,7 @@ export function NoteInfo({ noteId, words }: { noteId: string; words: number }) {
         {t('Info')}
       </button>
       {open && (
-        <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 px-1 text-xs">
+        <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
           <dt className="text-neutral-500">{t('Created')}</dt>
           <dd className="text-neutral-900 dark:text-neutral-100">{format(item?.createdTime)}</dd>
           <dt className="text-neutral-500">{t('Modified')}</dt>
