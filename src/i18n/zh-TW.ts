@@ -211,7 +211,7 @@ const zhTW: Record<string, string> = {
   "Settings": "設定",
   "Color theme": "色彩主題",
   "Language": "語言",
-  "System": "系統",
+  "System": "跟隨系統",
   "Editor style": "編輯器樣式",
   "Contents depth": "目錄深度",
   "Full-width notes": "全寬筆記",
@@ -400,6 +400,8 @@ const zhTW: Record<string, string> = {
   "Before": "變更前",
   "empty": "空白",
   "You’re offline. Try again once you’re back online.": "你目前離線。恢復連線後再試一次。",
+  "Clear search": "清除搜尋",
+  "Notes containing “{query}”": "包含「{query}」的筆記",
 }
 
 export default zhTW

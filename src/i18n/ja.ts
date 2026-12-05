@@ -276,7 +276,7 @@ const ja: Record<string, string> = {
   "Choose another folder": "別のフォルダを選ぶ",
   "Use the demo instead": "代わりにデモを使う",
   "Use {service} instead": "代わりに {service} を使う",
-  "Markdown notes, kept in your own cloud storage.": "Markdown ノートを、あなた自身のクラウドストレージに。",
+  "Markdown notes, kept in your own cloud storage.": "Markdown ノートを、自分のクラウドストレージに。",
   "Create a note workspace": "ノートのワークスペースを作成",
   "A workspace is simply a folder in your {service} that holds your .md files. You can rename it or switch workspaces any time later.": "ワークスペースは、{service} 内の .md ファイルを入れるフォルダです。名前の変更やワークスペースの切り替えはいつでもできます。",
   "or use a folder you already have": "または既存のフォルダを使う",
@@ -400,6 +400,8 @@ const ja: Record<string, string> = {
   "Before": "変更前",
   "empty": "空",
   "You’re offline. Try again once you’re back online.": "オフラインです。オンラインに戻ってからもう一度お試しください。",
+  "Clear search": "検索をクリア",
+  "Notes containing “{query}”": "「{query}」を含むノート",
 }
 
 export default ja

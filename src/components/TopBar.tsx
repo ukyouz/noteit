@@ -15,7 +15,6 @@ import {
   PanelTop,
   PanelTopDashed,
   Moon,
-  NotebookPen,
   PenLine,
   Settings,
   Sun,
@@ -33,6 +32,7 @@ import { TOC_DEPTH_CHOICES, TRASH_DAYS_CHOICES, useSettings, type EditorStyle, t
 import { NavAtBottom, menuSide, useNavAtBottom } from './navPlacement'
 import { useApp } from '../state'
 import { SearchBox } from './SearchBox'
+import { Logo } from './Logo'
 import { useTheme, type Theme } from '../theme'
 import { languages, useLang, useT, type LangChoice } from '../i18n'
 import { APP_RELEASE, APP_VERSION, BUILD_TIME, checkForUpdate, type UpdateCheck } from '../version'
@@ -98,7 +98,7 @@ type Sync = 'saved' | 'unsaved' | 'saving' | 'offline' | 'error'
 // Light colours: they sit on the navbar's teal.
 const syncLook: Record<Sync, { icon: LucideIcon; label: string; title: string; className: string }> = {
   saved: { icon: CloudCheck, label: 'Saved', title: 'All changes saved', className: 'text-neutral-500' },
-  unsaved: { icon: Cloud, label: 'Unsaved changes', title: 'Your latest edits aren’t saved yet', className: 'text-amber-200' },
+  unsaved: { icon: Cloud, label: 'Unsaved changes', title: 'Your latest edits aren’t saved yet', className: 'text-orange-300' },
   saving: { icon: CloudUpload, label: 'Saving…', title: 'Saving your changes', className: 'text-white animate-pulse' },
   offline: { icon: CloudOff, label: 'Saved on this device', title: 'You’re offline. Your changes are kept on this device and upload when you’re back online', className: 'text-amber-200' },
   error: { icon: CloudAlert, label: 'Not saved', title: 'Your latest changes couldn’t be saved', className: 'text-red-200' },
@@ -138,7 +138,7 @@ function SyncStatus() {
 
   return (
     <span
-      className={`flex items-center gap-1 text-xs ${className}`}
+      className={`flex items-center gap-1 text-xs font-semibold ${className}`}
       title={title}
       role="status"
       aria-live="polite"
@@ -553,16 +553,16 @@ function AccountMenu() {
           setOpen(!open)
           setForm(null)
         }}
-        // A white ring sets the picture off the navbar's teal.
-        className="flex rounded-full ring-1 ring-white"
+        // A 32px square like the navbar's other buttons, the picture inside.
+        className={`${iconButton} hover:bg-neutral-100 dark:hover:bg-neutral-800`}
         aria-label={cloud ? t('Account menu') : t('Workspace menu')}
         aria-expanded={open}
         title={cloud ? account?.email : folder?.name}
       >
         {cloud ? (
-          <Avatar account={account} />
+          <Avatar account={account} size={24} />
         ) : (
-          <span className="flex size-7 items-center justify-center rounded-full bg-teal-100 text-teal-700 dark:bg-teal-950 dark:text-teal-300">
+          <span className="flex size-6 items-center justify-center rounded-full bg-teal-100 text-teal-700 dark:bg-teal-950 dark:text-teal-300">
             <HardDrive size={15} />
           </span>
         )}
@@ -731,12 +731,8 @@ export function TopBar({ minimal = false }: { minimal?: boolean }) {
           <PanelLeft size={17} />
         </button>
       )}
-      {/* The brand, in the accent color (teal), like the tab icon. Beside the sidebar
-          toggle, 8px after it rather than the bar's 12px gap. */}
-      <div className={`flex items-center gap-2 font-semibold text-white ${minimal ? '' : '-ml-1'}`}>
-        <NotebookPen size={18} />
-        <span>noteit</span>
-      </div>
+      {/* Beside the sidebar toggle, 8px after it rather than the bar's 12px gap. */}
+      <Logo size={17} className={`text-white ${minimal ? '' : '-ml-1'}`} />
       {!minimal && <SearchBox />}
       <div className="ml-auto flex items-center gap-2">
         {!minimal && source === 'demo' && (

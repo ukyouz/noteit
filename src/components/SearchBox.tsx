@@ -195,7 +195,7 @@ export function SearchBox() {
           title={expanded ? undefined : `${t('Search notes')} (${modLabel}P)`}
           className={`flex h-8 items-center gap-2 overflow-hidden rounded-md px-2 text-sm transition-[width,background-color] duration-200 ease-out ${
             expanded
-              ? 'w-full bg-neutral-100 dark:bg-neutral-900'
+              ? 'w-full bg-teal-700'
               : 'w-8 cursor-pointer hover:bg-neutral-100 dark:hover:bg-neutral-800'
           }`}
         >
@@ -237,8 +237,28 @@ export function SearchBox() {
             aria-activedescendant={showList && optionCount > 0 ? `${listId}-${activeIndex}` : undefined}
             className={`w-full min-w-0 bg-transparent outline-none placeholder:text-neutral-400 ${expanded ? '' : 'cursor-pointer'}`}
           />
-          {/* Small screens: closes the open search, at the box's right end (flush with its edge). */}
-          {expanded && (
+          {/* Clears the text, at the box's right end (flush with its edge); focus stays in the box. */}
+          {expanded && text && (
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={(e) => {
+                e.preventDefault()
+                searchRun.current++
+                setText('')
+                setTextSearch(null)
+                setActive(0)
+                input.current?.focus()
+              }}
+              aria-label={t('Clear search')}
+              title={t('Clear search')}
+              className={`-mr-2 ${iconButton} text-neutral-500 hover:bg-neutral-200 dark:hover:bg-neutral-800`}
+            >
+              <X size={17} />
+            </button>
+          )}
+          {/* Small screens, once the box is empty: closes the open search, in the same place. */}
+          {expanded && !text && (
             <button
               type="button"
               // Keep focus in the input until the click lands, so the box doesn't fold first.
@@ -270,7 +290,7 @@ export function SearchBox() {
             {textSearch ? (
               <>
                 <div className="flex items-center justify-between gap-2 px-2 py-1 text-xs text-neutral-500">
-                  <span className="truncate">Notes containing “{textSearch.query}”</span>
+                  <span className="truncate">{t('Notes containing “{query}”', { query: textSearch.query })}</span>
                   <button
                     type="button"
                     onClick={() => {

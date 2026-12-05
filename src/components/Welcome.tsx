@@ -1,15 +1,17 @@
-import { FolderOpen, FolderPlus, HardDrive, Loader2, NotebookPen } from 'lucide-react'
+import { FolderOpen, FolderPlus, HardDrive, Loader2 } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { cloudSources, isCloud, isDemoMode, lastCloud, providers } from '../cloud'
 import { ServiceIcon } from './ServiceIcons'
 import { supportsLocalFolders } from '../localFolder'
 import { useApp } from '../state'
 import { useT } from '../i18n'
+import { Logo } from './Logo'
 
-function Screen({ children, iconClassName }: { children: ReactNode; iconClassName?: string }) {
+/** The app's screens before a workspace is open, under the logo. */
+function Screen({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-full flex-col items-center justify-center gap-4 p-8 text-center">
-      <NotebookPen size={36} strokeWidth={1.5} className={iconClassName} />
+      <Logo size={30} className="text-teal-700 dark:text-teal-400" />
       {children}
     </div>
   )
@@ -85,7 +87,7 @@ export function ReconnectScreen() {
   const cloud = lastCloud()
   const t = useT()
   return (
-    <Screen iconClassName="text-teal-700 dark:text-teal-400">
+    <Screen>
       <div>
         <h1 className="text-xl font-semibold">{t('Open “{name}” again?', { name: name ?? '' })}</h1>
         <p className="mt-1 max-w-sm text-neutral-500">{t('Your browser asks before noteit can use a folder on this computer again.')}</p>
@@ -117,10 +119,9 @@ export function SignInScreen() {
   const signIn = useApp((s) => s.signIn)
   const t = useT()
   return (
-    <Screen iconClassName="text-teal-700 dark:text-teal-400">
+    <Screen>
       <div>
-        <h1 className="text-2xl font-semibold text-teal-700 dark:text-teal-400">noteit</h1>
-        <p className="mt-1 text-neutral-500">{t('Markdown notes, kept in your own cloud storage.')}</p>
+        <p className="mb-4 text-neutral-500">{t('Markdown notes, kept in your own cloud storage.')}</p>
       </div>
       <div className="flex flex-wrap justify-center gap-3">
         {cloudSources.map((source) => (
