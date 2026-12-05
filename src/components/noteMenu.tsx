@@ -44,9 +44,9 @@ export function NoteMenuItems({ noteId }: { noteId: string }) {
   const items: { label: string; icon: LucideIcon; run: () => void; disabled?: boolean; pressed?: boolean; separated?: boolean }[] = []
   if (!editing) {
     if (historySupported) items.push({ label: t('History'), icon: HistoryIcon, run: () => void useHistory.getState().open(noteId) })
-  } else if (headerRawSwitch) {
+  } else {
     items.push({ label: t('Side by side'), icon: Columns2, run: toggleSideBySide, pressed: sideBySide })
-    items.push({ label: t('Plaintext mode'), icon: FileCode, run: togglePlaintext, pressed: rawMode })
+    if (headerRawSwitch) items.push({ label: t('Plaintext mode'), icon: FileCode, run: togglePlaintext, pressed: rawMode })
   }
   items.push({ label: t('Rename note'), icon: TextCursorInput, separated: items.length > 0, run: () => useRenameRequest.setState((s) => ({ n: s.n + 1 })) })
 

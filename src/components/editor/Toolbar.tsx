@@ -1,6 +1,7 @@
 import { useEditorState, type Editor } from '@tiptap/react'
 import {
   ChevronDown,
+  Columns2,
   FileCode,
   ImagePlus,
   Images,
@@ -22,6 +23,10 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useApp } from '../../state'
 import { useT } from '../../i18n'
+import { useSettings } from '../../settings'
+import { toggleSideBySide, useSplitFocus } from '../noteMenu'
+import * as md from '../../editorExtensions/markdownText'
+import { attachFromPicker } from '../../editorExtensions/imageExtension'
 import { insertImageFromUrl, openAttachmentBrowser } from '../../editorExtensions/imageExtension'
 import { insertImageUpload } from './imageUpload'
 import { canRun, columnAlign, inlineTools, insertTable, listTools, setColumnAlign, toggleList, type Align, type Tool } from '../../editorExtensions/editorTools'
@@ -148,7 +153,7 @@ const STYLE_OPTIONS: Option[] = [
 ]
 
 /** Paragraph or heading level for the block the cursor is in. */
-function HeadingSelect({ editor, disabled }: { editor: Editor; disabled: boolean }) {
+function HeadingSelect({ editor, disabled, text }: { editor: Editor; disabled: boolean; text: HTMLTextAreaElement | null }) {
   const value = useEditorState({
     editor,
     selector: ({ editor }) => {
@@ -163,9 +168,10 @@ function HeadingSelect({ editor, disabled }: { editor: Editor; disabled: boolean
     <Dropdown
       title="Text style"
       options={STYLE_OPTIONS}
-      value={value}
-      disabled={disabled || !usable}
+      value={text ? md.headingLevel(text) : value}
+      disabled={disabled || (!text && !usable)}
       onPick={(v) => {
+        if (text) return md.setHeading(text, v === 'p' ? 'p' : Number(v))
         const chain = editor.chain().focus()
         if (v === 'p') chain.setParagraph().run()
         else chain.setHeading({ level: Number(v) as (typeof LEVELS)[number] }).run()
@@ -182,7 +188,7 @@ const LIST_OPTIONS: Option[] = [
 ]
 
 /** The kind of list the cursor is in; picking one converts, "No list" removes it. */
-function ListSelect({ editor, disabled }: { editor: Editor; disabled: boolean }) {
+function ListSelect({ editor, disabled, text }: { editor: Editor; disabled: boolean; text: HTMLTextAreaElement | null }) {
   // The innermost list wins when lists nest.
   const value = useEditorState({
     editor,
@@ -199,9 +205,10 @@ function ListSelect({ editor, disabled }: { editor: Editor; disabled: boolean })
     <Dropdown
       title="List"
       options={LIST_OPTIONS}
-      value={value}
+      value={text ? md.listKind(text) : value}
       disabled={disabled}
       onPick={(v) => {
+        if (text) return md.setList(text, v as md.ListKind)
         if (v === value) return
         if (v === 'none') toggleList(editor, value as 'bulletList')
         else toggleList(editor, v as 'bulletList' | 'orderedList' | 'taskList')
@@ -230,6 +237,31 @@ function AlignSelect({ editor, disabled }: { editor: Editor; disabled: boolean }
   )
 }
 
+/** What each button does to the markdown text box (plaintext, or side by side with the text focused). */
+const TEXT_RUN: Record<string, (ta: HTMLTextAreaElement, editor: Editor) => void> = {
+  Undo: (ta) => (ta.focus(), document.execCommand('undo')),
+  Redo: (ta) => (ta.focus(), document.execCommand('redo')),
+  Bold: (ta) => md.wrap(ta, '**', '**', 'bold'),
+  Italic: (ta) => md.wrap(ta, '*', '*', 'italic'),
+  Underline: (ta) => md.wrap(ta, '<u>', '</u>', 'text'),
+  Strikethrough: (ta) => md.wrap(ta, '~~', '~~', 'text'),
+  Highlight: (ta) => md.wrap(ta, '==', '==', 'text'),
+  Subscript: (ta) => md.wrap(ta, '<sub>', '</sub>', 'text'),
+  Superscript: (ta) => md.wrap(ta, '<sup>', '</sup>', 'text'),
+  'Inline code': (ta) => md.wrap(ta, '`', '`', 'code'),
+  Link: (ta) => md.link(ta),
+  'Outdent (Shift+Tab)': (ta) => md.indent(ta, true),
+  'Indent (Tab)': (ta) => md.indent(ta, false),
+  Quote: (ta) => md.toggleQuote(ta),
+  'Code block': (ta) => md.codeBlock(ta),
+  'Collapsible section': (ta) => md.details(ta),
+  Table: (ta) => md.table(ta),
+  // Uploads and picked attachments go in as their markdown links (insertAttachments sees the text box).
+  'Add image or file': (_ta, e) => attachFromPicker(e),
+  'Insert from attachments': (_ta, e) => openAttachmentBrowser(e),
+  'Image from URL': (_ta, e) => insertImageFromUrl(e),
+}
+
 export function Toolbar({ editor }: { editor: Editor }) {
   const t = useT()
   // Re-render on selection changes so active states stay current.
@@ -245,6 +277,23 @@ export function Toolbar({ editor }: { editor: Editor }) {
   // In markdown mode the formatting buttons don't apply; only the switch back does.
   const raw = useApp((s) => s.rawMode)
   const setRawMode = useApp((s) => s.setRawMode)
+  const split = useSettings((s) => s.sideBySide)
+  const previewFocused = useSplitFocus((s) => s.preview)
+  // The buttons apply to the markdown text: in plaintext, or side by side with the text focused.
+  const text = split ? !previewFocused : raw
+  // Re-render as the text's cursor moves, so the dropdowns show its line.
+  const [, setTick] = useState(0)
+  useEffect(() => {
+    if (!text) return
+    const tick = () => setTick((n) => n + 1)
+    document.addEventListener('selectionchange', tick)
+    return () => document.removeEventListener('selectionchange', tick)
+  }, [text])
+  const ta = text ? md.markdownBox() : null
+  const runText = (fn: (ta: HTMLTextAreaElement) => void) => {
+    const box = md.markdownBox()
+    if (box) fn(box)
+  }
 
   const flat = tools.flat()
   const button = (tool: Tool) => {
@@ -257,11 +306,11 @@ export function Toolbar({ editor }: { editor: Editor }) {
         type="button"
         title={t(tool.label)}
         aria-label={t(tool.label)}
-        aria-pressed={on}
-        disabled={raw || !enabled}
+        aria-pressed={on && !text}
+        disabled={text ? !TEXT_RUN[tool.label] : !enabled}
         onMouseDown={(e) => e.preventDefault()}
-        onClick={() => tool.run(editor)}
-        className={`flex shrink-0 items-center gap-1 rounded-md p-1.5 text-sm disabled:opacity-30 disabled:hover:bg-transparent ${on && !raw ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800'}`}
+        onClick={() => (text ? runText((box) => TEXT_RUN[tool.label]?.(box, editor)) : tool.run(editor))}
+        className={`flex shrink-0 items-center gap-1 rounded-md p-1.5 text-sm disabled:opacity-30 disabled:hover:bg-transparent ${on && !text ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800'}`}
       >
         <Icon size={16} strokeWidth={tool.strokeWidth} />
         {tool.text && <span className="pr-0.5 leading-none">{t(tool.text)}</span>}
@@ -273,14 +322,14 @@ export function Toolbar({ editor }: { editor: Editor }) {
     <div className="note-toolbar flex h-(--toolbar-h) shrink-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-neutral-200 bg-white px-3 dark:border-neutral-800 dark:bg-neutral-950">
       <div className={group}>{tools[0].map(button)}</div>
       <div className={group}>
-        <HeadingSelect editor={editor} disabled={raw} />
+        <HeadingSelect editor={editor} disabled={false} text={ta} />
         {tools[3].map(button)}
       </div>
       <div className={group}>{tools[1].map(button)}</div>
       <div className={group}>
-        <ListSelect editor={editor} disabled={raw} />
+        <ListSelect editor={editor} disabled={false} text={ta} />
         {tools[2].map(button)}
-        <AlignSelect editor={editor} disabled={raw} />
+        <AlignSelect editor={editor} disabled={text} />
       </div>
       {tools.slice(4).map((g, i) => (
         <div key={i} className={`${group} last:border-r-0`}>
@@ -289,11 +338,22 @@ export function Toolbar({ editor }: { editor: Editor }) {
       ))}
       <button
         type="button"
+        title={t('Show the preview beside the markdown text')}
+        aria-pressed={split}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={toggleSideBySide}
+        className={`ml-auto flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs ${split ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800'}`}
+      >
+        <Columns2 size={16} />
+        {t('Side by side')}
+      </button>
+      <button
+        type="button"
         title={raw ? t('Back to the formatted editor') : t('Edit the markdown text')}
         aria-pressed={raw}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => setRawMode(!raw)}
-        className={`ml-auto flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs ${raw ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800'}`}
+        className={`flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs ${raw ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800'}`}
       >
         <FileCode size={16} />
         {t('Plaintext mode')}

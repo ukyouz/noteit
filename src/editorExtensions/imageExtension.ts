@@ -4,6 +4,7 @@ import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { create } from 'zustand'
 import { parseAttachmentHref } from '../notes/attachmentPaths'
 import { t } from '../i18n'
+import { attachmentsMarkdown, insertAtCursor, textTarget } from './markdownText'
 import { attachmentUrl, openAttachment, uploadAttachment } from '../notes/attachments'
 
 /**
@@ -135,6 +136,9 @@ export function insertFiles(editor: Editor, files: File[], pos?: number) {
 /** Put attachments in the note: images inline, other files as links. */
 export function insertAttachments(editor: Editor, items: Insertable[], pos?: number) {
   if (!items.length) return
+  // Plaintext (or side by side with the text focused): their markdown goes in the text.
+  const ta = pos === undefined ? textTarget() : null
+  if (ta) return insertAtCursor(ta, attachmentsMarkdown(items))
   const nodes = items.flatMap(({ href, name, isImage }, i) => {
     const node = isImage
       ? { type: 'image', attrs: { src: href, alt: name } }
