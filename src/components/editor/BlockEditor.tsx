@@ -23,11 +23,11 @@ import {
 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { inlineTools, listTools, toggleList } from '../../editor/editorTools'
-import { closed, useSlash } from '../../editor/slashCommands'
+import { inlineTools, listTools, toggleList } from '../../editorExtensions/editorTools'
+import { closed, useSlash } from '../../editorExtensions/slashCommands'
 import { useT } from '../../i18n'
 import { CaretListbox } from './CaretListbox'
-import { FoldTriangle } from '../../editor/foldIcon'
+import { FoldTriangle } from '../../editorExtensions/foldIcon'
 
 /* Notion-like editing: "/" commands, a menu over selected text, and drag
    handles to move blocks. Used when the editor style setting is "blocks". */

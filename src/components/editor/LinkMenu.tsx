@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { parseAttachmentHref } from '../../notes/attachmentPaths'
 import { openAttachment } from '../../notes/attachments'
 import { openNoteLink } from '../../notes/noteLinking'
-import { closeLinkRequest, useLinkRequest } from '../../editor/linkRequest'
+import { closeLinkRequest, useLinkRequest } from '../../editorExtensions/linkRequest'
 import { useT } from '../../i18n'
 
 /* In edit mode a click on a link only puts the cursor in it; this popup shows

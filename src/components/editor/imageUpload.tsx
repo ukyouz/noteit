@@ -2,7 +2,7 @@ import { Node, type Editor } from '@tiptap/core'
 import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from '@tiptap/react'
 import { CloudUpload, X } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { insertFiles } from '../../editor/imageExtension'
+import { insertFiles } from '../../editorExtensions/imageExtension'
 import { useT } from '../../i18n'
 
 /* A dropzone block, put in by the toolbar's "Add" button: click to pick files

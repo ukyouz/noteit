@@ -1,7 +1,7 @@
 import { useEditorState, type Editor } from '@tiptap/react'
 import { CaseSensitive, ChevronDown, ChevronRight, ChevronUp, Regex, ReplaceAll, Replace, WholeWord, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { replaceAll, replaceCurrent, reveal, searchState, setSearch, step, type SearchOptions } from '../../editor/searchReplace'
+import { replaceAll, replaceCurrent, reveal, searchState, setSearch, step, type SearchOptions } from '../../editorExtensions/searchReplace'
 import { useT } from '../../i18n'
 
 /** Find (and, while editing, replace) in the note: floats at the top right of the editor. */
