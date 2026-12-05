@@ -209,6 +209,44 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
       return items
     },
 
+    async listTree(rootId) {
+      // One listing of everything the app can see (drive.file keeps that to
+      // its own files), paged, instead of one request per folder. Sorted like
+      // listChildren, so each folder's items keep that order once grouped.
+      const byParent = new Map<string, DriveItem[]>()
+      let pageToken: string | undefined
+      do {
+        const params = new URLSearchParams({
+          q: `trashed = false and not mimeType contains 'image/'`,
+          fields: 'nextPageToken, files(id, name, mimeType, createdTime, modifiedTime, parents)',
+          orderBy: 'folder,name_natural',
+          pageSize: '1000',
+        })
+        if (pageToken) params.set('pageToken', pageToken)
+        const res = await request(`${API}/files?${params}`)
+        const data: { files: DriveFile[]; nextPageToken?: string } = await res.json()
+        for (const f of data.files) {
+          const isFolder = f.mimeType === FOLDER_MIME
+          if (isFolder ? f.name === TRASH_FOLDER : !isMarkdownName(f.name)) continue
+          const item: DriveItem = { id: f.id, name: f.name, isFolder, createdTime: f.createdTime, modifiedTime: f.modifiedTime }
+          for (const parent of f.parents ?? []) {
+            const list = byParent.get(parent)
+            if (list) list.push(item)
+            else byParent.set(parent, [item])
+          }
+        }
+        pageToken = data.nextPageToken
+      } while (pageToken)
+      // Keep only the folders under the root; the rest belongs elsewhere.
+      const tree: Record<string, DriveItem[]> = {}
+      const walk = (id: string) => {
+        tree[id] = byParent.get(id) ?? []
+        for (const item of tree[id]) if (item.isFolder && !(item.id in tree)) walk(item.id)
+      }
+      walk(rootId)
+      return tree
+    },
+
     async readNote(file) {
       const parts = readNoteParts(file)
       const [meta, markdown] = await Promise.all([parts.meta, parts.markdown])

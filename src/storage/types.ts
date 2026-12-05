@@ -54,6 +54,12 @@ export class LocalFileError extends Error {
 export interface NoteStore {
   /** Folders and markdown files directly inside a folder. */
   listChildren(folderId: string): Promise<DriveItem[]>
+  /**
+   * Optional: what listChildren gives for every folder under the root (the
+   * root included), keyed by folder id, in as few requests as the backend
+   * allows. Without it the app lists folders one at a time.
+   */
+  listTree?(rootId: string): Promise<Record<string, DriveItem[]>>
   readNote(file: DriveItem): Promise<LoadedNote>
   /**
    * Optional: the note as stored, or null when it's deleted or directly in the

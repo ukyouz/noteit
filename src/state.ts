@@ -252,6 +252,17 @@ const folderLoads = new Map<string, Promise<void>>()
  * Load a folder's contents unless they're loaded or being loaded already.
  * (loadFolder itself always lists again, for after a change.)
  */
+/**
+ * A folder's items as the tree shows them: folders starting with "." (like
+ * .noteit) hold the app's own files, and the root's attachments folder holds
+ * uploads, not notes.
+ */
+function treeItems(id: string, items: DriveItem[], rootId: string | undefined): DriveItem[] {
+  return items.filter(
+    (i) => !(i.isFolder && (i.name.startsWith('.') || (id === rootId && i.name === ATTACHMENTS_DIR))),
+  )
+}
+
 export function loadFolderOnce(id: string): Promise<void> {
   const inFlight = folderLoads.get(id)
   if (inFlight) return inFlight
@@ -659,10 +670,7 @@ export const useApp = create<State>((set, get) => ({
           if (!kept) throw e
           items = kept
         }
-        // Folders starting with "." (like .noteit) hold the app's own files.
-        items = items.filter((i) => !(i.isFolder && i.name.startsWith('.')))
-        // The root's attachments folder holds uploads, not notes.
-        if (id === get().folder?.id) items = items.filter((i) => !(i.isFolder && i.name === ATTACHMENTS_DIR))
+        items = treeItems(id, items, get().folder?.id)
         set((s) => ({
           children: { ...s.children, [id]: items },
           parentOf: { ...s.parentOf, ...Object.fromEntries(items.map((i) => [i.id, id])) },
@@ -686,6 +694,7 @@ export const useApp = create<State>((set, get) => ({
   loadAllFolders() {
     loadingAll ??= (async () => {
       const tried = new Set<string>()
+      let bulkTried = false
       for (;;) {
         const { folder, children } = get()
         if (!folder) return
@@ -699,6 +708,33 @@ export const useApp = create<State>((set, get) => ({
         }
         walk(folder.id)
         if (missing.length === 0) return
+        // One listing of the whole tree where the store can, folder by folder otherwise
+        // (or for what that listing left out).
+        const { store } = get()
+        if (store.listTree && !bulkTried) {
+          bulkTried = true
+          try {
+            const tree = await store.listTree(folder.id)
+            if (get().folder?.id !== folder.id) return
+            const fresh = Object.entries(tree)
+              .filter(([id]) => !get().children[id])
+              .map(([id, items]) => [id, treeItems(id, items, folder.id)] as const)
+            for (const [id, items] of fresh) void offline.keepFolder(id, items)
+            set((s) => {
+              const children = { ...s.children }
+              const parentOf = { ...s.parentOf }
+              for (const [id, items] of fresh) {
+                if (children[id]) continue // loaded meanwhile: that list is newer
+                children[id] = items
+                for (const i of items) parentOf[i.id] = id
+              }
+              return { children, parentOf }
+            })
+            continue
+          } catch {
+            // Offline or refused: list the folders one at a time instead.
+          }
+        }
         for (const id of missing) tried.add(id)
         for (let i = 0; i < missing.length; i += LOAD_BATCH) {
           await Promise.all(missing.slice(i, i + LOAD_BATCH).map((id) => loadFolderOnce(id)))
