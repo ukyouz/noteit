@@ -140,7 +140,7 @@ const ja: Record<string, string> = {
   "Actions": "操作",
   "Open {name}": "「{name}」を開く",
   "Loading…": "読み込み中…",
-  "Empty": "空です",
+  "Empty": "空フォルダ",
   "Unpin {name}": "「{name}」の固定を解除",
   "Pinned": "固定済み",
   "Drag notes or folders here": "ノートやフォルダをここにドラッグ",

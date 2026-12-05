@@ -140,7 +140,7 @@ const zhTW: Record<string, string> = {
   "Actions": "動作",
   "Open {name}": "開啟「{name}」",
   "Loading…": "載入中…",
-  "Empty": "空的",
+  "Empty": "空資料夾",
   "Unpin {name}": "取消釘選「{name}」",
   "Pinned": "已釘選",
   "Drag notes or folders here": "將筆記或資料夾拖曳到這裡",
