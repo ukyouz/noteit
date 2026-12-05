@@ -148,7 +148,7 @@ function SyncStatus() {
 
 /** One option of the settings menu's segmented controls (color theme, navigation bar, editor style). */
 const segment = (on: boolean) =>
-  `flex items-center justify-center gap-1.5 rounded px-1 text-[11px] max-sm:py-1.5 ${on ? 'bg-white text-neutral-900 shadow-sm dark:bg-neutral-950 dark:text-white' : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'}`
+  `flex items-center justify-center gap-1.5 rounded px-1 py-1.5 text-[11px] ${on ? 'bg-white text-neutral-900 shadow-sm dark:bg-neutral-950 dark:text-white' : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'}`
 
 const themes: { value: Theme; label: string; icon: LucideIcon }[] = [
   { value: 'system', label: 'System', icon: Monitor },
@@ -302,9 +302,15 @@ function SettingsMenu() {
           <div className="-mx-3 my-3 border-t border-neutral-200 dark:border-neutral-800" />
           <p className="mb-2 text-xs font-semibold text-neutral-500">{t('Notes')}</p>
           <div className="flex items-center justify-between gap-3">
-            <p id="editor-style-label" className="text-sm font-medium">
-              {t('Editor style')}
-            </p>
+            {/* The label and its description in one column, the choices centered beside them. */}
+            <div className="min-w-0">
+              <p id="editor-style-label" className="text-sm font-medium">
+                {t('Editor style')}
+              </p>
+              <p id="editor-style-desc" className="mt-0.5 text-xs text-neutral-500">
+                {t(editorStyles.find((s) => s.value === editorStyle)?.desc ?? '')}
+              </p>
+            </div>
             <div
               role="radiogroup"
               aria-labelledby="editor-style-label"
@@ -326,9 +332,6 @@ function SettingsMenu() {
               ))}
             </div>
           </div>
-          <p id="editor-style-desc" className="mt-0.5 text-xs text-neutral-500">
-            {t(editorStyles.find((s) => s.value === editorStyle)?.desc ?? '')}
-          </p>
           <div className="mt-3">
             <div className="flex items-center justify-between gap-3">
               <label htmlFor="toc-depth" className="text-sm font-medium">{t('Contents depth')}</label>
