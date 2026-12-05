@@ -18,7 +18,7 @@ import type { DriveItem } from '../storage/types'
 import { useT } from '../i18n'
 
 const chip =
-  'inline-flex items-center gap-0.5 rounded-full bg-teal-50 px-2 py-0.5 text-xs text-teal-800 dark:bg-teal-900/40 dark:text-teal-200'
+  'inline-flex items-center gap-1 rounded-full bg-teal-50 px-2.5 py-0.5 text-sm text-teal-800 dark:bg-teal-900/40 dark:text-teal-200'
 const input =
   'h-7 rounded border border-neutral-300 bg-transparent px-2 text-sm outline-none focus:border-teal-600 dark:border-neutral-700'
 
@@ -86,7 +86,7 @@ export function TagBar({
           <div className="flex flex-wrap gap-1.5">
             {tags.map((tag) => (
               <button key={tag} type="button" onClick={() => void openTag(tag)} title={t('Open the tag “{name}”', { name: tag })} className={`${chip} hover:bg-teal-100 dark:hover:bg-teal-900/70`}>
-                <Hash size={11} />
+                <Hash size={13} />
                 {tag}
               </button>
             ))}
@@ -227,7 +227,7 @@ function TagInput({ tags, known, onChange }: { tags: string[]; known: string[]; 
       <div className="flex flex-wrap items-center gap-1.5">
         {tags.map((tag) => (
           <span key={tag} className={chip}>
-            <Hash size={11} />
+            <Hash size={13} />
             {tag}
             <button type="button" onClick={() => onChange(tags.filter((x) => x !== tag))} aria-label={t('Remove the tag {name}', { name: tag })} className="ml-0.5 rounded-full p-0.5 hover:bg-teal-200 dark:hover:bg-teal-800">
               <X size={10} />
