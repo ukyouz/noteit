@@ -25,7 +25,7 @@ import { isOffline, outbox } from '../offline'
 import { t } from '../i18n'
 import { afterSaves, flushOutbox, inTree, heldNote, loadFolderOnce, onPathsChanged, patchFront, readNoteCached, showCreated, useApp, type TreeSnapshot } from '../state'
 import { findTagNote, TAGS_DIR, tagHooks, tagNotes, tagOfItem } from './tagTree'
-import type { DriveItem, LoadedNote } from '../storage/types'
+import type { DriveItem, LoadedNote } from '../backends/types'
 
 type Base = { id: string; noteId: string; at: number }
 export type JournalEntry =

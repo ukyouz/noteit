@@ -2,7 +2,7 @@
 // notes and folder lists last seen, and an outbox of saves that couldn't
 // reach storage yet. One small IndexedDB key-value store.
 
-import { ConflictError, LocalFileError, type DriveItem, type LoadedNote } from './storage/types'
+import { ConflictError, LocalFileError, type DriveItem, type LoadedNote } from './backends/types'
 
 const DB = 'noteit'
 const STORE = 'kv'

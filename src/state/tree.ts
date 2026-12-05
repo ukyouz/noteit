@@ -1,6 +1,6 @@
 import type { State } from './store'
 import { ATTACHMENTS_DIR } from '../notes/attachmentPaths'
-import { type DriveItem } from '../storage/types'
+import { type DriveItem } from '../backends/types'
 import * as offline from '../offline'
 import { isOffline } from '../offline'
 import { type GetState, type SetState, TEMP_PREFIX, folderLoads, message } from './shared'

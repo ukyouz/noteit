@@ -1,4 +1,4 @@
-import { type DriveItem, type TrashedItem } from '../storage/types'
+import { type DriveItem, type TrashedItem } from '../backends/types'
 import { t } from '../i18n'
 import { useSettings } from '../settings'
 import { type GetState, type SetState, TEMP_PREFIX, editorRef, message, noteCache, pendingCreates, resolveId, versions } from './shared'

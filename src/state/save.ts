@@ -1,4 +1,4 @@
-import { ConflictError, type LoadedNote, type SaveResult } from '../storage/types'
+import { ConflictError, type LoadedNote, type SaveResult } from '../backends/types'
 import { type LinkMap, rewriteLinks } from '../notes/noteLinks'
 import * as offline from '../offline'
 import { isOffline } from '../offline'

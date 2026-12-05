@@ -21,7 +21,7 @@ import {
   type NoteEntry,
   type TreeSnapshot,
 } from '../state'
-import type { DriveItem } from '../storage/types'
+import type { DriveItem } from '../backends/types'
 
 /*
  * Links between notes, against the folder tree: making them, opening them,

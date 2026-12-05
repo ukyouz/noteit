@@ -15,7 +15,7 @@ import {
 import { useApp } from '../state'
 import { tagNotes, tagOfItem } from '../notes/tagTree'
 import { addField, fieldsOf, openTag, removeField, renameField } from '../notes/tagIndex'
-import type { DriveItem } from '../storage/types'
+import type { DriveItem } from '../backends/types'
 import { useT } from '../i18n'
 
 const chip =

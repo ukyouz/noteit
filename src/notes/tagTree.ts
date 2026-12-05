@@ -1,5 +1,5 @@
-import { type DriveItem, isMarkdownName } from '../storage/types'
-import { sameTag } from '../notes/frontmatter'
+import { type DriveItem, isMarkdownName } from '../backends/types'
+import { sameTag } from './frontmatter'
 import { type TreeSnapshot, pathOf } from '../state/tree'
 
 /** The folder at the top of the notes folder that holds tag notes. */

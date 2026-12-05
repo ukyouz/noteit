@@ -1,4 +1,4 @@
-import { ConflictError, type AttachmentFile, type DriveItem, type NoteStore, type TrashedItem } from './types'
+import { ConflictError, type AttachmentFile, type DriveItem, type NoteStore, type TrashedItem } from '../types'
 
 // In-memory store used when no Google client ID is configured, so the UI can be
 // developed and tried without Google credentials. Notes start from the .md

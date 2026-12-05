@@ -1,6 +1,6 @@
 import type { State } from './store'
 import { type LinkMap } from '../notes/noteLinks'
-import { type LoadedNote } from '../storage/types'
+import { type LoadedNote } from '../backends/types'
 import { isOffline } from '../offline'
 import { t } from '../i18n'
 

@@ -1,4 +1,4 @@
-import { type DriveItem, type LoadedNote } from '../storage/types'
+import { type DriveItem, type LoadedNote } from '../backends/types'
 import * as offline from '../offline'
 import { isOffline } from '../offline'
 import { t } from '../i18n'

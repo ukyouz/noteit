@@ -7,7 +7,7 @@ import {
   type Revision,
   type TrashedItem,
   TRASH_FOLDER,
-} from './types'
+} from '../types'
 
 // Dropbox with App folder access: everything lives under Dropbox/Apps/noteit,
 // whose root is the path ''. Workspaces are its subfolders. Items are known by

@@ -9,7 +9,7 @@ import {
   type SaveResult,
   type TrashedItem,
   TRASH_FOLDER,
-} from './types'
+} from '../types'
 
 const API = 'https://www.googleapis.com/drive/v3'
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3'

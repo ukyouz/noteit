@@ -1,5 +1,5 @@
 import { loadFolderOnce, useApp } from '../state'
-import type { DriveItem } from '../storage/types'
+import type { DriveItem } from '../backends/types'
 import { t } from '../i18n'
 
 /*

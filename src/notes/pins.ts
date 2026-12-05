@@ -6,7 +6,7 @@
 
 import { create } from 'zustand'
 import { useApp } from '../state'
-import type { DriveItem } from '../storage/types'
+import type { DriveItem } from '../backends/types'
 
 /** A pinned item and the folder it was in when pinned. */
 export type PinnedItem = DriveItem & { parentId?: string }

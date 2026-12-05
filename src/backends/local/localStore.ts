@@ -1,4 +1,4 @@
-import { ConflictError, isMarkdownName, LocalFileError, TRASH_FOLDER, type AttachmentFile, type DriveItem, type NoteStore, type TrashedItem } from './types'
+import { ConflictError, isMarkdownName, LocalFileError, TRASH_FOLDER, type AttachmentFile, type DriveItem, type NoteStore, type TrashedItem } from '../types'
 
 // A folder on this computer, through the browser's File System Access API
 // (Chromium browsers). Files carry no ids of their own, so the store gives each
