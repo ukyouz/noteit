@@ -31,7 +31,7 @@ export function NoteMenuItems({ noteId }: { noteId: string }) {
     items.push({ label: t('Edit'), icon: Pencil, run: () => useApp.getState().setEditing(true), disabled: noteLoading || noteReadOnly })
     if (historySupported) items.push({ label: t('History'), icon: HistoryIcon, run: () => void useHistory.getState().open(noteId) })
   } else if (headerRawSwitch) {
-    items.push({ label: t('Edit plaintext'), icon: FileCode, run: () => useApp.getState().setRawMode(!rawMode), pressed: rawMode })
+    items.push({ label: t('Plaintext mode'), icon: FileCode, run: () => useApp.getState().setRawMode(!rawMode), pressed: rawMode })
   }
   items.push({ label: t('Rename note'), icon: TextCursorInput, separated: items.length > 0, run: () => useRenameRequest.setState((s) => ({ n: s.n + 1 })) })
 

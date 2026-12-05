@@ -127,7 +127,7 @@ export function TagBar({
       {others.length > 0 && (
         <dl className={`${pairs} text-neutral-500`}>
           {others.map(([k, v]) => (
-            <div key={k} className="contents" title={t('Change it in “Edit plaintext”')}>
+            <div key={k} className="contents" title={t('Change it in plaintext mode')}>
               <dt className="text-neutral-400">{k}</dt>
               <dd className="min-w-0 break-words">{v}</dd>
             </div>

@@ -33,7 +33,7 @@ export function NotePane() {
   const path = useApp(useShallow((s) => (s.note ? pathOf(s.note.id, s) : [])))
   const hasNote = !!note
   const historyOpen = useHistory((s) => !!note && s.noteId === note.id)
-  // Below 400px wide, Edit, History, Rename and Edit plaintext fold into one menu.
+  // Below 400px wide, Edit, History, Rename and Plaintext mode fold into one menu.
   const tiny = useWide('(max-width: 399.98px)')
 
   // Cmd/Ctrl+E enters edit mode (Cmd/Ctrl+S saves and leaves it).
@@ -109,7 +109,7 @@ export function NotePane() {
             className={`flex shrink-0 items-center gap-1.5 rounded-md border border-transparent px-2 h-8 text-sm ${iconOnlyOnMobile.button} ${rawMode ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'}`}
           >
             <FileCode size={16} />
-            <span className={iconOnlyOnMobile.label}>{t('Edit plaintext')}</span>
+            <span className={iconOnlyOnMobile.label}>{t('Plaintext mode')}</span>
           </button>
         )}
         {/* History and Edit (Save then Cancel while editing, when History hides) sit close
@@ -123,12 +123,12 @@ export function NotePane() {
           onClick={() => setEditing(!editing)}
           // Saves need the note's version, which loads after its text.
           disabled={!editing && (noteLoading || noteReadOnly)}
-          title={editing ? `Save (${modLabel}S)` : noteReadOnly ? "Can't edit: this note's details didn't load" : `Edit (${modLabel}E)`}
+          title={editing ? `${t('Save')} (${modLabel}S)` : noteReadOnly ? t("Can't edit: this note's details didn't load") : `${t('Edit')} (${modLabel}E)`}
           // Teal text and edge (not filled): the main action (Edit, then Save), shaped like its neighbours.
           className={`flex shrink-0 items-center gap-1.5 rounded-md border border-teal-600 px-3 h-8 text-sm font-medium text-teal-700 hover:bg-teal-50 ${iconOnlyBelowLarge.button} disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent dark:border-teal-500 dark:text-teal-400 dark:hover:bg-teal-950`}
         >
           {editing ? <Save size={16} /> : <Pencil size={16} />}
-          <span className={iconOnlyBelowLarge.label}>{editing ? 'Save' : 'Edit'}</span>
+          <span className={iconOnlyBelowLarge.label}>{editing ? t('Save') : t('Edit')}</span>
         </button>}
         {editing && (
           <button

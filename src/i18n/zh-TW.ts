@@ -113,7 +113,7 @@ const zhTW: Record<string, string> = {
   "Pick a markdown file from the sidebar, or create a new one.": "從側邊欄選擇 Markdown 檔案，或建立新的筆記。",
   "Back to the formatted editor": "回到格式化編輯器",
   "Edit the markdown text": "編輯 Markdown 原始文字",
-  "Edit plaintext": "編輯純文字",
+  "Plaintext mode": "純文字",
   "Cancel (Esc)": "取消（Esc）",
   "Hide contents": "隱藏目錄",
   "Show contents": "顯示目錄",
@@ -140,6 +140,7 @@ const zhTW: Record<string, string> = {
   "Unpin": "取消釘選",
   "Pin": "釘選",
   "Edit": "編輯",
+  "Can't edit: this note's details didn't load": "無法編輯：這則筆記的詳細資料未能載入",
   "More": "更多",
   "Move to…": "移動到…",
   "Move “{name}” to": "將「{name}」移動到",
@@ -174,7 +175,7 @@ const zhTW: Record<string, string> = {
   "Resize tags panel": "調整標籤面板大小",
   "Resize contents panel": "調整目錄面板大小",
   "Open the tag “{name}”": "開啟標籤「{name}」",
-  "Change it in “Edit plaintext”": "請在「編輯純文字」中修改",
+  "Change it in plaintext mode": "請在「純文字」模式中修改",
   "Remove the tag {name}": "移除標籤 {name}",
   "Add tag": "新增標籤",
   "Add a tag": "新增標籤",
@@ -396,6 +397,9 @@ const zhTW: Record<string, string> = {
   "List": "清單",
   "Align column": "欄對齊",
   "Align column (in tables)": "欄對齊（表格中）",
+  "Before": "變更前",
+  "empty": "空白",
+  "You’re offline. Try again once you’re back online.": "你目前離線。恢復連線後再試一次。",
 }
 
 export default zhTW

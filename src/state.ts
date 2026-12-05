@@ -170,7 +170,7 @@ function savedFolder(source: CloudSource, email: string): PickedFolder | null {
   }
 }
 
-const message = (e: unknown) => (isOffline(e) ? 'You’re offline. Try again once you’re back online.' : e instanceof Error ? e.message : String(e))
+const message = (e: unknown) => (isOffline(e) ? t('You’re offline. Try again once you’re back online.') : e instanceof Error ? e.message : String(e))
 
 const emptyWorkspace = {
   folder: null,

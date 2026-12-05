@@ -164,8 +164,8 @@ export function RevisionDiff() {
             {sideBySideDiff ? (
               <div className="grid grid-cols-2 overflow-clip rounded-md border border-neutral-200 font-mono text-[13px] leading-6 dark:border-neutral-800">
                 <ColumnHeader
-                  label={prev ? `Version ${index}` : 'Before'}
-                  time={prev ? format(prev.modifiedTime) : 'empty'}
+                  label={prev ? t('Version {n}', { n: index }) : t('Before')}
+                  time={prev ? format(prev.modifiedTime) : t('empty')}
                 />
                 <ColumnHeader
                   label={t('Version {n}', { n: index + 1 })}

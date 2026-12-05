@@ -113,7 +113,7 @@ const ja: Record<string, string> = {
   "Pick a markdown file from the sidebar, or create a new one.": "サイドバーから Markdown ファイルを選ぶか、新しく作成してください。",
   "Back to the formatted editor": "書式付きエディタに戻る",
   "Edit the markdown text": "Markdown テキストを編集",
-  "Edit plaintext": "プレーンテキストを編集",
+  "Plaintext mode": "プレーンテキスト",
   "Cancel (Esc)": "キャンセル（Esc）",
   "Hide contents": "目次を隠す",
   "Show contents": "目次を表示",
@@ -140,6 +140,7 @@ const ja: Record<string, string> = {
   "Unpin": "固定を解除",
   "Pin": "固定",
   "Edit": "編集",
+  "Can't edit: this note's details didn't load": "編集できません：このノートの詳細を読み込めませんでした",
   "More": "その他",
   "Move to…": "移動…",
   "Move “{name}” to": "「{name}」の移動先",
@@ -174,7 +175,7 @@ const ja: Record<string, string> = {
   "Resize tags panel": "タグパネルのサイズを変更",
   "Resize contents panel": "目次パネルのサイズを変更",
   "Open the tag “{name}”": "タグ「{name}」を開く",
-  "Change it in “Edit plaintext”": "「プレーンテキストを編集」で変更してください",
+  "Change it in plaintext mode": "「プレーンテキスト」モードにて変更してください",
   "Remove the tag {name}": "タグ {name} を削除",
   "Add tag": "タグを追加",
   "Add a tag": "タグを追加",
@@ -396,6 +397,9 @@ const ja: Record<string, string> = {
   "List": "リスト",
   "Align column": "列の配置",
   "Align column (in tables)": "列の配置（表内）",
+  "Before": "変更前",
+  "empty": "空",
+  "You’re offline. Try again once you’re back online.": "オフラインです。オンラインに戻ってからもう一度お試しください。",
 }
 
 export default ja

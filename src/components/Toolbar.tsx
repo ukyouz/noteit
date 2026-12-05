@@ -296,7 +296,7 @@ export function Toolbar({ editor }: { editor: Editor }) {
         className={`ml-auto flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs ${raw ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800'}`}
       >
         <FileCode size={16} />
-        {t('Edit plaintext')}
+        {t('Plaintext mode')}
       </button>
     </div>
   )
