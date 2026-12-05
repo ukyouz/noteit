@@ -531,32 +531,39 @@ body {
   }
 }
 
-/* The navbar, lightly tinted with the primary colour (teal): its background,
-   its edge, and its greys, which take a little of teal's hue, so the search box,
-   button hovers, borders and muted text inside it match, in light and dark alike. */
+/* The navbar, in the primary colour (teal) with white on it. Its greys turn white:
+   the light ones (backgrounds: hovers, the search box) see-through, the darker
+   ones (text and icons) nearly solid; in dark mode the other way round, as the
+   dark: classes use the dark greys for backgrounds and the light ones for text. */
 .app-navbar {
-  --navbar-bg: color-mix(in oklab, var(--color-teal-500) 6%, white);
-  --navbar-edge: color-mix(in oklab, var(--color-teal-600) 35%, white);
-  --color-neutral-50: oklch(97.8% 0.012 182);
-  --color-neutral-100: oklch(95.6% 0.02 182);
-  --color-neutral-200: oklch(91% 0.024 182);
-  --color-neutral-300: oklch(85.5% 0.026 182);
-  --color-neutral-400: oklch(70% 0.045 182);
-  /* Buttons' icons and text: darker than the usual 500, for contrast on the tint. */
-  --color-neutral-500: oklch(44% 0.045 182);
-  --color-neutral-600: oklch(43% 0.04 182);
-  --color-neutral-700: oklch(36% 0.035 182);
-  --color-neutral-800: oklch(29% 0.022 182);
-  --color-neutral-900: oklch(22% 0.018 182);
-  --color-neutral-950: oklch(16% 0.014 182);
-  /* Text without a colour of its own takes a tinted grey too. */
-  color: var(--color-neutral-900);
+  --navbar-bg: var(--color-teal-600);
+  --navbar-edge: var(--color-teal-700);
+  --color-neutral-50: rgb(255 255 255 / 0.1);
+  --color-neutral-100: rgb(255 255 255 / 0.16);
+  --color-neutral-200: rgb(255 255 255 / 0.25);
+  --color-neutral-300: rgb(255 255 255 / 0.35);
+  --color-neutral-400: rgb(255 255 255 / 0.7);
+  --color-neutral-500: rgb(255 255 255 / 0.9);
+  --color-neutral-600: rgb(255 255 255 / 0.92);
+  --color-neutral-700: rgb(255 255 255 / 0.95);
+  --color-neutral-800: white;
+  --color-neutral-900: white;
+  --color-neutral-950: white;
+  color: white;
 }
 .dark .app-navbar {
-  color: var(--color-neutral-100);
-  --color-neutral-500: oklch(70% 0.045 182);
-  --navbar-bg: color-mix(in oklab, var(--color-teal-500) 10%, oklch(14.5% 0 0));
-  --navbar-edge: color-mix(in oklab, var(--color-teal-500) 35%, oklch(14.5% 0 0));
+  /* The same teal as in light mode (--navbar-bg, --navbar-edge). */
+  --color-neutral-50: white;
+  --color-neutral-100: white;
+  --color-neutral-200: rgb(255 255 255 / 0.95);
+  --color-neutral-300: rgb(255 255 255 / 0.92);
+  --color-neutral-400: rgb(255 255 255 / 0.7);
+  --color-neutral-500: rgb(255 255 255 / 0.9);
+  --color-neutral-600: rgb(255 255 255 / 0.35);
+  --color-neutral-700: rgb(255 255 255 / 0.25);
+  --color-neutral-800: rgb(255 255 255 / 0.16);
+  --color-neutral-900: rgb(255 255 255 / 0.12);
+  --color-neutral-950: rgb(255 255 255 / 0.1);
 }
 
 /* Menus opening from the navbar (settings, account, search results) keep the plain greys. */

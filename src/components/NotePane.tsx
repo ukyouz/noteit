@@ -124,8 +124,8 @@ export function NotePane() {
           // Saves need the note's version, which loads after its text.
           disabled={!editing && (noteLoading || noteReadOnly)}
           title={editing ? `Save (${modLabel}S)` : noteReadOnly ? "Can't edit: this note's details didn't load" : `Edit (${modLabel}E)`}
-          // Teal: the main action (Edit, then Save).
-          className={`flex shrink-0 items-center gap-1.5 rounded-md border border-teal-600 bg-teal-600 px-3 h-8 text-sm text-white hover:border-teal-700 hover:bg-teal-700 ${iconOnlyBelowLarge.button} disabled:cursor-not-allowed disabled:opacity-50 dark:border-teal-600 dark:bg-teal-600 dark:hover:border-teal-500 dark:hover:bg-teal-500`}
+          // Teal text and edge (not filled): the main action (Edit, then Save), shaped like its neighbours.
+          className={`flex shrink-0 items-center gap-1.5 rounded-md border border-teal-600 px-3 h-8 text-sm font-medium text-teal-700 hover:bg-teal-50 ${iconOnlyBelowLarge.button} disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent dark:border-teal-500 dark:text-teal-400 dark:hover:bg-teal-950`}
         >
           {editing ? <Save size={16} /> : <Pencil size={16} />}
           <span className={iconOnlyBelowLarge.label}>{editing ? 'Save' : 'Edit'}</span>
