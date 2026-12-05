@@ -6,7 +6,8 @@ import { isCloud, providers } from '../backends/cloud'
 import { useApp } from '../state'
 import type { TrashedItem } from '../backends/types'
 import { locale, useT } from '../i18n'
-import { Modal, modalButton } from './Modal'
+import { Modal, modalButton, modalPrimaryButton } from './Modal'
+import { SelectMark, SelectableTable, rowKeys, selectableRow, td, th } from './SelectableTable'
 
 const displayName = (item: TrashedItem) => (item.isFolder ? item.name : item.name.replace(/\.(md|markdown)$/i, ''))
 
@@ -78,7 +79,8 @@ function TrashDialog({ onClose }: { onClose: () => void }) {
   const origin = useOrigin()
   const [items, setItems] = useState<TrashedItem[] | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState<Set<string>>(new Set())
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [restoring, setRestoring] = useState(false)
 
   useEffect(() => {
     let live = true
@@ -96,15 +98,26 @@ function TrashDialog({ onClose }: { onClose: () => void }) {
     }
   }, [store, rootId])
 
-  const restore = async (item: TrashedItem) => {
-    setBusy((b) => new Set(b).add(item.id))
-    const ok = await restoreItem(item)
-    setBusy((b) => {
-      const next = new Set(b)
-      next.delete(item.id)
+  // Click selects just that row (again: none); ⌘/Ctrl-click, or the mark, adds or removes it.
+  const select = (id: string, add: boolean) =>
+    setPicked((p) => {
+      if (!add) return p.size === 1 && p.has(id) ? new Set() : new Set([id])
+      const next = new Set(p)
+      if (!next.delete(id)) next.add(id)
       return next
     })
-    if (ok) setItems((list) => list?.filter((i) => i.id !== item.id) ?? null)
+
+  // One at a time: each restore can change where the next one goes (a folder with its notes).
+  const restoreSelected = async () => {
+    if (!items) return
+    setRestoring(true)
+    const done = new Set<string>()
+    for (const item of items.filter((i) => picked.has(i.id))) {
+      if (await restoreItem(item)) done.add(item.id)
+    }
+    setRestoring(false)
+    setItems((list) => list?.filter((i) => !done.has(i.id)) ?? null)
+    setPicked((p) => new Set([...p].filter((id) => !done.has(id))))
   }
 
   const showTime = !!items?.some((i) => i.trashedTime)
@@ -115,7 +128,14 @@ function TrashDialog({ onClose }: { onClose: () => void }) {
       size="lg"
       title={t('Trash')}
       icon={Trash}
-      footer={<button type="button" autoFocus onClick={onClose} className={modalButton}>{t('Close')}</button>}
+      footer={
+        <>
+          <button type="button" autoFocus onClick={onClose} className={modalButton}>{t('Close')}</button>
+          <button type="button" disabled={!picked.size || restoring} onClick={() => void restoreSelected()} className={modalPrimaryButton}>
+            <RotateCcw size={14} /> {t('Restore')}{picked.size > 1 ? ` ${picked.size}` : ''}
+          </button>
+        </>
+      }
     >
         <p className="text-xs text-neutral-500">
           {source === 'demo'
@@ -129,63 +149,59 @@ function TrashDialog({ onClose }: { onClose: () => void }) {
                     trash: isCloud(source) ? t(providers[source].ownTrash) : t('the trash'),
                   })}
         </p>
-        <div className="overflow-x-auto">
-          {error ? (
-            <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
-          ) : !items ? (
-            <p className="text-sm text-neutral-500">{t('Loading…')}</p>
-          ) : !items.length ? (
-            <p className="text-sm text-neutral-500">{t('Nothing deleted.')}</p>
-          ) : (
-            <table className="w-full min-w-[32rem] table-fixed border-collapse text-sm">
-              <thead className="sticky top-0 bg-white text-left text-xs text-neutral-500 dark:bg-neutral-900">
-                <tr className="border-b border-neutral-200 dark:border-neutral-800">
-                  <th className="py-1.5 pl-1 font-medium">{t('Name')}</th>
-                  <th className="w-1/3 py-1.5 font-medium">{t('From')}</th>
-                  {showTime && <th className="w-36 py-1.5 font-medium">{t('Deleted')}</th>}
-                  <th className="w-24 py-1.5">
-                    <span className="sr-only">{t('Restore')}</span>
-                  </th>
+        {error ? (
+          <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+        ) : !items ? (
+          <p className="text-sm text-neutral-500">{t('Loading…')}</p>
+        ) : !items.length ? (
+          <p className="text-sm text-neutral-500">{t('Nothing deleted.')}</p>
+        ) : (
+          <SelectableTable
+            label={t('Trash')}
+            minWidth="min-w-0"
+            headers={
+              <>
+                <th className={`${th} w-full`}>{t('Name')}</th>
+                <th className={th}>{t('From')}</th>
+                {showTime && <th className={th}>{t('Deleted')}</th>}
+              </>
+            }
+          >
+            {items.map((item) => {
+              const Icon = item.isFolder ? Folder : FileText
+              const from = origin(item, items)
+              const on = picked.has(item.id)
+              return (
+                <tr
+                  key={item.id}
+                  tabIndex={0}
+                  aria-selected={on}
+                  onClick={(e) => select(item.id, e.metaKey || e.ctrlKey)}
+                  onKeyDown={rowKeys(() => select(item.id, false))}
+                  className={selectableRow(on)}
+                >
+                  <td className={td}>
+                    <SelectMark on={on} onToggle={() => select(item.id, true)} />
+                  </td>
+                  <td className={`${td} max-w-0`} title={item.name}>
+                    <span className="flex items-center gap-1.5">
+                      <Icon size={15} className="shrink-0 text-neutral-400" />
+                      <span className="truncate">{displayName(item)}</span>
+                    </span>
+                  </td>
+                  <td className={`${td} text-xs text-neutral-500`} title={from ?? 'Its folder isn’t open in the sidebar, or is gone (then Restore puts it at the top level)'}>
+                    {from ?? '—'}
+                  </td>
+                  {showTime && (
+                    <td className={`${td} text-xs text-neutral-500`} title={exact(item.trashedTime)}>
+                      {deletedAgo(item.trashedTime)}
+                    </td>
+                  )}
                 </tr>
-              </thead>
-              <tbody>
-                {items.map((item) => {
-                  const Icon = item.isFolder ? Folder : FileText
-                  const from = origin(item, items)
-                  return (
-                    <tr key={item.id} className="border-b border-neutral-100 last:border-0 hover:bg-neutral-50 dark:border-neutral-800/60 dark:hover:bg-neutral-800/50">
-                      <td className="py-1.5 pl-1">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <Icon size={15} className="shrink-0 text-neutral-400" />
-                          <span className="truncate" title={item.name}>{displayName(item)}</span>
-                        </div>
-                      </td>
-                      <td className="truncate py-1.5 text-xs text-neutral-500" title={from ?? 'Its folder isn’t open in the sidebar, or is gone (then Restore puts it at the top level)'}>
-                        {from ?? '—'}
-                      </td>
-                      {showTime && (
-                        <td className="truncate py-1.5 text-xs text-neutral-500" title={exact(item.trashedTime)}>
-                          {deletedAgo(item.trashedTime)}
-                        </td>
-                      )}
-                      <td className="py-1.5 pr-1 text-right">
-                        <button
-                          type="button"
-                          onClick={() => void restore(item)}
-                          disabled={busy.has(item.id)}
-                          aria-label={t('Restore {name}', { name: displayName(item) })}
-                          className="inline-flex items-center gap-1 rounded-md border border-neutral-300 px-2 py-1 text-xs hover:bg-neutral-100 disabled:opacity-40 dark:border-neutral-700 dark:hover:bg-neutral-800"
-                        >
-                          <RotateCcw size={12} /> {t('Restore')}
-                        </button>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          )}
-        </div>
+              )
+            })}
+          </SelectableTable>
+        )}
     </Modal>
   )
 }
