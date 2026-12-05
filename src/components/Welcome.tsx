@@ -123,7 +123,7 @@ export function InstallAppButton() {
   const noFolders = !supportsLocalFolders && !isMobile
   const note = !evt && !isIOS ? (noFolders ? 'This browser can’t open local folders or install as a PWA.\nChrome or Edge is recommended.' : 'This browser can’t install as a PWA.\nChrome or Edge is recommended.') : noFolders ? 'This browser can’t open local folders.' : null
   return (
-    <div className="flex flex-col items-center gap-1">
+    <div className="mt-2 flex w-full max-w-md flex-col items-center gap-1 border-t border-neutral-200 pt-4 dark:border-neutral-800">
       <button
         type="button"
         disabled={!evt && !isIOS}
@@ -208,9 +208,7 @@ export function SignInScreen() {
           </button>
         )}
       </div>
-      <div className="mt-2 flex w-full max-w-md flex-col items-center border-t border-neutral-200 pt-4 dark:border-neutral-800">
-        <InstallAppButton />
-      </div>
+      <InstallAppButton />
     </Screen>
   )
 }
