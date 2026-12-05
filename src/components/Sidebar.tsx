@@ -1,5 +1,6 @@
 import {
-  ArrowDownUp,
+  ArrowDownNarrowWide,
+  ArrowDownWideNarrow,
   ChevronRight,
   FileText,
   Folder,
@@ -847,7 +848,7 @@ function NotesHeader() {
         <FileText size={12} className="shrink-0" /> {t('Notes')}
       </h2>
       <label className="flex h-5.5 min-w-0 items-center gap-1 rounded-md px-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-900" title={t('Sort by')}>
-        <ArrowDownUp size={12} className="shrink-0" />
+        {by === 'name' ? <ArrowDownNarrowWide size={12} className="shrink-0" /> : <ArrowDownWideNarrow size={12} className="shrink-0" />}
         <select
           value={by}
           onChange={(e) => set({ by: e.target.value as SortBy })}
