@@ -270,7 +270,7 @@ export function Toolbar({ editor }: { editor: Editor }) {
   }
   const group = 'flex shrink-0 items-center gap-0.5 border-r border-neutral-200 pr-1 dark:border-neutral-800'
   return (
-    <div className="flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-neutral-200 px-3 py-1 dark:border-neutral-800">
+    <div className="note-toolbar flex h-(--toolbar-h) shrink-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-neutral-200 bg-white px-3 dark:border-neutral-800 dark:bg-neutral-950">
       <div className={group}>{tools[0].map(button)}</div>
       <div className={group}>
         <HeadingSelect editor={editor} disabled={raw} />

@@ -2,6 +2,7 @@ import type { Editor } from '@tiptap/react'
 import { useEditorState } from '@tiptap/react'
 import { useEffect, useState } from 'react'
 import { useT } from '../i18n'
+import { useSettings } from '../settings'
 
 type Heading = { level: number; text: string; pos: number }
 
@@ -29,9 +30,11 @@ export function Toc({ editor, onPick }: { editor: Editor; onPick?: () => void })
   })
   const [active, setActive] = useState(-1)
 
-  // Mark the heading of the part of the note in view.
+  // Mark the heading of the part of the note in view. The note scrolls in its own
+  // pane, or with the whole page when the navbar is set to Top.
+  const navPosition = useSettings((s) => s.navPosition)
   useEffect(() => {
-    const scroller = editor.view.dom.closest('.overflow-y-auto')
+    const scroller = scrollerOf(editor.view.dom)
     if (!scroller) return
     const update = () => {
       const top = scroller.getBoundingClientRect().top + 80
@@ -45,7 +48,7 @@ export function Toc({ editor, onPick }: { editor: Editor; onPick?: () => void })
     update()
     scroller.addEventListener('scroll', update, { passive: true })
     return () => scroller.removeEventListener('scroll', update)
-  }, [editor, headings])
+  }, [editor, headings, navPosition])
 
   const go = (h: Heading) => {
     domOf(editor, h.pos)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
@@ -67,10 +70,12 @@ export function Toc({ editor, onPick }: { editor: Editor; onPick?: () => void })
                 onMouseDown={(e) => e.preventDefault()} // Keep the editor's cursor.
                 onClick={() => go(h)}
                 title={h.text}
-                style={{ paddingLeft: `${0.5 + (h.level - minLevel) * 0.75}rem` }}
-                className={`block w-full truncate rounded py-1 pr-2 text-left ${i === active ? 'font-medium text-teal-700 dark:text-teal-400' : 'text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100'} hover:bg-neutral-100 dark:hover:bg-neutral-800`}
+                style={{ paddingLeft: `${(h.level - minLevel) * 0.75}rem` }}
+                className={`flex w-full gap-1.5 rounded py-1 pr-2 text-left ${i === active ? 'font-medium text-teal-700 dark:text-teal-400' : 'text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100'} hover:bg-neutral-100 dark:hover:bg-neutral-800`}
               >
-                {h.text}
+                {/* A dash marks each entry, like a markdown list. */}
+                <span aria-hidden className="shrink-0 text-neutral-400 dark:text-neutral-500">-</span>
+                <span className="truncate">{h.text}</span>
               </button>
             </li>
           ))}
@@ -78,4 +83,12 @@ export function Toc({ editor, onPick }: { editor: Editor; onPick?: () => void })
       )}
     </nav>
   )
+}
+
+/** The nearest ancestor that scrolls. */
+function scrollerOf(el: Element): Element | null {
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    if (/auto|scroll/.test(getComputedStyle(node).overflowY)) return node
+  }
+  return null
 }

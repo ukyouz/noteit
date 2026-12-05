@@ -10,8 +10,11 @@ import { useT } from '../i18n'
 const barButton =
   'flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-sm text-amber-900 hover:bg-amber-100 disabled:opacity-40 disabled:hover:bg-transparent dark:text-amber-200 dark:hover:bg-amber-900/50'
 
-/** Opens the open note's history; only where the store keeps past versions, and not while editing. */
-export function HistoryToggle({ noteId, className }: { noteId: string; className: string }) {
+/**
+ * Opens the open note's history; only where the store keeps past versions, and not while editing.
+ * With labelClassName, it shows its name beside the icon, styled (or hidden) by that class.
+ */
+export function HistoryToggle({ noteId, className, labelClassName }: { noteId: string; className: string; labelClassName?: string }) {
   const t = useT()
   const supported = useApp((s) => !!s.store.listRevisions)
   const editing = useApp((s) => s.editing)
@@ -20,6 +23,7 @@ export function HistoryToggle({ noteId, className }: { noteId: string; className
   return (
     <button type="button" onClick={() => void open(noteId)} title={t('History')} aria-label={t('History')} className={className}>
       <HistoryIcon size={16} />
+      {labelClassName !== undefined && <span className={labelClassName}>{t('History')}</span>}
     </button>
   )
 }

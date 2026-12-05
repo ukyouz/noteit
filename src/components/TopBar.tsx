@@ -20,8 +20,10 @@ import {
   Settings,
   Sun,
   UserRoundCog,
+  X,
   type LucideIcon,
 } from 'lucide-react'
+import { atBarEnd, atBarStart, barPadding, iconButton } from './barStyles'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { Account } from '../account'
 import { cloudSources, isCloud, isDemoMode, providers } from '../cloud'
@@ -53,6 +55,37 @@ function useDismiss(ref: RefObject<HTMLElement | null>, open: boolean, close: ()
       document.removeEventListener('keydown', onEvent)
     }
   }, [ref, open, close])
+}
+
+/**
+ * On screens narrower than the Settings menu (23rem, plus a margin), a navbar
+ * menu is a dialog with an even 0.75rem margin from the screen's edges, over a
+ * dimmed page.
+ */
+const dialogOnSmall =
+  'max-[24rem]:fixed max-[24rem]:inset-x-3 max-[24rem]:top-3 max-[24rem]:bottom-auto max-[24rem]:z-50 max-[24rem]:m-0 max-[24rem]:w-auto max-[24rem]:max-w-none'
+
+/** The dimmed page behind a menu shown as a dialog; a tap on it closes the menu. */
+function SmallScreenBackdrop({ onClose }: { onClose: () => void }) {
+  return <div className="fixed inset-0 z-40 bg-black/30 min-[24rem]:hidden" onClick={onClose} />
+}
+
+/** A menu's title and close button, shown only while it is a dialog (see dialogOnSmall). */
+function SmallScreenHeader({ title, onClose, className = '' }: { title: string; onClose: () => void; className?: string }) {
+  const t = useT()
+  return (
+    <div className={`flex items-center justify-between border-b border-neutral-200 px-3 py-2 min-[24rem]:hidden dark:border-neutral-800 ${className}`}>
+      <h2 className="text-sm font-semibold">{title}</h2>
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label={t('Close')}
+        className="rounded-md p-1 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+      >
+        <X size={17} />
+      </button>
+    </div>
+  )
 }
 
 const popup =
@@ -120,8 +153,8 @@ const themes: { value: Theme; label: string; icon: LucideIcon }[] = [
 ]
 
 const navPositions: { value: NavPosition; label: string; icon: LucideIcon; desc: string }[] = [
-  { value: 'floating', label: 'Floating', icon: PanelTopDashed, desc: 'At the top, sliding away as you scroll a note.' },
-  { value: 'top', label: 'Top', icon: PanelTop, desc: 'Always at the top.' },
+  { value: 'top', label: 'Top', icon: PanelTopDashed, desc: 'At the top, scrolling away with the note.' },
+  { value: 'fixedTop', label: 'Fixed top', icon: PanelTop, desc: 'Always at the top.' },
   { value: 'bottom', label: 'Bottom', icon: PanelBottom, desc: 'Always at the bottom.' },
 ]
 
@@ -131,12 +164,17 @@ const editorStyles: { value: EditorStyle; label: string; icon: LucideIcon; desc:
 ]
 
 /** The small triangle on a menu's top edge, pointing up at the button (aligned for a ~28px button at the right). */
-function MenuPointer() {
+/**
+ * Points at the menu's button from the menu's right edge. `right` centres it under
+ * the button: right-2 for the 28px avatar; right-[9px] for the 32px settings
+ * button (its middle, 16px in, less the menu's 1px border and half the 12px pointer).
+ */
+function MenuPointer({ right = 'right-2' }: { right?: string }) {
   const atBottom = useNavAtBottom()
   return (
     <span
       aria-hidden
-      className={`absolute right-2 size-3 rotate-45 border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900 ${atBottom ? '-bottom-1.5 border-r border-b' : '-top-1.5 border-t border-l'}`}
+      className={`absolute ${right} size-3 rotate-45 border-neutral-200 max-[24rem]:hidden bg-white dark:border-neutral-800 dark:bg-neutral-900 ${atBottom ? '-bottom-1.5 border-r border-b' : '-top-1.5 border-t border-l'}`}
     />
   )
 }
@@ -166,11 +204,14 @@ function SettingsMenu() {
   useDismiss(ref, open, () => setOpen(false))
 
   return (
-    <div className="relative" ref={ref}>
+    // Pulled right like the sidebar toggle is pulled left, so the gear sits as far
+    // from the bar's right edge as the menu icon from its left.
+    <div className={`relative ${atBarEnd}`} ref={ref}>
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        className="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+        // A 32px target, like the sidebar toggle and the note bar's buttons.
+        className={`${iconButton} text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800`}
         aria-label={t('Settings')}
         aria-expanded={open}
         title={t('Settings')}
@@ -178,10 +219,18 @@ function SettingsMenu() {
         <Settings size={17} />
       </button>
       {open && (
-        <div className={`${popup} ${menuSide(atBottom)} w-[23rem] max-w-[calc(100vw-1rem)] p-0!`}>
-          <MenuPointer />
+        <>
+        {/* Screens narrower than this menu: a dialog over a dimmed page instead of a dropdown. */}
+        <SmallScreenBackdrop onClose={() => setOpen(false)} />
+        <div
+          role="dialog"
+          aria-label={t('Settings')}
+          className={`${popup} ${menuSide(atBottom, 'icon')} w-[23rem] max-w-[calc(100vw-1rem)] p-0! ${dialogOnSmall}`}
+        >
+          <MenuPointer right="right-[9px]" />
           {/* Scrolls when the window is too short for it; the pointer stays outside. */}
-          <div className="max-h-[calc(100dvh-4.5rem)] overflow-y-auto rounded-lg p-3">
+          <div className="max-h-[calc(100dvh-4.5rem)] overflow-y-auto rounded-lg p-3 max-[24rem]:max-h-[calc(100dvh-1.5rem)]">
+          <SmallScreenHeader title={t('Settings')} onClose={() => setOpen(false)} className="-mx-3 -mt-3 mb-3" />
           <p className="mb-2 text-xs font-semibold text-neutral-500">{t('Interface')}</p>
           <div className="flex items-center justify-between gap-3">
             <label htmlFor="ui-lang" className="text-sm font-medium">{t('Language')}</label>
@@ -335,6 +384,7 @@ function SettingsMenu() {
           <AppVersion />
           </div>
         </div>
+        </>
       )}
     </div>
   )
@@ -498,8 +548,11 @@ function AccountMenu() {
         )}
       </button>
       {open && !cloud && (
-        <div className={`${popup} ${menuSide(atBottom)} w-64`}>
+        <>
+        <SmallScreenBackdrop onClose={() => setOpen(false)} />
+        <div role="dialog" aria-label={t('Workspace')} className={`${popup} ${menuSide(atBottom, 'avatar')} w-64 ${dialogOnSmall}`}>
           <MenuPointer />
+          <SmallScreenHeader title={t('Workspace')} onClose={() => setOpen(false)} className="-mx-1 -mt-1 mb-1" />
           {source === 'local' && (
             <div className="border-b border-neutral-200 px-2 pt-1.5 pb-2.5 dark:border-neutral-800">
               <p className="truncate font-medium">{folder?.name}</p>
@@ -526,10 +579,14 @@ function AccountMenu() {
               ))}
           </div>
         </div>
+        </>
       )}
       {open && cloud && (
-        <div className={`${popup} ${menuSide(atBottom)} w-64`}>
+        <>
+        <SmallScreenBackdrop onClose={() => setOpen(false)} />
+        <div role="dialog" aria-label={t('Account')} className={`${popup} ${menuSide(atBottom, 'avatar')} w-64 ${dialogOnSmall}`}>
           <MenuPointer />
+          <SmallScreenHeader title={t('Account')} onClose={() => setOpen(false)} className="-mx-1 -mt-1 mb-1" />
           {account && (
             <div className="flex items-center gap-2.5 px-2 pt-1.5 pb-1.5">
               <Avatar account={account} size={32} />
@@ -580,6 +637,7 @@ function AccountMenu() {
             )}
           </div>
         </div>
+        </>
       )}
     </div>
   )
@@ -629,20 +687,22 @@ export function TopBar({ minimal = false }: { minimal?: boolean }) {
   return (
     <NavAtBottom.Provider value={atBottom}>
     <header
-      className={`flex items-center gap-3 border-neutral-200 bg-white px-3 py-2 dark:border-neutral-800 dark:bg-neutral-950 ${atBottom ? 'border-t' : 'border-b'}`}
+      className={`relative flex h-(--nav-h) shrink-0 items-center gap-3 border-neutral-200 bg-white ${barPadding} dark:border-neutral-800 dark:bg-neutral-950 ${atBottom ? 'border-t' : 'border-b'}`}
     >
       {!minimal && (
         <button
           type="button"
-          className="rounded-md p-1 hover:bg-neutral-100 md:hidden dark:hover:bg-neutral-800"
+          // A 32px target like the note bar's buttons; pulled left so the icon stays where it was.
+          className={`${atBarStart} ${iconButton} hover:bg-neutral-100 md:hidden dark:hover:bg-neutral-800`}
           onClick={() => setSidebarOpen(!sidebarOpen)}
           aria-label={t('Toggle sidebar')}
         >
           <Menu size={18} />
         </button>
       )}
-      {/* The brand, in the accent color (teal), like the tab icon. */}
-      <div className="flex items-center gap-2 font-semibold text-teal-700 dark:text-teal-400">
+      {/* The brand, in the accent color (teal), like the tab icon. Beside the sidebar
+          toggle (small screens), 8px after it rather than the bar's 12px gap. */}
+      <div className={`flex items-center gap-2 font-semibold text-teal-700 dark:text-teal-400 ${minimal ? '' : 'max-md:-ml-1'}`}>
         <NotebookPen size={18} />
         <span>noteit</span>
       </div>

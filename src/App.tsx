@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type UIEvent } from 'react'
+import { useEffect, type CSSProperties } from 'react'
 import { ConflictDialog, DiscardChangesDialog, ErrorToast, NoticeToast, UnsavedChangesDialog, WorkspaceChooser } from './components/Dialogs'
 import { NotePane } from './components/NotePane'
 import { Sidebar } from './components/Sidebar'
@@ -12,69 +12,35 @@ import { startTags } from './tagIndex'
 import { startNoteUrl } from './noteUrl'
 import { useApp } from './state'
 
-/**
- * Floating navbar: hide it while a note scrolls down, bring it back on any
- * scroll up or at the top. Its height is pulled up out of view, so the note's
- * name bar (outside the note's scroller) becomes the top line.
- */
-function useFloatingNav(on: boolean) {
-  const [hidden, setHidden] = useState(false)
-  const last = useRef(new WeakMap<EventTarget, number>())
-  useEffect(() => {
-    if (!on) setHidden(false)
-  }, [on])
-  const onScroll = (e: UIEvent) => {
-    if (!on || !(e.target instanceof HTMLElement)) return
-    const top = e.target.scrollTop
-    const before = last.current.get(e.target) ?? 0
-    last.current.set(e.target, top)
-    if (top < 8) setHidden(false)
-    else if (top - before > 4) setHidden(true)
-    else if (before - top > 4) setHidden(false)
-  }
-  return { hidden: on && hidden, onScroll }
-}
-
 function MainLayout() {
   const sidebarOpen = useApp((s) => s.sidebarOpen)
   const setSidebarOpen = useApp((s) => s.setSidebarOpen)
   const sidebarWidth = useSettings((s) => s.sidebarWidth)
   const navPosition = useSettings((s) => s.navPosition)
-  const nav = useFloatingNav(navPosition === 'floating')
-  const navRef = useRef<HTMLDivElement>(null)
+  // Top: the page scrolls as a whole and the navbar scrolls away (see .nav-top in index.css).
+  const pageScroll = navPosition === 'top'
   return (
-    <div className="flex h-full flex-col overflow-hidden">
-      {navPosition !== 'bottom' && (
-        <div
-          ref={navRef}
-          className="relative z-30 transition-[margin] duration-200"
-          style={{ marginTop: nav.hidden ? -(navRef.current?.offsetHeight ?? 0) : 0 }}
-          inert={nav.hidden}
-        >
-          <TopBar />
-        </div>
-      )}
-      <div className="relative flex min-h-0 flex-1">
-        {/* Sidebar: fixed column on desktop, slide-over drawer on narrow screens. */}
+    <div className={`flex h-full flex-col ${pageScroll ? 'nav-top overflow-y-auto' : 'overflow-hidden'}`}>
+      {/* Always rendered here, moved to the bottom by flex order, so changing the
+          position keeps the navbar (and an open Settings menu) in place in the tree. */}
+      <div className={`relative z-30 shrink-0 ${navPosition === 'bottom' ? 'order-last' : ''}`}>
+        <TopBar />
+      </div>
+      <div className={`relative flex ${pageScroll ? 'min-h-full shrink-0 grow' : 'min-h-0 flex-1'}`}>
         {sidebarOpen && (
-          <div className="absolute inset-0 z-10 bg-black/30 md:hidden" onClick={() => setSidebarOpen(false)} />
+          <div className="app-sidebar-backdrop absolute inset-0 z-10 bg-black/30 md:hidden" onClick={() => setSidebarOpen(false)} />
         )}
         <aside
           style={{ '--sidebar-w': `${sidebarWidth}px` } as CSSProperties}
-          className={`absolute inset-y-0 left-0 z-20 w-64 shrink-0 border-r border-neutral-200 bg-neutral-50 transition-transform md:relative md:w-(--sidebar-w) md:translate-x-0 dark:border-neutral-800 dark:bg-neutral-950 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}
+          className={`app-sidebar absolute inset-y-0 left-0 z-20 w-64 shrink-0 border-r border-neutral-200 bg-neutral-50 transition-transform md:relative md:w-(--sidebar-w) md:translate-x-0 dark:border-neutral-800 dark:bg-neutral-950 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}
         >
           <Sidebar />
           <SidebarResizeHandle />
         </aside>
-        <main className="flex min-w-0 flex-1" onScrollCapture={nav.onScroll}>
+        <main className="relative z-0 flex min-w-0 flex-1">
           <NotePane />
         </main>
       </div>
-      {navPosition === 'bottom' && (
-        <div className="relative z-30">
-          <TopBar />
-        </div>
-      )}
     </div>
   )
 }

@@ -1,9 +1,7 @@
-import { X } from 'lucide-react'
-import { useEffect, useRef, type ReactNode } from 'react'
-import { useT } from '../i18n'
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 
 /**
- * A panel floating over the note on narrow windows. A click outside it (except
+ * A panel floating over the note on narrow windows, pointing up at its toggle. A click outside it (except
  * on its toggle, marked `data-panel-toggle={name}`, or in a dialog) closes it, and
  * so does Esc outside edit mode (where Esc cancels editing).
  */
@@ -22,8 +20,47 @@ export function FloatingPanel({
   onClose: () => void
   children: ReactNode
 }) {
-  const t = useT()
   const box = useRef<HTMLElement>(null)
+  const pointer = useRef<HTMLSpanElement>(null)
+
+  // Line the pointer up with the toggle's middle, kept inside the panel's rounded corners,
+  // and its tip with the toggle's bottom.
+  useLayoutEffect(() => {
+    const place = () => {
+      const toggle = document.querySelector(`[data-panel-toggle="${name}"]`)
+      if (!toggle || !box.current || !pointer.current) return
+      const t = toggle.getBoundingClientRect()
+      const b = box.current.getBoundingClientRect()
+      const x = t.left + t.width / 2 - b.left - 6
+      pointer.current.style.left = `${Math.min(Math.max(x, 10), b.width - 22)}px`
+      // Lift the panel so the pointer's tip touches the toggle's bottom edge. Measured
+      // from what follows the note bar, which scrolls with the layer, as the bar itself
+      // may be stuck at the top of the page.
+      const panel = box.current
+      const layer = panel.parentElement!
+      const bar = toggle.closest('.note-bar')
+      const below = bar?.nextElementSibling
+      if (!bar || !below) return
+      // How far the rotated pointer's tip reaches above the panel (about 7.5px).
+      const tipAbove = b.top - pointer.current.getBoundingClientRect().top
+      // The tip tucks 1px into the toggle, so the two read as touching.
+      const tipBelowBar = t.bottom - 1 - bar.getBoundingClientRect().bottom + tipAbove
+      const ownTop = layer.getBoundingClientRect().top + parseFloat(getComputedStyle(layer).paddingTop)
+      panel.style.marginTop = `${below.getBoundingClientRect().top + tipBelowBar - ownTop}px`
+      // When the page scrolls as a whole, it sticks at the same gap below the stuck bar.
+      if (panel.closest('.nav-top')) panel.style.top = `${bar.getBoundingClientRect().height + tipBelowBar}px`
+    }
+    place()
+    const observer = new ResizeObserver(place)
+    // The layer resizes when the toolbar above it comes or goes.
+    if (box.current) observer.observe(box.current)
+    if (box.current?.parentElement) observer.observe(box.current.parentElement)
+    window.addEventListener('resize', place)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', place)
+    }
+  }, [name])
 
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
@@ -44,23 +81,23 @@ export function FloatingPanel({
   }, [name, editing, onClose])
 
   return (
+    // A layer over the note: the panel sits just below its top edge, at the left or
+    // right, and (when the page scrolls as a whole) sticks below the note's bars.
+    <div className={`pointer-events-none absolute inset-0 z-20 flex flex-col p-2 ${side === 'left' ? 'items-start' : 'items-end'}`}>
     <section
       ref={box}
       aria-label={label}
-      className={`absolute top-2 z-20 flex max-h-[calc(100%-1rem)] w-72 max-w-[calc(100%-1rem)] flex-col rounded-lg border border-neutral-200 bg-white shadow-lg dark:border-neutral-700 dark:bg-neutral-900 ${side === 'left' ? 'left-2' : 'right-2'}`}
+      className="floating-panel pointer-events-auto sticky flex max-h-full w-72 max-w-full flex-col rounded-lg border border-neutral-200 bg-white shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
     >
-      <div className="flex shrink-0 items-center justify-between pt-2 pr-2 pl-4">
-        <h2 className="text-xs font-medium tracking-wide text-neutral-500 uppercase">{label}</h2>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={t('Close {name}', { name: label })}
-          className="rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-200"
-        >
-          <X size={14} />
-        </button>
-      </div>
+      {/* Points up at the panel's toggle in the note bar. */}
+      <span
+        ref={pointer}
+        aria-hidden
+        className="absolute -top-1.5 size-3 rotate-45 border-t border-l border-neutral-200 bg-white dark:border-neutral-700 dark:bg-neutral-900"
+      />
+      <h2 className="shrink-0 px-4 pt-3 text-xs font-medium tracking-wide text-neutral-500 uppercase">{label}</h2>
       <div className="min-h-0 overflow-y-auto px-4 pt-2 pb-3">{children}</div>
     </section>
+    </div>
   )
 }

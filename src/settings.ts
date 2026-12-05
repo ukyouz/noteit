@@ -61,12 +61,14 @@ export type EditorStyle = 'toolbar' | 'blocks'
 
 /**
  * Where the site navbar sits.
- * floating: at the top, sliding away as a note scrolls down (the note's name bar stays).
- * top: always at the top.
+ * top: at the top, scrolling away with the note (the note's name bar stays).
+ * fixedTop: always at the top.
  * bottom: always at the bottom.
  */
-export type NavPosition = 'floating' | 'top' | 'bottom'
-const toNavPosition = (value: unknown): NavPosition => (value === 'floating' || value === 'bottom' ? value : 'top')
+export type NavPosition = 'top' | 'fixedTop' | 'bottom'
+const toNavPosition = (value: unknown): NavPosition =>
+  // 'floating' was the scrolling top's earlier name.
+  value === 'top' || value === 'floating' ? 'top' : value === 'bottom' ? 'bottom' : 'fixedTop'
 
 type Settings = {
   /**
@@ -142,7 +144,7 @@ export const useSettings = create<Settings>((set) => ({
   },
   navPosition: toNavPosition(localStorage.getItem(NAV_POSITION_KEY)),
   setNavPosition(navPosition) {
-    if (navPosition === 'top') localStorage.removeItem(NAV_POSITION_KEY)
+    if (navPosition === 'fixedTop') localStorage.removeItem(NAV_POSITION_KEY)
     else localStorage.setItem(NAV_POSITION_KEY, navPosition)
     set({ navPosition })
   },

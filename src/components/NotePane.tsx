@@ -1,4 +1,5 @@
 import { FileCode, FileText, Loader2, ListTree, Info, Pencil, Save, X } from 'lucide-react'
+import { atBarEnd, atBarStart, barPadding, iconButton, iconOnlyBelowLarge, iconOnlyOnMobile } from './barStyles'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { isModKey, modLabel } from '../shortcuts'
@@ -84,34 +85,34 @@ export function NotePane() {
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
-      <div className="flex items-center gap-3 border-b border-neutral-200 px-4 py-2 dark:border-neutral-800">
+      <div className={`note-bar flex h-(--note-bar-h) shrink-0 items-center gap-3 border-b border-neutral-200 bg-white ${barPadding} dark:border-neutral-800 dark:bg-neutral-950`}>
         <TocToggle />
         <NoteTitle key={note.id} path={path} name={note.name} />
+        {/* Left of the buttons, so the last one keeps its place at the bar's right edge. */}
+        {noteLoading && <Loader2 size={14} className="shrink-0 animate-spin text-neutral-400" />}
         {/* Edit switches to edit mode; Save saves and switches back to view mode;
             Cancel switches back without saving. */}
         {editing && headerRawSwitch && (
+          // 32px tall, like every button of the bar.
+          // 8px padding, like the icon buttons, so its text sits as far from Cancel as the
+          // page info icon from Save. On mobile (below md, where the sidebar becomes a drawer), only its icon.
           <button
             type="button"
             onClick={() => setRawMode(!rawMode)}
             aria-pressed={rawMode}
             title={rawMode ? t('Back to the formatted editor') : t('Edit the markdown text')}
-            className={`flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1 text-sm ${rawMode ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'}`}
+            className={`flex shrink-0 items-center gap-1.5 rounded-md border border-transparent px-2 h-8 text-sm ${iconOnlyOnMobile.button} ${rawMode ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'}`}
           >
-            <FileCode size={15} />
-            {t('Edit plaintext')}
+            <FileCode size={16} />
+            <span className={iconOnlyOnMobile.label}>{t('Edit plaintext')}</span>
           </button>
         )}
-        {editing && (
-          <button
-            type="button"
-            onClick={() => void cancelEditing()}
-            title={t('Cancel (Esc)')}
-            className="flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1 text-sm text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800"
-          >
-            <X size={15} />
-            {t('Cancel')}
-          </button>
-        )}
+        {/* History and Edit (Save then Cancel while editing, when History hides) sit close
+            together, apart from the page info toggle; below lg (1024px) Cancel and Save
+            show only their icons, in buttons the size of the panel toggles (32px). */}
+        <div className="flex shrink-0 items-center gap-1">
+        {/* Bordered like Cancel: a button of the Edit group, not a panel toggle. */}
+        <HistoryToggle noteId={note.id} className={outlineButton} labelClassName={iconOnlyBelowLarge.label} />
         <button
           type="button"
           onClick={() => setEditing(!editing)}
@@ -119,14 +120,24 @@ export function NotePane() {
           disabled={!editing && (noteLoading || noteReadOnly)}
           title={editing ? `Save (${modLabel}S)` : noteReadOnly ? "Can't edit: this note's details didn't load" : `Edit (${modLabel}E)`}
           // Teal: the main action (Edit, then Save).
-          className="flex shrink-0 items-center gap-1.5 rounded-md border border-teal-600 bg-teal-600 px-3 py-1 text-sm text-white hover:border-teal-700 hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-teal-600 dark:bg-teal-600 dark:hover:border-teal-500 dark:hover:bg-teal-500"
+          className={`flex shrink-0 items-center gap-1.5 rounded-md border border-teal-600 bg-teal-600 px-3 h-8 text-sm text-white hover:border-teal-700 hover:bg-teal-700 ${iconOnlyBelowLarge.button} disabled:cursor-not-allowed disabled:opacity-50 dark:border-teal-600 dark:bg-teal-600 dark:hover:border-teal-500 dark:hover:bg-teal-500`}
         >
-          {editing ? <Save size={15} /> : <Pencil size={15} />}
-          {editing ? 'Save' : 'Edit'}
+          {editing ? <Save size={16} /> : <Pencil size={16} />}
+          <span className={iconOnlyBelowLarge.label}>{editing ? 'Save' : 'Edit'}</span>
         </button>
-        <HistoryToggle noteId={note.id} className={toggleClass(false)} />
+        {editing && (
+          <button
+            type="button"
+            onClick={() => void cancelEditing()}
+            title={t('Cancel (Esc)')}
+            className={outlineButton}
+          >
+            <X size={16} />
+            <span className={iconOnlyBelowLarge.label}>{t('Cancel')}</span>
+          </button>
+        )}
+        </div>
         <PanelToggle />
-        {noteLoading && <Loader2 size={14} className="animate-spin text-neutral-400" />}
       </div>
       {/* Keyed by load, not id: a new note's temporary id becomes its real id
           without remounting the editor (which would drop what was typed). */}
@@ -135,8 +146,11 @@ export function NotePane() {
   )
 }
 
+/** A bordered button beside Edit/Save (History, Cancel): labelled from lg, icon only below. */
+const outlineButton = `flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-neutral-300 px-3 text-sm text-neutral-600 hover:bg-neutral-100 ${iconOnlyBelowLarge.button} dark:border-neutral-700 dark:text-neutral-400 dark:hover:bg-neutral-800`
+
 const toggleClass = (on: boolean) =>
-  `flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${on ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100'}`
+  `${iconButton} ${on ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100'}`
 
 /** Shows or hides the table of contents. In the header while a note loads too, as it's always there. */
 function TocToggle() {
@@ -153,7 +167,7 @@ function TocToggle() {
       aria-pressed={tocOpen}
       title={label}
       aria-label={label}
-      className={`-ml-1 ${toggleClass(tocOpen)}`}
+      className={`${atBarStart} ${toggleClass(tocOpen)}`}
     >
       <ListTree size={16} />
     </button>
@@ -175,7 +189,9 @@ function PanelToggle() {
       aria-pressed={panelOpen}
       title={label}
       aria-label={label}
-      className={toggleClass(panelOpen)}
+      // Pulled right as the contents toggle is pulled left: its icon sits as far from
+      // the bar's right edge as that one's from the left.
+      className={`${atBarEnd} ${toggleClass(panelOpen)}`}
     >
       <Info size={16} />
     </button>
@@ -202,16 +218,16 @@ function LoadingNote() {
   const item = pending ? { name: pending[pending.length - 1], path: pending.slice(0, -1) } : { name, path }
   return (
     <div className="flex min-w-0 flex-1 flex-col" aria-busy="true">
-      <div className="flex items-center gap-3 border-b border-neutral-200 px-4 py-2 dark:border-neutral-800">
+      <div className={`note-bar flex h-(--note-bar-h) shrink-0 items-center gap-3 border-b border-neutral-200 bg-white ${barPadding} dark:border-neutral-800 dark:bg-neutral-950`}>
         <TocToggle />
-        <h2 className="mr-auto flex min-w-0 items-center text-xs" title={[...item.path, item.name].join('/')}>
+        <h2 className="mr-auto -ml-1 flex min-w-0 items-center text-xs" title={[...item.path, item.name].join('/')}>
           {item.path.length > 0 && <span className="shrink-0 text-neutral-400">{item.path.join('/')}/</span>}
           <span className="truncate text-neutral-900 dark:text-neutral-100">{item.name}</span>
         </h2>
+        <Loader2 size={14} className="shrink-0 animate-spin text-neutral-400" />
         <PanelToggle />
-        <Loader2 size={14} className="animate-spin text-neutral-400" />
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto bg-neutral-50 dark:bg-neutral-950">
+      <div className="note-scroller min-h-0 flex-1 overflow-y-auto bg-neutral-50 dark:bg-neutral-950">
         <div className="mx-auto flex min-h-full max-w-3xl flex-col bg-white px-4 py-8 shadow-sm md:px-14 dark:bg-neutral-900">
           {/* Grey bars where the text will be, a light band sweeping across until it arrives. */}
           <div className="space-y-3" role="status" aria-label={t('Loading note')}>
@@ -241,8 +257,10 @@ function NoteTitle({ path, name }: { path: string[]; name: string }) {
     if (useApp.getState().renameNote(draft)) setDraft(null)
   }
 
+  // 8px after the contents toggle (instead of the bar's 12px gap): the name then sits
+  // 16px from its icon.
   return (
-    <div className="mr-auto flex min-w-0 items-center gap-1">
+    <div className="mr-auto -ml-1 flex min-w-0 items-center gap-1">
       <h2 className="flex min-w-0 items-center text-xs" title={[...path, name].join('/')}>
         {path.length > 0 && <span className="shrink-0 text-neutral-400">{path.join('/')}/</span>}
         {draft === null ? (
@@ -281,9 +299,10 @@ function NoteTitle({ path, name }: { path: string[]; name: string }) {
           onClick={() => setDraft(name.replace(NOTE_EXT, ''))}
           title={t('Rename note')}
           aria-label={t('Rename note')}
-          className="shrink-0 rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-200"
+          // As big a target as the bar's other buttons (32px), the icon still small beside the name.
+          className={`${iconButton} text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-200`}
         >
-          <Pencil size={12} />
+          <Pencil size={13} />
         </button>
       )}
     </div>

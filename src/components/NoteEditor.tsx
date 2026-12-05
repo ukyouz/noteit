@@ -176,6 +176,12 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
     contentType: 'markdown',
     editable: false,
     editorProps: {
+      // With the navbar at Top the page scrolls, and the name bar and toolbar stick
+      // over the note's top: keep the cursor clear of them when following it.
+      ...(useSettings.getState().navPosition === 'top' && {
+        scrollMargin: { top: 110, bottom: 24, left: 5, right: 5 },
+        scrollThreshold: { top: 110, bottom: 24, left: 5, right: 5 },
+      }),
       attributes: {
         class:
           'prose prose-neutral dark:prose-invert max-w-none focus:outline-none prose-headings:font-semibold prose-code:before:content-none prose-code:after:content-none prose-code:rounded prose-code:bg-neutral-100 prose-code:px-1 prose-code:py-0.5 prose-code:font-normal dark:prose-code:bg-neutral-800 prose-blockquote:font-normal prose-blockquote:not-italic prose-blockquote:text-neutral-600 dark:prose-blockquote:text-neutral-400 [&_blockquote_p]:before:content-none [&_blockquote_p]:after:content-none prose-li:my-0.5 [&_li>p]:my-0 [&_td>p]:my-0 [&_th>p]:my-0 [&_td_:is(ul,ol,li)]:my-0 [&_th_:is(ul,ol,li)]:my-0 prose-pre:bg-neutral-100 prose-pre:text-neutral-800 [&_pre_code]:bg-transparent [&_pre_code]:p-0 dark:prose-pre:bg-neutral-800 dark:prose-pre:text-neutral-100',
@@ -414,6 +420,8 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
     if (dom.contains(e.target as Node)) return
     // The tag bar's own boxes and buttons.
     if ((e.target as Element).closest?.('[data-tagbar]')) return
+    // The block style's drag handle: preventing the default here would stop its drag.
+    if ((e.target as Element).closest?.('.drag-handle')) return
     // Leave the scrollbar alone.
     const area = e.currentTarget
     if (e.clientX - area.getBoundingClientRect().left >= area.clientWidth) return
@@ -438,7 +446,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div data-note-col data-toolbar={editing && editorStyle === 'toolbar' ? '' : undefined} className="flex min-h-0 flex-1 flex-col">
       {editing && editor && editorStyle === 'toolbar' && <Toolbar editor={editor} />}
       {editing && !raw && editor && editorStyle === 'blocks' && <BlockEditorUI editor={editor} />}
       {editing && !raw && <AttachmentBrowser />}
@@ -474,7 +482,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
         </FloatingPanel>
       )}
       {/* A darker ground behind the note (also seen when scrolling past its ends), which sits on it like a sheet of paper. */}
-      <div className={`min-h-0 flex-1 overflow-y-auto bg-neutral-50 dark:bg-neutral-950 ${editing ? 'cursor-text' : ''}`} onMouseDown={raw ? undefined : focusFromBlank}>
+      <div className={`note-scroller min-h-0 flex-1 overflow-y-auto bg-neutral-50 dark:bg-neutral-950 ${editing ? 'cursor-text' : ''}`} onMouseDown={raw ? undefined : focusFromBlank}>
         {/* Three columns, the note in the middle: the side columns share the free space
             equally, so the note keeps its place when a panel opens or closes, and only
             moves over when a panel needs more room than its half of the space. */}
@@ -492,7 +500,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
             {tocOpen && <TocResizeHandle />}
             <div className="flex flex-1 overflow-x-clip">
               <div style={{ width: tocWidth }} className="shrink-0">
-                <div className="sticky top-0 max-h-[calc(100dvh-6rem)] overflow-y-auto py-8 pr-3 pl-4">
+                <div className="toc-sticky sticky top-0 max-h-[calc(100dvh-6rem)] overflow-y-auto py-8 pr-3 pl-4">
                   <h2 className="mb-2 pl-2 text-xs font-medium tracking-wide text-neutral-500 uppercase">{t('Contents')}</h2>
                   <Toc editor={editor} />
                 </div>
@@ -500,7 +508,8 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
             </div>
           </aside>
         )}
-        <div ref={content} className={`relative col-start-2 flex min-w-0 flex-col bg-white shadow-sm dark:bg-neutral-900 py-8 pr-4 md:pr-10 md:pl-14 ${editing ? 'pl-14' : 'pl-4'}`}>
+        {/* Small screens: room on the left only for the block style's drag grip (20px, centred in it). */}
+        <div ref={content} className={`relative col-start-2 flex min-w-0 flex-col bg-white shadow-sm dark:bg-neutral-900 py-8 pr-4 md:pr-10 md:pl-14 ${editing && editorStyle === 'blocks' && !raw ? 'blocks-gutter pl-10' : 'pl-4'}`}>
           {/* The bars sit on the note's left edge, clear of the drag grip dots. */}
           {editing && !raw && editor && (
             <ChangeGutter editor={editor} container={content} />
