@@ -298,7 +298,7 @@ const ja: Record<string, string> = {
   "Use {service} instead": "代わりに {service} を使う",
   "Install as an app": "アプリとしてインストール",
   "Install noteit as an app to use it fully offline on this device.": "noteit をアプリとしてインストールすると、この端末で完全にオフライン利用できます。",
-  "Not supported by this browser. Chrome or Edge is recommended.": "このブラウザは非対応です。Chrome または Edge を推奨します。",
+  "This browser can’t open local folders or install as a PWA.\nChrome or Edge is recommended.": "このブラウザではローカルフォルダを開くことも PWA としてインストールすることもできません。\nChrome または Edge を推奨します。",
   "Local folder": "ローカルフォルダ",
   "Markdown notes, kept in your own cloud storage.": "Markdown ノートを、自分のクラウドストレージに。",
   "Create a note workspace": "ノートのワークスペースを作成",

@@ -124,7 +124,7 @@ export function InstallAppButton() {
       >
         <Download size={15} /> {t('Install as an app')}
       </button>
-      {!evt && <p className="max-w-xs text-xs text-neutral-500">{t('Not supported by this browser. Chrome or Edge is recommended.')}</p>}
+      {!evt && <p className="max-w-xs whitespace-pre-line text-xs text-neutral-500">{t('This browser can’t open local folders or install as a PWA.\nChrome or Edge is recommended.')}</p>}
     </div>
   )
 }
@@ -189,7 +189,7 @@ export function SignInScreen() {
         <button
           type="button"
           disabled={!supportsLocalFolders}
-          title={supportsLocalFolders ? undefined : t('Not supported by this browser. Chrome or Edge is recommended.')}
+          title={supportsLocalFolders ? undefined : t('This browser can’t open local folders or install as a PWA.\nChrome or Edge is recommended.')}
           onClick={() => void openLocalFolder()}
           className="flex w-36 flex-col items-center gap-2 rounded-lg border border-neutral-300 px-4 py-4 text-sm font-medium hover:border-teal-500 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-neutral-300 disabled:hover:bg-transparent dark:border-neutral-700 dark:hover:bg-neutral-800"
         >

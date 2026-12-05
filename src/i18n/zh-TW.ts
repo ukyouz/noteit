@@ -298,7 +298,7 @@ const zhTW: Record<string, string> = {
   "Use {service} instead": "改用 {service}",
   "Install as an app": "安裝為網頁應用程式（PWA）",
   "Install noteit as an app to use it fully offline on this device.": "將 noteit 安裝為網頁應用程式（PWA），即可在此裝置上完整離線使用。",
-  "Not supported by this browser. Chrome or Edge is recommended.": "此瀏覽器不支援。建議使用 Chrome 或 Edge。",
+  "This browser can’t open local folders or install as a PWA.\nChrome or Edge is recommended.": "此瀏覽器不支援開啟本機資料夾以及安裝為 PWA。\n建議使用 Chrome 或 Edge。",
   "Local folder": "本機資料夾",
   "Markdown notes, kept in your own cloud storage.": "Markdown 筆記，存放在你自己的雲端空間。",
   "Create a note workspace": "建立筆記工作區",
