@@ -98,10 +98,17 @@ window.addEventListener('appinstalled', () => {
   promptListeners.forEach((fn) => fn())
 })
 
+// iOS Safari can add a PWA to the Home Screen but has no install prompt to trigger.
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+const isMobile = isIOS || /Android/.test(navigator.userAgent)
+
 /** Offers to install the app as a PWA (works fully offline); disabled with a browser tip where install isn't offered, hidden once installed. */
 export function InstallAppButton() {
   const [evt, setEvt] = useState<InstallPromptEvent | null>(deferredPrompt)
-  const [installed, setInstalled] = useState(() => window.matchMedia('(display-mode: standalone)').matches)
+  const [installed, setInstalled] = useState(
+    () => window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true,
+  )
+  const [showSteps, setShowSteps] = useState(false)
   const t = useT()
   useEffect(() => {
     const sync = () => {
@@ -113,18 +120,21 @@ export function InstallAppButton() {
     return () => void promptListeners.delete(sync)
   }, [])
   if (installed) return null
+  const noFolders = !supportsLocalFolders && !isMobile
+  const note = !evt && !isIOS ? (noFolders ? 'This browser can’t open local folders or install as a PWA.\nChrome or Edge is recommended.' : 'This browser can’t install as a PWA.\nChrome or Edge is recommended.') : noFolders ? 'This browser can’t open local folders.' : null
   return (
     <div className="flex flex-col items-center gap-1">
       <button
         type="button"
-        disabled={!evt}
+        disabled={!evt && !isIOS}
         className={`${link} flex items-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:no-underline`}
-        title={t('Install noteit as an app to use it fully offline on this device.')}
-        onClick={() => void evt?.prompt()}
+        title={t('Install noteit as an app: it works offline and still connects to your cloud storage.')}
+        onClick={() => (evt ? void evt.prompt() : setShowSteps((v) => !v))}
       >
         <Download size={15} /> {t('Install as an app')}
       </button>
-      {!evt && <p className="max-w-xs whitespace-pre-line text-xs text-neutral-500">{t('This browser can’t open local folders or install as a PWA.\nChrome or Edge is recommended.')}</p>}
+      {!evt && isIOS && showSteps && <p className="max-w-xs text-xs text-neutral-500">{t('In Safari, tap the Share button, then “Add to Home Screen”.')}</p>}
+      {note && <p className="max-w-xs whitespace-pre-line text-xs text-neutral-500">{t(note)}</p>}
     </div>
   )
 }
@@ -186,16 +196,17 @@ export function SignInScreen() {
             {providers[source].label}
           </button>
         ))}
-        <button
-          type="button"
-          disabled={!supportsLocalFolders}
-          title={supportsLocalFolders ? undefined : t('This browser can’t open local folders or install as a PWA.\nChrome or Edge is recommended.')}
-          onClick={() => void openLocalFolder()}
-          className="flex w-36 flex-col items-center gap-2 rounded-lg border border-neutral-300 px-4 py-4 text-sm font-medium hover:border-teal-500 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-neutral-300 disabled:hover:bg-transparent dark:border-neutral-700 dark:hover:bg-neutral-800"
-        >
-          <HardDrive size={32} strokeWidth={1.5} />
-          {t('Local folder')}
-        </button>
+        {(supportsLocalFolders || !isMobile) && (
+          <button
+            type="button"
+            disabled={!supportsLocalFolders}
+            onClick={() => void openLocalFolder()}
+            className="flex w-36 flex-col items-center gap-2 rounded-lg border border-neutral-300 px-4 py-4 text-sm font-medium hover:border-teal-500 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-neutral-300 disabled:hover:bg-transparent dark:border-neutral-700 dark:hover:bg-neutral-800"
+          >
+            <HardDrive size={32} strokeWidth={1.5} />
+            {t('Local folder')}
+          </button>
+        )}
       </div>
       <div className="mt-2 flex w-full max-w-md flex-col items-center border-t border-neutral-200 pt-4 dark:border-neutral-800">
         <InstallAppButton />
