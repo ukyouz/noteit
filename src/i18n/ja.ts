@@ -136,6 +136,7 @@ const ja: Record<string, string> = {
   "Plaintext mode": "プレーンテキスト",
   "Plaintext": "プレーンテキスト",
   "No tags or attributes": "タグや属性はありません",
+  "Edit mode": "編集モード",
   "Side by side": "並べて表示",
   "Show the preview beside the markdown text": "マークダウンの横にプレビューを表示",
   "Preview": "プレビュー",

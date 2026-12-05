@@ -136,6 +136,7 @@ const zhTW: Record<string, string> = {
   "Plaintext mode": "純文字",
   "Plaintext": "純文字",
   "No tags or attributes": "沒有標籤或屬性",
+  "Edit mode": "編輯模式",
   "Side by side": "並排顯示",
   "Show the preview beside the markdown text": "在 Markdown 文字旁顯示預覽",
   "Preview": "預覽",

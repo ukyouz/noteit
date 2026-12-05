@@ -38,20 +38,43 @@ export function NoteMenuItems({ noteId }: { noteId: string }) {
   const editing = useApp((s) => s.editing)
   const rawMode = useApp((s) => s.rawMode)
   const historySupported = useApp((s) => !!s.store.listRevisions)
-  const headerRawSwitch = useSettings((s) => s.editorStyle === 'blocks')
   const sideBySide = useSettings((s) => s.sideBySide)
 
   const items: { label: string; icon: LucideIcon; run: () => void; disabled?: boolean; pressed?: boolean; separated?: boolean }[] = []
-  if (!editing) {
-    if (historySupported) items.push({ label: t('History'), icon: HistoryIcon, run: () => void useHistory.getState().open(noteId) })
-  } else {
-    items.push({ label: t('Side by side'), icon: Columns2, run: toggleSideBySide, pressed: sideBySide })
-    if (headerRawSwitch) items.push({ label: t('Plaintext mode'), icon: FileCode, run: togglePlaintext, pressed: rawMode })
-  }
-  items.push({ label: t('Rename note'), icon: TextCursorInput, separated: items.length > 0, run: () => useRenameRequest.setState((s) => ({ n: s.n + 1 })) })
+  if (!editing && historySupported) items.push({ label: t('History'), icon: HistoryIcon, run: () => void useHistory.getState().open(noteId) })
+  // While editing, the two editing modes, as switches under one heading.
+  const modes = editing
+    ? [
+        { label: t('Side by side'), icon: Columns2, on: sideBySide, toggle: toggleSideBySide },
+        { label: t('Plaintext mode'), icon: FileCode, on: rawMode, toggle: togglePlaintext },
+      ]
+    : []
+  items.push({ label: t('Rename note'), icon: TextCursorInput, separated: items.length > 0 || modes.length > 0, run: () => useRenameRequest.setState((s) => ({ n: s.n + 1 })) })
 
   return (
     <div role="menu" className="-mx-1.5 text-sm">
+      {modes.length > 0 && (
+        <div role="group" aria-labelledby="note-menu-edit-mode">
+          <p id="note-menu-edit-mode" className="px-1.5 pt-1 pb-0.5 text-xs font-medium text-neutral-500">{t('Edit mode')}</p>
+          {modes.map((m) => (
+            // A switch: the menu stays open, so both can be set at once.
+            <button
+              key={m.label}
+              type="button"
+              role="menuitemcheckbox"
+              aria-checked={m.on}
+              onClick={m.toggle}
+              className="flex w-full items-center gap-2.5 rounded-md px-1.5 py-1.5 text-left text-neutral-700 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
+            >
+              <m.icon size={15} className="shrink-0" />
+              <span className="flex-1">{m.label}</span>
+              <span aria-hidden className={`relative h-4 w-7 shrink-0 rounded-full transition-colors ${m.on ? 'bg-teal-600' : 'bg-neutral-300 dark:bg-neutral-700'}`}>
+                <span className={`absolute top-0.5 left-0.5 size-3 rounded-full bg-white shadow transition-transform ${m.on ? 'translate-x-3' : ''}`} />
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
       {items.map((item) => [
         item.separated && <div key={`${item.label}-separator`} role="separator" className="my-1 border-t border-neutral-200 dark:border-neutral-700" />,
         <button
