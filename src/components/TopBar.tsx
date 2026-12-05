@@ -19,11 +19,12 @@ import {
   Settings,
   Sun,
   UserRoundCog,
-  X,
   type LucideIcon,
 } from 'lucide-react'
-import { barPadding, closeButton, iconButton } from './barStyles'
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { barPadding, iconButton } from './barStyles'
+import { Modal } from './Modal'
+import { useWide } from '../useWide'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { Account } from '../account'
 import { cloudSources, isCloud, isDemoMode, providers } from '../cloud'
 import { ServiceIcon } from './ServiceIcons'
@@ -58,40 +59,29 @@ function useDismiss(ref: RefObject<HTMLElement | null>, open: boolean, close: ()
 }
 
 /**
- * On screens narrower than the Settings menu (23rem, plus a margin), a navbar
- * menu is a dialog over a dimmed page: 0.75rem from the screen's sides, centred
- * in its height.
+ * A navbar menu: a dropdown under its button, or on screens narrower than the
+ * Settings menu (23rem, plus a margin) the app's own Modal.
  */
-const dialogOnSmall =
-  'max-[400px]:fixed max-[400px]:inset-x-3 max-[400px]:top-1/2 max-[400px]:bottom-auto max-[400px]:-translate-y-1/2 max-[400px]:z-50 max-[400px]:m-0 max-[400px]:w-auto max-[400px]:max-w-none'
-
-/** The dimmed page behind a menu shown as a dialog; a tap on it closes the menu. */
-function SmallScreenBackdrop({ onClose }: { onClose: () => void }) {
-  return <div className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm backdrop-in min-[400px]:hidden" onClick={onClose} />
-}
-
-/** A menu's title and close button, shown only while it is a dialog (see dialogOnSmall). */
-function SmallScreenHeader({ title, onClose, className = '' }: { title: string; onClose: () => void; className?: string }) {
-  const t = useT()
+function MenuOrModal(props: { tiny: boolean; title: string; onClose: () => void; width: string; children: ReactNode }) {
+  const { tiny, title, onClose, width, children } = props
+  const atBottom = useNavAtBottom()
+  if (tiny)
+    return (
+      <Modal title={title} onClose={onClose}>
+        {/* The menu's own text size, as in the dropdown. */}
+        <div className="text-sm">{children}</div>
+      </Modal>
+    )
   return (
-    <div className={`sticky top-0 z-10 flex items-center justify-between border-b border-neutral-200 bg-white px-3 py-1 min-[400px]:hidden dark:border-neutral-800 dark:bg-neutral-900 ${className}`}>
-      <h2 className="text-sm font-semibold">{title}</h2>
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label={t('Close')}
-        // A 32px target, pulled 8px into the padding: its icon sits 12px from the top and
-        // right, in line with the rows' right edge, as the title with their left.
-        className={`-mr-2 ${closeButton}`}
-      >
-        <X size={16} />
-      </button>
+    <div role="dialog" aria-label={title} className={`${popup} ${menuSide(atBottom)} ${width}`}>
+      <MenuPointer />
+      {children}
     </div>
   )
 }
 
 const popup =
-  'navbar-popup absolute right-0 z-20 rounded-popup border border-neutral-200 bg-white p-1 text-sm shadow-lg dark:border-neutral-800 dark:bg-neutral-900'
+  'navbar-popup absolute right-0 z-20 rounded-popup border border-neutral-200 bg-white text-sm shadow-lg dark:border-neutral-800 dark:bg-neutral-900'
 
 type Sync = 'saved' | 'unsaved' | 'saving' | 'offline' | 'error'
 
@@ -174,24 +164,18 @@ const editorStyles: { value: EditorStyle; label: string; icon: LucideIcon }[] = 
   { value: 'blocks', label: 'Blocks', icon: LayoutList },
 ]
 
-/** The small triangle on a menu's top edge, pointing up at the button (aligned for a ~28px button at the right). */
-/**
- * Points at the menu's button from the menu's right edge. `right` centres it under
- * the button: right-2 for the 28px avatar; right-[9px] for the 32px settings
- * button (its middle, 16px in, less the menu's 1px border and half the 12px pointer).
- */
-function MenuPointer({ right = 'right-2' }: { right?: string }) {
+/** Points at the menu's 32px button from its right edge: its middle, 16px in, less the menu's 1px border and half the 12px pointer. */
+function MenuPointer() {
   const atBottom = useNavAtBottom()
   return (
     <span
       aria-hidden
-      className={`absolute ${right} size-3 rotate-45 border-neutral-200 max-[400px]:hidden bg-white dark:border-neutral-800 dark:bg-neutral-900 ${atBottom ? '-bottom-1.5 border-r border-b' : '-top-1.5 border-t border-l'}`}
+      className={`absolute right-[9px] size-3 rotate-45 border-neutral-200 max-[400px]:hidden bg-white dark:border-neutral-800 dark:bg-neutral-900 ${atBottom ? '-bottom-1.5 border-r border-b' : '-top-1.5 border-t border-l'}`}
     />
   )
 }
 
 function SettingsMenu() {
-  const atBottom = useNavAtBottom()
   const navPosition = useSettings((s) => s.navPosition)
   const setNavPosition = useSettings((s) => s.setNavPosition)
   const editorStyle = useSettings((s) => s.editorStyle)
@@ -214,7 +198,10 @@ function SettingsMenu() {
   const t = useT()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
-  useDismiss(ref, open, () => setOpen(false))
+  const tiny = !useWide('(min-width: 400px)')
+  const close = () => setOpen(false)
+  // The modal closes itself (Esc, backdrop); it's outside `ref` in the DOM.
+  useDismiss(ref, open && !tiny, close)
 
   return (
     // Pulled right like the sidebar toggle is pulled left, so the gear sits as far
@@ -233,19 +220,9 @@ function SettingsMenu() {
         <Settings size={17} />
       </button>
       {open && (
-        <>
-        {/* Screens narrower than this menu: a dialog over a dimmed page instead of a dropdown. */}
-        <SmallScreenBackdrop onClose={() => setOpen(false)} />
-        <div
-          role="dialog"
-          aria-label={t('Settings')}
-          className={`${popup} ${menuSide(atBottom, 'icon')} w-[23rem] max-w-[calc(100vw-1rem)] p-0! ${dialogOnSmall}`}
-        >
-          <MenuPointer right="right-[9px]" />
-          {/* Scrolls when the window is too short for it; the pointer stays outside. */}
-          {/* No top padding below 400px: a sticky header sticks inside the padding, so it would stop short of the top. */}
-          <div className="max-h-[calc(100dvh-4.5rem)] overflow-y-auto p-3 max-[400px]:max-h-[calc(100dvh-1.5rem)] max-[400px]:pt-0">
-          <SmallScreenHeader title={t('Settings')} onClose={() => setOpen(false)} className="-mx-3 mb-3" />
+        <MenuOrModal tiny={tiny} title={t('Settings')} onClose={close} width="w-[23rem]">
+          {/* Scrolls when the window is too short for it; the pointer stays outside. In the modal, the modal scrolls. */}
+          <div className={tiny ? '' : 'max-h-[calc(100dvh-4.5rem)] overflow-y-auto p-3'}>
           <p className="mb-2 text-xs font-semibold text-neutral-500">{t('Interface')}</p>
           <div className="flex min-h-8 items-center justify-between gap-3">
             <label htmlFor="ui-lang" className="text-sm font-medium">{t('Language')}</label>
@@ -311,7 +288,7 @@ function SettingsMenu() {
               ))}
             </div>
           </div>
-          <div className="-mx-3 my-3 border-t border-neutral-200 dark:border-neutral-800" />
+          <div className="-mr-3 my-3 border-t border-neutral-200 dark:border-neutral-800" />
           <p className="mb-2 text-xs font-semibold text-neutral-500">{t('Notes')}</p>
           <div className="flex min-h-8 items-center justify-between gap-3">
             <p id="editor-style-label" className="text-sm font-medium">
@@ -403,8 +380,7 @@ function SettingsMenu() {
           </div>
           <AppVersion />
           </div>
-        </div>
-        </>
+        </MenuOrModal>
       )}
     </div>
   )
@@ -416,10 +392,10 @@ function AppVersion() {
   const [check, setCheck] = useState<UpdateCheck | 'checking' | null>(null)
   const built = BUILD_TIME ? new Date(BUILD_TIME).toLocaleDateString() : ''
   return (
-    <div className="-mx-3 mt-3 -mb-3 rounded-b-[calc(var(--radius-popup)-1px)] border-t border-neutral-200 bg-neutral-50 px-3 pt-3 pb-3 dark:border-neutral-800 dark:bg-neutral-950">
+    <div className="-mr-3 mt-3 border-t border-neutral-200 pt-3 pr-3 dark:border-neutral-800">
       <div className="flex items-center justify-between gap-3">
         <span className="text-sm font-medium">{t('Version')}</span>
-        <span className="text-xs text-neutral-500" title={built ? `${APP_VERSION} · ${built}` : APP_VERSION}>
+        <span className="text-sm" title={built ? `${APP_VERSION} · ${built}` : APP_VERSION}>
           {APP_RELEASE}
         </span>
       </div>
@@ -520,7 +496,6 @@ export function Avatar({ account, size = 28 }: { account: Account | null; size?:
 }
 
 function AccountMenu() {
-  const atBottom = useNavAtBottom()
   const source = useApp((s) => s.source)
   const folder = useApp((s) => s.folder)
   const openLocalFolder = useApp((s) => s.openLocalFolder)
@@ -536,10 +511,14 @@ function AccountMenu() {
   /** An inline form in the menu: the open workspace's new name. */
   const [form, setForm] = useState<'rename' | null>(null)
   const ref = useRef<HTMLDivElement>(null)
-  useDismiss(ref, open, () => setOpen(false))
+  const tiny = !useWide('(min-width: 400px)')
+  const close = () => setOpen(false)
+  useDismiss(ref, open && !tiny, close)
   const t = useT()
 
-  const item = 'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-neutral-100 dark:hover:bg-neutral-800'
+  // In the modal its body's padding is the side space; in the dropdown the rows bring their own.
+  const px = tiny ? '' : 'px-2'
+  const item = `flex w-full items-center gap-2 rounded-md ${tiny ? 'px-1.5' : 'px-2'} py-1.5 text-left hover:bg-neutral-100 dark:hover:bg-neutral-800`
   const run = (action: () => Promise<void>) => () => {
     setOpen(false)
     void action()
@@ -569,13 +548,10 @@ function AccountMenu() {
         )}
       </button>
       {open && !cloud && (
-        <>
-        <SmallScreenBackdrop onClose={() => setOpen(false)} />
-        <div role="dialog" aria-label={t('Workspace')} className={`${popup} ${menuSide(atBottom, 'avatar')} w-64 ${dialogOnSmall}`}>
-          <MenuPointer />
-          <SmallScreenHeader title={t('Workspace')} onClose={() => setOpen(false)} className="-mx-1 -mt-1 mb-1" />
+        <MenuOrModal tiny={tiny} title={t('Workspace')} onClose={close} width="w-64">
+          <div className={tiny ? '' : 'p-1'}>
           {source === 'local' && (
-            <div className="border-b border-neutral-200 px-2 pt-1.5 pb-2.5 dark:border-neutral-800">
+            <div className={`border-b border-neutral-200 ${px} pt-1.5 pb-2.5 dark:border-neutral-800`}>
               <p className="truncate font-medium">{folder?.name}</p>
               <p className="text-xs text-neutral-500">{t('Folder on this computer')}</p>
             </div>
@@ -599,17 +575,14 @@ function AccountMenu() {
                 ))
               ))}
           </div>
-        </div>
-        </>
+          </div>
+        </MenuOrModal>
       )}
       {open && cloud && (
-        <>
-        <SmallScreenBackdrop onClose={() => setOpen(false)} />
-        <div role="dialog" aria-label={t('Account')} className={`${popup} ${menuSide(atBottom, 'avatar')} w-64 ${dialogOnSmall}`}>
-          <MenuPointer />
-          <SmallScreenHeader title={t('Account')} onClose={() => setOpen(false)} className="-mx-1 -mt-1 mb-1" />
+        <MenuOrModal tiny={tiny} title={t('Account')} onClose={close} width="w-64">
+          <div className={tiny ? '' : 'p-1'}>
           {account && (
-            <div className="flex items-center gap-2.5 px-2 pt-1.5 pb-1.5">
+            <div className={`flex items-center gap-2.5 ${px} pt-1.5 pb-1.5`}>
               <Avatar account={account} size={32} />
               <div className="min-w-0">
                 <p className="truncate font-medium">{account.name}</p>
@@ -629,7 +602,7 @@ function AccountMenu() {
           </div>
           <div className="pt-1">
             {form === 'rename' && folder ? (
-              <div className="px-2 py-1">
+              <div className={`${px} py-1`}>
                 <RenameWorkspaceForm
                   current={folder.name}
                   onDone={(name) => {
@@ -657,8 +630,8 @@ function AccountMenu() {
               </button>
             )}
           </div>
-        </div>
-        </>
+          </div>
+        </MenuOrModal>
       )}
     </div>
   )

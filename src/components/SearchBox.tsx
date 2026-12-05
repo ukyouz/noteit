@@ -307,7 +307,7 @@ export function SearchBox() {
             // Keep focus in the input while clicking options.
             onMouseDown={(e) => e.preventDefault()}
             // On small screens the list joins the input's edge, at the input's width.
-            className={`navbar-popup absolute left-0 z-20 ${menuSide(atBottom, 'icon')} max-h-[min(28rem,70vh)] w-full min-w-72 overflow-y-auto rounded-popup border border-neutral-200 bg-white p-1 text-sm shadow-lg max-md:min-w-0 ${atBottom ? 'rounded-b-none border-b-0' : 'rounded-t-none border-t-0'} dark:border-neutral-800 dark:bg-neutral-900`}
+            className={`navbar-popup absolute left-0 z-20 ${menuSide(atBottom)} max-h-[min(28rem,70vh)] w-full min-w-72 overflow-y-auto rounded-popup border border-neutral-200 bg-white p-1 text-sm shadow-lg max-md:min-w-0 ${atBottom ? 'rounded-b-none border-b-0' : 'rounded-t-none border-t-0'} dark:border-neutral-800 dark:bg-neutral-900`}
           >
             {textSearch ? (
               <>
