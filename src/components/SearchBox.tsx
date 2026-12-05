@@ -1,4 +1,4 @@
-import { FileText, Loader2, Search, TextSearch } from 'lucide-react'
+import { FileText, Loader2, Search, TextSearch, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { isModKey, modLabel } from '../shortcuts'
 import { allNotes, searchNoteText, useApp, type NoteEntry, type TextHit } from '../state'
@@ -177,145 +177,172 @@ export function SearchBox() {
   )
 
   return (
-    <div ref={box} className="relative z-30 -ml-1 max-w-md flex-1">
+    <div
+      ref={box}
+      // On small screens the open box covers the whole navbar, so it has room to type.
+      className={`relative z-30 -ml-1 max-w-md flex-1 ${
+        expanded
+          ? 'max-md:absolute max-md:inset-0 max-md:ml-0 max-md:flex max-md:max-w-none max-md:items-center max-md:gap-2 max-md:bg-white max-md:px-3 max-md:dark:bg-neutral-950'
+          : ''
+      }`}
+    >
       {/* Collapsed, the box is just its icon; expanding slides the input out to the right. */}
-      <label
-        title={expanded ? undefined : `${t('Search notes')} (${modLabel}P)`}
-        className={`flex items-center gap-2 overflow-hidden rounded-md px-2.5 py-1 text-sm transition-[width,background-color] duration-200 ease-out ${
-          expanded
-            ? 'w-full bg-neutral-100 dark:bg-neutral-900'
-            : 'w-[35px] cursor-pointer hover:bg-neutral-100 dark:hover:bg-neutral-900'
-        }`}
-      >
-        <Search
-          size={15}
-          className={`shrink-0 transition-colors ${expanded ? 'text-neutral-400' : 'text-neutral-600 dark:text-neutral-300'}`}
-        />
-        <input
-          ref={input}
-          value={text}
-          onChange={(e) => {
-            searchRun.current++
-            setText(e.target.value)
-            setTextSearch(null)
-            setActive(0)
-            setOpen(true)
-          }}
-          onFocus={() => {
-            setExpanded(true)
-            loadEverything()
-            setActive(0)
-            setOpen(true)
-          }}
-          // Fold back to the icon when focus leaves an empty box.
-          onBlur={(e) => {
-            if (!e.currentTarget.value.trim()) collapse()
-          }}
-          // Reopen after Escape or picking a note while focus stayed in the box.
-          onClick={() => setOpen(true)}
-          onKeyDown={onKeyDown}
-          placeholder={t('Search notes')}
-          title={`${t('Search notes')} (${modLabel}P)`}
-          aria-label={t('Search notes')}
-          role="combobox"
-          aria-autocomplete="list"
-          aria-expanded={showList}
-          aria-controls={listId}
-          aria-activedescendant={showList && optionCount > 0 ? `${listId}-${activeIndex}` : undefined}
-          className={`w-full min-w-0 bg-transparent outline-none placeholder:text-neutral-400 ${expanded ? '' : 'cursor-pointer'}`}
-        />
-      </label>
-      {showList && (
-        <div
-          ref={list}
-          id={listId}
-          role="listbox"
-          aria-label={textSearch ? t('Notes containing the text') : query ? t('Matching notes') : t('Recent notes')}
-          // Keep focus in the input while clicking options.
-          onMouseDown={(e) => e.preventDefault()}
-          className={`absolute left-0 z-20 ${menuSide(atBottom)} max-h-[min(28rem,70vh)] w-full min-w-72 overflow-y-auto rounded-lg border border-neutral-200 bg-white p-1 text-sm shadow-lg dark:border-neutral-800 dark:bg-neutral-900`}
+      {/* The input and its list: on small screens the list hangs from the input itself. */}
+      <div className="relative min-w-0 flex-1">
+        <label
+          title={expanded ? undefined : `${t('Search notes')} (${modLabel}P)`}
+          className={`flex items-center gap-2 overflow-hidden rounded-md px-2.5 py-1 text-sm transition-[width,background-color] duration-200 ease-out ${
+            expanded
+              ? `w-full bg-neutral-100 dark:bg-neutral-900 ${showList ? (atBottom ? 'max-md:rounded-t-none' : 'max-md:rounded-b-none') : ''}`
+              : 'w-[35px] cursor-pointer hover:bg-neutral-100 dark:hover:bg-neutral-900'
+          }`}
         >
-          {textSearch ? (
-            <>
-              <div className="flex items-center justify-between gap-2 px-2 py-1 text-xs text-neutral-500">
-                <span className="truncate">Notes containing “{textSearch.query}”</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    searchRun.current++
-                    setTextSearch(null)
-                    setActive(0)
-                  }}
-                  className="shrink-0 rounded px-1 hover:bg-neutral-100 hover:text-neutral-800 dark:hover:bg-neutral-800 dark:hover:text-neutral-200"
-                >
-                  {t('Back to names')}
-                </button>
-              </div>
-              {textSearch.status === 'loading' &&
-                status(
-                  <>
-                    <Loader2 size={13} className="animate-spin" /> {t('Searching note contents…')}
-                  </>,
-                )}
-              {textSearch.status === 'error' && status(<span className="text-red-600 dark:text-red-400">{t('Search failed: {message}', { message: textSearch.message })}</span>)}
-              {textSearch.status === 'done' && textSearch.hits.length === 0 && status(t('No notes contain this text.'))}
-              {textSearch.status === 'done' &&
-                textSearch.hits.map((hit, i) => (
-                  <div key={hit.item.id} {...optionProps(i)}>
+          <Search
+            size={15}
+            className={`shrink-0 transition-colors ${expanded ? 'text-neutral-400' : 'text-neutral-600 dark:text-neutral-300'}`}
+          />
+          <input
+            ref={input}
+            value={text}
+            onChange={(e) => {
+              searchRun.current++
+              setText(e.target.value)
+              setTextSearch(null)
+              setActive(0)
+              setOpen(true)
+            }}
+            onFocus={() => {
+              setExpanded(true)
+              loadEverything()
+              setActive(0)
+              setOpen(true)
+            }}
+            // Fold back to the icon when focus leaves an empty box.
+            onBlur={(e) => {
+              if (!e.currentTarget.value.trim()) collapse()
+            }}
+            // Reopen after Escape or picking a note while focus stayed in the box.
+            onClick={() => setOpen(true)}
+            onKeyDown={onKeyDown}
+            placeholder={t('Search notes')}
+            title={`${t('Search notes')} (${modLabel}P)`}
+            aria-label={t('Search notes')}
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={showList}
+            aria-controls={listId}
+            aria-activedescendant={showList && optionCount > 0 ? `${listId}-${activeIndex}` : undefined}
+            className={`w-full min-w-0 bg-transparent outline-none placeholder:text-neutral-400 ${expanded ? '' : 'cursor-pointer'}`}
+          />
+        </label>
+        {showList && (
+          <div
+            ref={list}
+            id={listId}
+            role="listbox"
+            aria-label={textSearch ? t('Notes containing the text') : query ? t('Matching notes') : t('Recent notes')}
+            // Keep focus in the input while clicking options.
+            onMouseDown={(e) => e.preventDefault()}
+            // On small screens the list joins the input's edge, at the input's width.
+            className={`absolute left-0 z-20 ${menuSide(atBottom)} max-h-[min(28rem,70vh)] w-full min-w-72 overflow-y-auto rounded-lg border border-neutral-200 bg-white p-1 text-sm shadow-lg max-md:my-0 max-md:min-w-0 ${atBottom ? 'max-md:rounded-b-none' : 'max-md:rounded-t-none'} dark:border-neutral-800 dark:bg-neutral-900`}
+          >
+            {textSearch ? (
+              <>
+                <div className="flex items-center justify-between gap-2 px-2 py-1 text-xs text-neutral-500">
+                  <span className="truncate">Notes containing “{textSearch.query}”</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      searchRun.current++
+                      setTextSearch(null)
+                      setActive(0)
+                    }}
+                    className="shrink-0 rounded px-1 hover:bg-neutral-100 hover:text-neutral-800 dark:hover:bg-neutral-800 dark:hover:text-neutral-200"
+                  >
+                    {t('Back to names')}
+                  </button>
+                </div>
+                {textSearch.status === 'loading' &&
+                  status(
+                    <>
+                      <Loader2 size={13} className="animate-spin" /> {t('Searching note contents…')}
+                    </>,
+                  )}
+                {textSearch.status === 'error' && status(<span className="text-red-600 dark:text-red-400">{t('Search failed: {message}', { message: textSearch.message })}</span>)}
+                {textSearch.status === 'done' && textSearch.hits.length === 0 && status(t('No notes contain this text.'))}
+                {textSearch.status === 'done' &&
+                  textSearch.hits.map((hit, i) => (
+                    <div key={hit.item.id} {...optionProps(i)}>
+                      <FileText size={15} className="mt-0.5 shrink-0 text-neutral-400" />
+                      <span className="min-w-0">
+                        <span className="flex items-baseline gap-2">
+                          <span className="truncate">{displayName(hit.item.name)}</span>
+                          {hit.path.length > 0 && (
+                            <span className="truncate text-xs text-neutral-500">{hit.path.join(' / ')}</span>
+                          )}
+                        </span>
+                        <span className="mt-0.5 line-clamp-2 text-xs break-words text-neutral-600 dark:text-neutral-400">
+                          {hit.before}
+                          <mark className="rounded-sm bg-amber-200 px-0.5 text-neutral-900 dark:bg-amber-500/40 dark:text-amber-50">
+                            {hit.match}
+                          </mark>
+                          {hit.after}
+                        </span>
+                      </span>
+                    </div>
+                  ))}
+              </>
+            ) : (
+              <>
+                {!query && <div className="px-2 py-1 text-xs text-neutral-500">{t('Recent notes')}</div>}
+                {nameMatches.map((entry, i) => (
+                  <div key={entry.item.id} {...optionProps(i)}>
                     <FileText size={15} className="mt-0.5 shrink-0 text-neutral-400" />
-                    <span className="min-w-0">
-                      <span className="flex items-baseline gap-2">
-                        <span className="truncate">{displayName(hit.item.name)}</span>
-                        {hit.path.length > 0 && (
-                          <span className="truncate text-xs text-neutral-500">{hit.path.join(' / ')}</span>
-                        )}
-                      </span>
-                      <span className="mt-0.5 line-clamp-2 text-xs break-words text-neutral-600 dark:text-neutral-400">
-                        {hit.before}
-                        <mark className="rounded-sm bg-amber-200 px-0.5 text-neutral-900 dark:bg-amber-500/40 dark:text-amber-50">
-                          {hit.match}
-                        </mark>
-                        {hit.after}
-                      </span>
-                    </span>
+                    <NoteLabel entry={entry} />
                   </div>
                 ))}
-            </>
-          ) : (
-            <>
-              {!query && <div className="px-2 py-1 text-xs text-neutral-500">{t('Recent notes')}</div>}
-              {nameMatches.map((entry, i) => (
-                <div key={entry.item.id} {...optionProps(i)}>
-                  <FileText size={15} className="mt-0.5 shrink-0 text-neutral-400" />
-                  <NoteLabel entry={entry} />
-                </div>
-              ))}
-              {nameMatches.length === 0 &&
-                status(
-                  loadingFolders ? (
-                    <>
-                      <Loader2 size={13} className="animate-spin" /> {t('Looking through folders…')}
-                    </>
-                  ) : query ? (
-                    t('No note names match.')
-                  ) : (
-                    t('No notes yet.')
-                  ),
+                {nameMatches.length === 0 &&
+                  status(
+                    loadingFolders ? (
+                      <>
+                        <Loader2 size={13} className="animate-spin" /> {t('Looking through folders…')}
+                      </>
+                    ) : query ? (
+                      t('No note names match.')
+                    ) : (
+                      t('No notes yet.')
+                    ),
+                  )}
+                {query && (
+                  <>
+                    <div className="my-1 border-t border-neutral-200 dark:border-neutral-800" />
+                    <div {...optionProps(nameMatches.length)}>
+                      <TextSearch size={15} className="mt-0.5 shrink-0 text-neutral-400" />
+                      <span className="min-w-0 truncate">
+                        Search note contents for “<span className="font-medium">{query}</span>”
+                      </span>
+                    </div>
+                  </>
                 )}
-              {query && (
-                <>
-                  <div className="my-1 border-t border-neutral-200 dark:border-neutral-800" />
-                  <div {...optionProps(nameMatches.length)}>
-                    <TextSearch size={15} className="mt-0.5 shrink-0 text-neutral-400" />
-                    <span className="min-w-0 truncate">
-                      Search note contents for “<span className="font-medium">{query}</span>”
-                    </span>
-                  </div>
-                </>
-              )}
-            </>
-          )}
-        </div>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+      {expanded && (
+        <button
+          type="button"
+          // Keep focus in the input until the click lands, so the box doesn't fold first.
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            collapse()
+            input.current?.blur()
+          }}
+          aria-label={t('Close search')}
+          className="shrink-0 rounded-md p-1 text-neutral-500 hover:bg-neutral-100 md:hidden dark:hover:bg-neutral-800"
+        >
+          <X size={17} />
+        </button>
       )}
     </div>
   )
