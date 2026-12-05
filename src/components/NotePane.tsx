@@ -91,7 +91,7 @@ export function NotePane() {
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
-      <div className={`note-bar flex h-(--note-bar-h) shrink-0 items-center gap-3 max-[400px]:gap-px border-b border-neutral-200 bg-white ${barPadding} dark:border-neutral-800 dark:bg-neutral-950`}>
+      <div className={`note-bar flex h-(--note-bar-h) shrink-0 items-center gap-2 border-b border-neutral-200 bg-white ${barPadding} dark:border-neutral-800 dark:bg-neutral-950`}>
         <TocToggle />
         <NoteTitle key={note.id} path={path} name={note.name} />
         {/* Left of the buttons, so the last one keeps its place at the bar's right edge. */}
@@ -225,7 +225,7 @@ function LoadingNote() {
   const item = pending ? { name: pending[pending.length - 1], path: pending.slice(0, -1) } : { name, path }
   return (
     <div className="flex min-w-0 flex-1 flex-col" aria-busy="true">
-      <div className={`note-bar flex h-(--note-bar-h) shrink-0 items-center gap-3 max-[400px]:gap-px border-b border-neutral-200 bg-white ${barPadding} dark:border-neutral-800 dark:bg-neutral-950`}>
+      <div className={`note-bar flex h-(--note-bar-h) shrink-0 items-center gap-2 border-b border-neutral-200 bg-white ${barPadding} dark:border-neutral-800 dark:bg-neutral-950`}>
         <TocToggle />
         <h2 className="mr-auto -ml-1 max-[400px]:ml-0.75 flex min-w-0 items-center text-xs" title={[...item.path, item.name].join('/')}>
           {item.path.length > 0 && <span className="min-w-0 shrink-[999] truncate text-neutral-400">{item.path.join('/')}/</span>}
@@ -321,10 +321,8 @@ function NoteTitle({ path, name }: { path: string[]; name: string }) {
     />
   )
 
-  // 8px after the contents toggle (instead of the bar's 12px gap): the name then sits
-  // 16px from its icon. Below 400px the bar's gap is 1px, so a 3px margin sets it 12px from it.
   return (
-    <div className="mr-auto -ml-1 max-[400px]:ml-0.75 flex min-w-0 items-center gap-1">
+    <div className="mr-auto flex min-w-0 items-center gap-1">
       <h2 className="flex min-w-0 items-center text-xs" title={[...path, name].join('/')}>
         {path.length > 0 && <span className="min-w-0 shrink-[999] truncate text-neutral-400">{path.join('/')}/</span>}
         {draft === null || tiny ? (

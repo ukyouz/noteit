@@ -204,10 +204,8 @@ function SettingsMenu() {
   useDismiss(ref, open && !tiny, close)
 
   return (
-    // Pulled right like the sidebar toggle is pulled left, so the gear sits as far
-    // from the bar's right edge as the menu icon from its left.
-    // 1px further out than atBarEnd: an optical nudge.
-    <div className={`relative -mr-1.25 max-[400px]:-mr-2.25`} ref={ref}>
+    // Pulled 8px into the bar's padding.
+    <div className="relative -mr-2" ref={ref}>
       <button
         type="button"
         onClick={() => setOpen(!open)}

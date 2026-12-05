@@ -9,13 +9,9 @@ export const barPadding = 'px-4 max-[400px]:px-3'
 /** A bar's icon button: a 32px square target with its icon centred. */
 export const iconButton = 'flex size-8 shrink-0 items-center justify-center rounded-md'
 
-/**
- * The first or last button of a bar, pulled 4px into the bar's padding, so its
- * icon sits as far from the left edge as the last one's from the right. Below
- * 400px it stops 4px from the edge, so its icon lines up with the note text (12px).
- */
-export const atBarStart = '-ml-1 max-[400px]:-ml-2'
-export const atBarEnd = '-mr-1 max-[400px]:-mr-2'
+/** The first or last button of a bar, pulled 8px into the bar's padding, as the navbar's settings button. */
+export const atBarStart = '-ml-2'
+export const atBarEnd = '-mr-2'
 
 /**
  * A labelled button that becomes an icon button (32px square, label kept for
