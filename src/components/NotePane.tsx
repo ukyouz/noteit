@@ -264,8 +264,8 @@ function LoadingNote() {
         <Loader2 size={14} className="shrink-0 animate-spin text-neutral-400" />
         <PanelToggle />
       </div>
-      <div className="note-scroller min-h-0 flex-1 overflow-y-auto bg-neutral-50 dark:bg-neutral-950">
-        <div className="mx-auto flex min-h-full max-w-3xl flex-col bg-white px-4 py-8 shadow-sm max-[400px]:px-3 md:px-14 dark:bg-neutral-900">
+      <div className="note-scroller min-h-0 flex-1 overflow-y-auto bg-white dark:bg-neutral-900">
+        <div className="mx-auto flex min-h-full max-w-3xl flex-col bg-white px-4 py-8 max-[400px]:px-3 md:px-14 dark:bg-neutral-900">
           {/* Grey bars where the text will be, a light band sweeping across until it arrives. */}
           <div className="space-y-3" role="status" aria-label={t('Loading note')}>
             <div className="skeleton mb-6 h-7 w-2/5 rounded" />

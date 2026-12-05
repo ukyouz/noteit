@@ -129,10 +129,9 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
   const side = useWide()
   // Side by side needs room for two halves: narrower than this (the middle column, not the
   // window), they stack as tabs, one at a time.
-  const centre = useRef<HTMLDivElement>(null)
   const [splitWide, setSplitWide] = useState(true)
   useLayoutEffect(() => {
-    const el = centre.current
+    const el = content.current
     if (!el) return
     const measure = () => setSplitWide(el.clientWidth >= 768)
     measure()
@@ -144,6 +143,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
   const tocOpen = useSettings((s) => s.tocOpen)
   const tocFloating = useSettings((s) => s.tocFloating)
   const tocWidth = useSettings((s) => s.tocWidth)
+  const showToc = side && !textOnly && tocOpen
   const panelFloating = useSettings((s) => s.panelFloating)
   const closeToc = useCallback(() => useSettings.getState().setTocFloating(false), [])
   const closePanel = useCallback(() => useSettings.getState().setPanelFloating(false), [])
@@ -580,41 +580,40 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
         </FloatingPanel>
       )}
       {/* A darker ground behind the note (also seen when scrolling past its ends), which sits on it like a sheet of paper. */}
-      <div data-split-wide={split && splitWide ? '' : undefined} className={`group/split note-scroller min-h-0 flex-1 overflow-y-auto bg-neutral-50 dark:bg-neutral-950 ${editing ? 'cursor-text' : ''} ${split ? 'data-split-wide:overflow-hidden' : ''}`} onMouseDown={raw ? undefined : focusFromBlank}>
+      <div data-split-wide={split && splitWide ? '' : undefined} className={`group/split note-scroller min-h-0 flex-1 overflow-y-auto bg-white dark:bg-neutral-900 ${editing ? 'cursor-text' : ''} ${split ? 'data-split-wide:overflow-hidden' : ''}`} onMouseDown={raw ? undefined : focusFromBlank}>
         {/* Three columns, the note in the middle: the side columns share the free space
             equally, so the note keeps its place when a panel opens or closes, and only
             moves over when a panel needs more room than its half of the space. */}
-        <div className={`grid min-h-full ${split ? 'group-data-split-wide/split:h-full group-data-split-wide/split:grid-rows-[minmax(0,1fr)]' : ''} ${barInGrid || fullWidth ? 'grid-cols-[auto_minmax(0,1fr)_auto]' : split ? 'grid-cols-[auto_minmax(0,1fr)_auto]' : 'grid-cols-[1fr_minmax(0,48rem)_1fr]'}`}>
-        {/* Wide panes: the contents in a column left of the note, staying in view.
-            Kept mounted while closed so it can slide shut (its width goes to 0). */}
-        {side && !textOnly && editor && (
-          <aside
-            aria-label={t('Contents')}
-            aria-hidden={!tocOpen}
-            inert={!tocOpen}
-            style={{ width: tocOpen ? tocWidth : 0 }}
-            className={`relative col-start-1 row-start-1 flex min-w-0 shrink-0 flex-col justify-self-start ${tocOpen ? 'border-r border-neutral-200 dark:border-neutral-800' : ''} ${PANEL_SLIDE}`}
-          >
-            {tocOpen && <TocResizeHandle />}
-            <div className="flex flex-1 overflow-x-clip">
-              <div style={{ width: tocWidth }} className="shrink-0">
-                <div className={`toc-sticky sticky top-0 max-h-[calc(100dvh-6rem)] overflow-y-auto pt-4 pb-8 pr-3 pl-4`}>
-                  <h2 className="mb-2 text-xs font-medium tracking-wide text-neutral-500 uppercase">{t('Contents')}</h2>
-                  <Toc editor={editor} />
-                </div>
-              </div>
-            </div>
-          </aside>
-        )}
-        <div ref={centre} className={`col-start-2 row-start-1 flex min-h-0 min-w-0 flex-col ${split && !fullWidth && !barInGrid ? 'w-full max-w-[96rem] justify-self-center' : ''}`}>
+        <div className={`grid min-h-full ${split ? 'group-data-split-wide/split:h-full group-data-split-wide/split:grid-rows-[minmax(0,1fr)]' : ''} grid-cols-[auto_minmax(0,1fr)_auto]`}>
+        <div className="col-start-2 row-start-1 flex min-h-0 min-w-0 flex-col">
         {/* The toolbar lives in the centre column, so it runs between the side panels and follows them as they open, close or resize. */}
         {barInGrid && editor && <Toolbar editor={editor} className="sticky top-0 z-20" />}
+        {/* One row: the contents slot, the note, a spacer. The slot and the spacer share the free
+            space, and the slot is never narrower than the open contents panel, so the note
+            only moves over when the panel needs the room, and follows it as it resizes. */}
+        <div className="flex min-h-0 flex-1">
+        <div
+          aria-hidden={!showToc}
+          inert={!showToc}
+          style={{ minWidth: showToc ? tocWidth : 0 }}
+          className={`relative min-w-0 overflow-x-clip transition-[min-width] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none [body[data-resizing]_&]:transition-none ${fullWidth ? 'flex-none' : 'flex-1'}`}
+        >
+          {side && !textOnly && editor && (
+            <aside aria-label={t('Contents')} style={{ width: tocWidth }} className={`absolute inset-y-0 left-0 transition-[translate,opacity] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none [body[data-resizing]_&]:transition-none ${showToc ? 'translate-x-0 border-r border-neutral-200 bg-neutral-50 opacity-100 dark:border-neutral-800 dark:bg-neutral-950' : 'pointer-events-none -translate-x-full opacity-0'}`}>
+              {showToc && <TocResizeHandle />}
+              <div className={`toc-sticky sticky max-h-[calc(100dvh-6rem)] overflow-y-auto pt-4 pb-8 pr-3 pl-4 ${barInGrid ? 'top-(--toolbar-h) tabs-under-toolbar' : 'top-0'}`}>
+                <h2 className="mb-2 text-xs font-medium tracking-wide text-neutral-500 uppercase">{t('Contents')}</h2>
+                <Toc editor={editor} />
+              </div>
+            </aside>
+          )}
+        </div>
         {/* Small screens: room on the left only for the block style's drag grip (20px, centred in it). */}
-        <div ref={content} className={`relative flex min-w-0 flex-1 flex-col bg-white shadow-sm dark:bg-neutral-900 ${barInGrid && !fullWidth ? `mx-auto w-full ${split ? 'max-w-[96rem]' : 'max-w-3xl'}` : ''} ${
+        <div ref={content} className={`relative flex min-w-0 flex-col bg-white dark:bg-neutral-900 ${fullWidth ? 'flex-1' : `w-full ${split ? 'max-w-[96rem]' : 'max-w-3xl'}`} ${
           split
             ? // Side by side (md and up), each half scrolls on its own, the full height of the pane.
               // Below md, one half at a time, picked by the headers.
-              `group-data-split-wide/split:grid ${barInGrid ? 'group-data-split-wide/split:min-h-0' : 'group-data-split-wide/split:h-full'} group-data-split-wide/split:grid-cols-2 group-data-split-wide/split:grid-rows-[auto_minmax(0,1fr)]`
+              `group-data-split-wide/split:grid group-data-split-wide/split:min-h-0 group-data-split-wide/split:grid-cols-2 group-data-split-wide/split:grid-rows-[auto_minmax(0,1fr)]`
             : `py-8 pr-4 max-[400px]:pr-3 md:pr-10 md:pl-14 ${editing && editorStyle === 'blocks' && !raw ? 'blocks-gutter pl-10' : 'pl-4 max-[400px]:pl-3'}`
         }`}>
           {/* The bars sit on the note's left edge, clear of the drag grip dots. */}
@@ -623,7 +622,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
           )}
           {split && (
             // Side by side, each half's header; below md they're tabs showing one half at a time.
-            <div role="tablist" aria-label={t('Side by side')} className={`sticky ${barInGrid ? 'top-(--toolbar-h) tabs-under-toolbar' : 'top-0'} z-10 flex shrink-0 items-end gap-0.5 border-b border-neutral-200 bg-neutral-50 px-2 pt-1 group-data-split-wide/split:static group-data-split-wide/split:col-span-2 group-data-split-wide/split:grid group-data-split-wide/split:grid-cols-2 group-data-split-wide/split:gap-0 group-data-split-wide/split:px-0 dark:border-neutral-800 dark:bg-neutral-950`}>
+            <div role="tablist" aria-label={t('Side by side')} className={`sticky ${barInGrid ? 'top-(--toolbar-h) tabs-under-toolbar' : 'top-0'} z-10 flex shrink-0 items-end gap-0.5 border-b border-neutral-200 bg-white px-2 pt-1 group-data-split-wide/split:static group-data-split-wide/split:col-span-2 group-data-split-wide/split:grid group-data-split-wide/split:grid-cols-2 group-data-split-wide/split:gap-0 group-data-split-wide/split:px-0 dark:border-neutral-800 dark:bg-neutral-900`}>
               {(['preview', 'text'] as const).map((p) => (
                 // Wide, each tab sits over its own half, both showing as selected.
                 <div key={p} className="contents group-data-split-wide/split:flex group-data-split-wide/split:items-end group-data-split-wide/split:px-2">
@@ -686,6 +685,8 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
               <Backlinks noteId={note.id} />
             </div>
           )}
+        </div>
+        {!fullWidth && <div className="flex-1" />}
         </div>
         </div>
         {/* Wide panes: tags and attributes in a column beside the note, staying in view.
