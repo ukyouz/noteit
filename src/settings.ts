@@ -14,8 +14,18 @@ const SHOW_UNCHANGED_KEY = 'noteit.showUnchanged'
 const TOC_OPEN_KEY = 'noteit.tocOpen'
 const TOC_WIDTH_KEY = 'noteit.tocWidth'
 const TRASH_DAYS_KEY = 'noteit.trashDays'
+const TOC_DEPTH_KEY = 'noteit.tocDepth'
 const NAV_POSITION_KEY = 'noteit.navPosition'
 const SIDEBAR_HIDDEN_KEY = 'noteit.sidebarHidden'
+
+/** The deepest heading level the table of contents lists: H1 to H6. */
+export const TOC_DEPTH_CHOICES = [1, 2, 3, 4, 5, 6] as const
+export type TocDepth = (typeof TOC_DEPTH_CHOICES)[number]
+export const TOC_DEPTH_DEFAULT: TocDepth = 3
+
+function toTocDepth(value: unknown): TocDepth {
+  return TOC_DEPTH_CHOICES.find((d) => String(d) === String(value)) ?? TOC_DEPTH_DEFAULT
+}
 
 /** How long deleted notes may stay in .trash, in days; 0 keeps them until deleted by hand. */
 export const TRASH_DAYS_CHOICES = [7, 14, 30, 0] as const
@@ -118,6 +128,9 @@ type Settings = {
   /** Width in px of that column, set by dragging its edge. */
   tocWidth: number
   setTocWidth: (width: number) => void
+  /** The deepest heading level the table of contents lists. H3 by default. */
+  tocDepth: TocDepth
+  setTocDepth: (depth: TocDepth) => void
   /** On narrow windows the table of contents floats over the note instead; not kept between visits. */
   tocFloating: boolean
   setTocFloating: (open: boolean) => void
@@ -207,6 +220,13 @@ export const useSettings = create<Settings>((set) => ({
     if (tocWidth === TOC_DEFAULT_WIDTH) localStorage.removeItem(TOC_WIDTH_KEY)
     else localStorage.setItem(TOC_WIDTH_KEY, String(tocWidth))
     set({ tocWidth })
+  },
+  tocDepth: toTocDepth(localStorage.getItem(TOC_DEPTH_KEY)),
+  setTocDepth(depth) {
+    const tocDepth = toTocDepth(depth)
+    if (tocDepth === TOC_DEPTH_DEFAULT) localStorage.removeItem(TOC_DEPTH_KEY)
+    else localStorage.setItem(TOC_DEPTH_KEY, String(tocDepth))
+    set({ tocDepth })
   },
   tocFloating: false,
   setTocFloating(tocFloating) {

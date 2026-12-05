@@ -1,6 +1,6 @@
 import type { Editor } from '@tiptap/react'
 import { useEditorState } from '@tiptap/react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useT } from '../i18n'
 import { useSettings } from '../settings'
 
@@ -15,7 +15,7 @@ const domOf = (editor: Editor, pos: number) => {
 /** `onPick` runs after a heading is picked (a floating list closes then). */
 export function Toc({ editor, onPick }: { editor: Editor; onPick?: () => void }) {
   const t = useT()
-  const headings = useEditorState({
+  const allHeadings = useEditorState({
     editor,
     selector: ({ editor }) => {
       const list: Heading[] = []
@@ -28,6 +28,9 @@ export function Toc({ editor, onPick }: { editor: Editor; onPick?: () => void })
       return list
     },
   })
+  // Only headings down to the depth chosen in Settings (H3 by default).
+  const tocDepth = useSettings((s) => s.tocDepth)
+  const headings = useMemo(() => allHeadings.filter((h) => h.level <= tocDepth), [allHeadings, tocDepth])
   const [active, setActive] = useState(-1)
 
   // Mark the heading of the part of the note in view. The note scrolls in its own

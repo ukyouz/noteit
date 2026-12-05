@@ -29,7 +29,7 @@ import type { Account } from '../account'
 import { cloudSources, isCloud, isDemoMode, providers } from '../cloud'
 import { ServiceIcon } from './ServiceIcons'
 import { supportsLocalFolders } from '../localFolder'
-import { TRASH_DAYS_CHOICES, useSettings, type EditorStyle, type NavPosition, type TrashDays } from '../settings'
+import { TOC_DEPTH_CHOICES, TRASH_DAYS_CHOICES, useSettings, type EditorStyle, type NavPosition, type TocDepth, type TrashDays } from '../settings'
 import { NavAtBottom, menuSide, useNavAtBottom } from './navPlacement'
 import { useApp } from '../state'
 import { SearchBox } from './SearchBox'
@@ -194,6 +194,8 @@ function SettingsMenu() {
   const fullWidth = useSettings((s) => s.fullWidth)
   const setFullWidth = useSettings((s) => s.setFullWidth)
   const trashDays = useSettings((s) => s.trashDays)
+  const tocDepth = useSettings((s) => s.tocDepth)
+  const setTocDepth = useSettings((s) => s.setTocDepth)
   const source = useApp((s) => s.source)
   const setTrashDays = useSettings((s) => s.setTrashDays)
   const langChoice = useLang((s) => s.choice)
@@ -335,6 +337,25 @@ function SettingsMenu() {
             on={fullWidth}
             onChange={setFullWidth}
           />
+          <div className="mt-3">
+            <div className="flex items-center justify-between gap-3">
+              <label htmlFor="toc-depth" className="text-sm font-medium">{t('Contents depth')}</label>
+              <select
+                id="toc-depth"
+                value={tocDepth}
+                onChange={(e) => setTocDepth(Number(e.target.value) as TocDepth)}
+                aria-describedby="toc-depth-desc"
+                className="shrink-0 rounded-md border border-neutral-300 bg-transparent px-1.5 py-0.5 text-sm outline-none focus:border-teal-500 dark:border-neutral-700 dark:bg-neutral-900"
+              >
+                {TOC_DEPTH_CHOICES.map((d) => (
+                  <option key={d} value={d}>{`H${d}`}</option>
+                ))}
+              </select>
+            </div>
+            <p id="toc-depth-desc" className="mt-0.5 text-xs text-neutral-500">
+              {tocDepth === 1 ? t('The table of contents lists H1 headings only.') : t('The table of contents lists headings from H1 to H{n}.', { n: tocDepth })}
+            </p>
+          </div>
           <SettingSwitch
             id="autosave"
             label={t('Auto save')}
