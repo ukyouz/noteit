@@ -628,7 +628,7 @@ function FileRow({ item, depth }: { item: DriveItem; depth: number }) {
         void openNote(item)
       }}
       style={indent(depth)}
-      className={`${rowClass} ${dragging ? 'opacity-40' : ''} ${deleting ? deletingClass : ''} ${selected ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-800 dark:text-white' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-900'}`}
+      className={`${rowClass} ${dragging ? 'opacity-40' : ''} ${deleting ? deletingClass : ''} ${selected ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-800 dark:text-white' : 'text-neutral-900 hover:bg-neutral-100 dark:text-neutral-100 dark:hover:bg-neutral-900'}`}
     >
       {/* Lines the icon up with folders', which have an arrow here. */}
       <span className="w-4 shrink-0" />
@@ -658,7 +658,7 @@ function FolderRow({ item, depth }: { item: DriveItem; depth: number }) {
         {...menuTrigger(item.id)}
         // The row's hover shade comes from the name only: over the arrow, just the arrow changes.
         aria-disabled={deleting || undefined}
-        className={`flex items-center gap-1.5 rounded-md pr-2 ${dragging ? 'opacity-40' : ''} ${deleting ? deletingClass : ''} ${active ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-800 dark:text-white' : 'text-neutral-600 has-[[data-folder-name]:hover]:bg-neutral-100 dark:text-neutral-400 dark:has-[[data-folder-name]:hover]:bg-neutral-900'}`}
+        className={`flex items-center gap-1.5 rounded-md pr-2 ${dragging ? 'opacity-40' : ''} ${deleting ? deletingClass : ''} ${active ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-800 dark:text-white' : 'text-neutral-900 has-[[data-folder-name]:hover]:bg-neutral-100 dark:text-neutral-100 dark:has-[[data-folder-name]:hover]:bg-neutral-900'}`}
       >
         {/* The arrow opens and closes the folder; clicking the name selects it,
             and double-clicking it opens or closes it too. The arrow's button
