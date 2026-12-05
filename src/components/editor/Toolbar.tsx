@@ -1,13 +1,8 @@
 import { useEditorState, type Editor } from '@tiptap/react'
 import {
   ChevronDown,
-  Columns2,
-  FileCode,
-  ImagePlus,
-  Images,
   List,
   ListChecks,
-  Link2,
   ListOrdered,
   Quote,
   Redo2,
@@ -24,11 +19,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useApp } from '../../state'
 import { useT } from '../../i18n'
 import { useSettings } from '../../settings'
-import { toggleSideBySide, useSplitFocus } from '../noteMenu'
+import { useSplitFocus } from '../noteMenu'
 import * as md from '../../editorExtensions/markdownText'
-import { attachFromPicker } from '../../editorExtensions/imageExtension'
-import { insertImageFromUrl, openAttachmentBrowser } from '../../editorExtensions/imageExtension'
-import { insertImageUpload } from './imageUpload'
 import { canRun, columnAlign, inlineTools, insertTable, listTools, setColumnAlign, toggleList, type Align, type Tool } from '../../editorExtensions/editorTools'
 
 const SUB_SUP = ['Subscript', 'Superscript']
@@ -38,8 +30,12 @@ const tools: Tool[][] = [
     { label: 'Undo', icon: Undo2, isActive: () => false, can: (e) => canRun(() => e.can().undo()), run: (e) => e.chain().focus().undo().run() },
     { label: 'Redo', icon: Redo2, isActive: () => false, can: (e) => canRun(() => e.can().redo()), run: (e) => e.chain().focus().redo().run() },
   ],
-  // Sub/superscript get their own group at the end.
-  inlineTools.filter((t) => !SUB_SUP.includes(t.label)),
+  // Sub/superscript sit just before the link button.
+  [
+    ...inlineTools.filter((t) => !SUB_SUP.includes(t.label) && t.label !== 'Link'),
+    ...inlineTools.filter((t) => SUB_SUP.includes(t.label)),
+    ...inlineTools.filter((t) => t.label === 'Link'),
+  ],
   // Indent and outdent; the list types are in a dropdown.
   listTools.slice(2),
   [
@@ -48,12 +44,6 @@ const tools: Tool[][] = [
     { label: 'Collapsible section', icon: ListCollapse, isActive: (e) => e.isActive('details'), run: (e) => (e.isActive('details') ? e.chain().focus().unsetDetails().run() : e.chain().focus().setDetails().run()) },
     { label: 'Table', icon: Table, isActive: (e) => e.isActive('table'), run: insertTable },
   ],
-  [
-    { label: 'Add image or file', text: 'Add', icon: ImagePlus, isActive: () => false, run: insertImageUpload },
-    { label: 'Insert from attachments', icon: Images, isActive: () => false, run: openAttachmentBrowser },
-    { label: 'Image from URL', icon: Link2, isActive: () => false, run: insertImageFromUrl },
-  ],
-  inlineTools.filter((t) => SUB_SUP.includes(t.label)),
 ]
 
 type Option = { value: string; label: string; badge: ReactNode }
@@ -256,13 +246,9 @@ const TEXT_RUN: Record<string, (ta: HTMLTextAreaElement, editor: Editor) => void
   'Code block': (ta) => md.codeBlock(ta),
   'Collapsible section': (ta) => md.details(ta),
   Table: (ta) => md.table(ta),
-  // Uploads and picked attachments go in as their markdown links (insertAttachments sees the text box).
-  'Add image or file': (_ta, e) => attachFromPicker(e),
-  'Insert from attachments': (_ta, e) => openAttachmentBrowser(e),
-  'Image from URL': (_ta, e) => insertImageFromUrl(e),
 }
 
-export function Toolbar({ editor }: { editor: Editor }) {
+export function Toolbar({ editor, className = '' }: { editor: Editor; className?: string }) {
   const t = useT()
   // Re-render on selection changes so active states stay current.
   const active = useEditorState({
@@ -276,7 +262,6 @@ export function Toolbar({ editor }: { editor: Editor }) {
 
   // In markdown mode the formatting buttons don't apply; only the switch back does.
   const raw = useApp((s) => s.rawMode)
-  const setRawMode = useApp((s) => s.setRawMode)
   const split = useSettings((s) => s.sideBySide)
   const previewFocused = useSplitFocus((s) => s.preview)
   // The buttons apply to the markdown text: in plaintext, or side by side with the text focused.
@@ -319,7 +304,7 @@ export function Toolbar({ editor }: { editor: Editor }) {
   }
   const group = 'flex shrink-0 items-center gap-0.5 border-r border-neutral-200 pr-1 dark:border-neutral-800'
   return (
-    <div className="note-toolbar flex h-(--toolbar-h) shrink-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-neutral-200 bg-white px-3 dark:border-neutral-800 dark:bg-neutral-950">
+    <div className={`note-toolbar ${className} flex h-(--toolbar-h) shrink-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-neutral-200 bg-white px-3 dark:border-neutral-800 dark:bg-neutral-950`}>
       <div className={group}>{tools[0].map(button)}</div>
       <div className={group}>
         <HeadingSelect editor={editor} disabled={false} text={ta} />
@@ -336,28 +321,6 @@ export function Toolbar({ editor }: { editor: Editor }) {
           {g.map(button)}
         </div>
       ))}
-      <button
-        type="button"
-        title={t('Show the preview beside the markdown text')}
-        aria-pressed={split}
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={toggleSideBySide}
-        className={`ml-auto flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs ${split ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800'}`}
-      >
-        <Columns2 size={16} />
-        {t('Side by side')}
-      </button>
-      <button
-        type="button"
-        title={raw ? t('Back to the formatted editor') : t('Edit the markdown text')}
-        aria-pressed={raw}
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => setRawMode(!raw)}
-        className={`flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs ${raw ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800'}`}
-      >
-        <FileCode size={16} />
-        {t('Plaintext mode')}
-      </button>
     </div>
   )
 }

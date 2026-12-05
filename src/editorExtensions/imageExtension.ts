@@ -185,7 +185,11 @@ export const attachFromPicker = (editor: Editor) =>
 /** Ask for an image's web address and put the image in the note. */
 export function insertImageFromUrl(editor: Editor) {
   const href = window.prompt(t('Image URL'), 'https://')?.trim()
-  if (!href || href === 'https://') return
+  if (href && href !== 'https://') insertImageUrl(editor, href)
+}
+
+/** Put an image from a web address in the note. */
+export function insertImageUrl(editor: Editor, href: string) {
   // Alt text: the file name from the address, without its extension.
   let name = ''
   try {
@@ -201,6 +205,9 @@ export function insertImageFromUrl(editor: Editor) {
  * (from the sidebar) to look through and upload files.
  */
 export const useAttachmentBrowser = create<{ open: boolean; editor: Editor | null }>(() => ({ open: false, editor: null }))
+
+/** The open note's editor, for buttons outside it (the note bar). */
+export const activeEditor: { current: Editor | null } = { current: null }
 
 export const openAttachmentBrowser = (editor: Editor) => useAttachmentBrowser.setState({ open: true, editor })
 

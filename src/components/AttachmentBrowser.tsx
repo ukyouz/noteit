@@ -1,8 +1,9 @@
 import type { Editor } from '@tiptap/core'
-import { Check, ChevronRight, ExternalLink, File as FileIcon, FileUp, Folder, FolderTree, LayoutGrid, Search, Table2, TextCursorInput, Trash2, TriangleAlert } from 'lucide-react'
+import { Check, ChevronRight, ExternalLink, File as FileIcon, Images, Link, FileUp, Folder, FolderTree, LayoutGrid, Search, Table2, TextCursorInput, Trash2, TriangleAlert } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { attachmentUrl, deleteAttachments, listAttachments, openAttachment, renameAttachment, uploadAttachment, type Attachment } from '../notes/attachments'
-import { insertAttachments, pickFiles, useAttachmentBrowser as useBrowser } from '../editorExtensions/imageExtension'
+import { insertAttachments, insertImageUrl, pickFiles, useAttachmentBrowser as useBrowser } from '../editorExtensions/imageExtension'
+import { SegmentedGroup } from './SegmentedGroup'
 import { useT } from '../i18n'
 import { useSettings } from '../settings'
 import { formatTime } from '../utils/formatTime'
@@ -32,6 +33,15 @@ function BrowserDialog({ editor }: { editor: Editor | null }) {
   const [query, setQuery] = useState('')
   const [picked, setPicked] = useState<string[]>([])
   const [uploading, setUploading] = useState(0)
+  const [url, setUrl] = useState('')
+  const [tab, setTab] = useState<'library' | 'url'>('library')
+  // The tabs are for inserting into a note; from the sidebar it's only the library.
+  const byUrl = !!editor && tab === 'url'
+  const urlInput = useRef<HTMLInputElement>(null)
+  // Clicking a tab takes the focus; give it to the field that appeared.
+  useEffect(() => {
+    if (byUrl) requestAnimationFrame(() => urlInput.current?.focus())
+  }, [byUrl])
   const view = useSettings((s) => s.attachmentView)
   const setView = useSettings((s) => s.setAttachmentView)
   const folders = useSettings((s) => s.attachmentFolders)
@@ -71,6 +81,7 @@ function BrowserDialog({ editor }: { editor: Editor | null }) {
       if (!live.current) return
       void reload()
       // Ready to insert what was just uploaded.
+      if (editor) setTab('library')
       if (editor) setPicked((p) => [...p, ...hrefs.filter((h) => !p.includes(h))])
     })
   }
@@ -86,6 +97,13 @@ function BrowserDialog({ editor }: { editor: Editor | null }) {
     const byHref = new Map(load.items.map((a) => [a.href, a]))
     close()
     insertAttachments(editor, hrefs.map((h) => byHref.get(h)).filter((a) => a !== undefined))
+  }
+
+  const insertUrl = () => {
+    const href = url.trim()
+    if (!editor || !href) return
+    close()
+    insertImageUrl(editor, href)
   }
 
   // Click selects just that one (again: none), ⌘/Ctrl-click adds or removes it;
@@ -130,7 +148,7 @@ function BrowserDialog({ editor }: { editor: Editor | null }) {
     <Modal
       onClose={cancel}
       size="full"
-      title={editor ? t('Insert from attachments') : t('Attachments')}
+      title={editor ? t('Insert image or file') : t('Attachments')}
       onDropFiles={upload}
       actions={
         <>
@@ -165,22 +183,57 @@ function BrowserDialog({ editor }: { editor: Editor | null }) {
         </>
       }
       toolbar={
-          <label className="flex items-center gap-2 rounded-md border border-neutral-300 px-2.5 py-1.5 focus-within:border-teal-500 dark:border-neutral-700">
-            <Search size={15} className="shrink-0 text-neutral-400" />
-            <input
-              autoFocus
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key !== 'Enter') return
-                if (editor) insert(picked.length ? picked : shown.slice(0, 1).map((a) => a.href))
-                else (picked.length ? picked : shown.slice(0, 1).map((a) => a.href)).forEach(openAttachment)
-              }}
-              placeholder={t('Filter by name or month')}
-              aria-label={t('Filter attachments')}
-              className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+        <div className="flex flex-col gap-2">
+          {editor && (
+            <SegmentedGroup
+              ariaLabel={t('Source')}
+              className="self-start"
+              options={[
+                { value: 'library', label: 'Media library', icon: Images, showLabel: true },
+                { value: 'url', label: 'From a link', icon: Link, showLabel: true },
+              ]}
+              value={tab}
+              onChange={setTab}
             />
-          </label>
+          )}
+          {byUrl ? (
+            <label className="flex items-center gap-2 rounded-md border border-neutral-300 px-2.5 py-1.5 focus-within:border-teal-500 dark:border-neutral-700">
+              <Link size={15} className="shrink-0 text-neutral-400" />
+              <input
+                ref={urlInput}
+                type="url"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    insertUrl()
+                  }
+                }}
+                placeholder={t('Paste an image link')}
+                aria-label={t('Image URL')}
+                className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+              />
+            </label>
+          ) : (
+            <label className="flex items-center gap-2 rounded-md border border-neutral-300 px-2.5 py-1.5 focus-within:border-teal-500 dark:border-neutral-700">
+              <Search size={15} className="shrink-0 text-neutral-400" />
+              <input
+                autoFocus
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter') return
+                  if (editor) insert(picked.length ? picked : shown.slice(0, 1).map((a) => a.href))
+                  else (picked.length ? picked : shown.slice(0, 1).map((a) => a.href)).forEach(openAttachment)
+                }}
+                placeholder={t('Filter by name or month')}
+                aria-label={t('Filter attachments')}
+                className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+              />
+            </label>
+          )}
+        </div>
       }
       footerStart={
         <>
@@ -190,9 +243,10 @@ function BrowserDialog({ editor }: { editor: Editor | null }) {
               onClick={() => void pickFiles().then(upload)}
               title={t('Upload files to the attachments folder')}
               aria-label={t('Upload')}
-              className={`shrink-0 ${modalIconButton}`}
+              className={`shrink-0 ${modalButton} flex items-center gap-1.5`}
             >
               <FileUp size={16} />
+              <span className="max-sm:hidden">{t('Upload')}</span>
             </button>
             <p className="truncate text-xs text-neutral-500">
               {uploading
@@ -205,7 +259,7 @@ function BrowserDialog({ editor }: { editor: Editor | null }) {
       }
       footer={
         <>
-          {picked.length > 0 && (
+          {picked.length > 0 && !byUrl && (
             <>
               <button
                 type="button"
@@ -234,30 +288,31 @@ function BrowserDialog({ editor }: { editor: Editor | null }) {
             </button>
             <button
               type="button"
-              disabled={!picked.length}
-              onClick={() => insert(picked)}
+              disabled={byUrl ? !url.trim() : !picked.length}
+              onClick={() => (byUrl ? insertUrl() : insert(picked))}
               className={modalPrimaryButton}
             >
-              Insert{picked.length > 1 ? ` ${picked.length}` : ''}
+              Insert{!byUrl && picked.length > 1 ? ` ${picked.length}` : ''}
             </button>
           </>
           )}
         </>
       }
     >
-          {load.state === 'loading' && <p className="text-sm text-neutral-500">{t('Loading attachments…')}</p>}
-          {load.state === 'error' && (
+          {byUrl && <UrlPreview url={url.trim()} />}
+          {!byUrl && load.state === 'loading' && <p className="text-sm text-neutral-500">{t('Loading attachments…')}</p>}
+          {!byUrl && load.state === 'error' && (
             <p className="text-sm text-red-600 dark:text-red-400">Couldn't load attachments: {load.message}</p>
           )}
-          {load.state === 'ready' && load.items.length === 0 && (
+          {!byUrl && load.state === 'ready' && load.items.length === 0 && (
             <p className="text-sm text-neutral-500">
               {t('No uploads yet. Paste or drop an image into a note, or use the paperclip, to add one.')}
             </p>
           )}
-          {load.state === 'ready' && load.items.length > 0 && shown.length === 0 && (
+          {!byUrl && load.state === 'ready' && load.items.length > 0 && shown.length === 0 && (
             <p className="text-sm text-neutral-500">Nothing matches “{query}”.</p>
           )}
-          {shown.length > 0 &&
+          {!byUrl && shown.length > 0 &&
             (view === 'table' ? (
               <AttachmentTable
                 rows={folders ? treeRows(buildTree(shown), collapsed, forceOpen) : shown.map((item) => ({ kind: 'file', item, depth: 0 }))}
@@ -634,4 +689,30 @@ function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+/** The image a pasted link points to, so it can be checked before it goes in the note. */
+function UrlPreview({ url }: { url: string }) {
+  const t = useT()
+  const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading')
+  // A new address starts over.
+  useEffect(() => setState('loading'), [url])
+  if (!/^https?:\/\//i.test(url)) return <p className="text-sm text-neutral-500">{t('The image will show here.')}</p>
+  return (
+    <div className="relative flex min-h-40 items-center justify-center rounded-md border border-dashed border-neutral-300 bg-neutral-50 p-3 dark:border-neutral-700 dark:bg-neutral-950">
+      {state === 'loading' && <p className="absolute text-sm text-neutral-500">{t('Loading…')}</p>}
+      {state === 'error' ? (
+        <p className="text-sm text-red-600 dark:text-red-400">{t("Couldn't load an image from this link.")}</p>
+      ) : (
+        <img
+          key={url}
+          src={url}
+          alt=""
+          onLoad={() => setState('ok')}
+          onError={() => setState('error')}
+          className={`max-h-80 max-w-full object-contain ${state === 'ok' ? '' : 'invisible'}`}
+        />
+      )}
+    </div>
+  )
 }

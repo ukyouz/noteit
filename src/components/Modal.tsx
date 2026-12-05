@@ -24,11 +24,11 @@ export const modalPrimaryButton =
 export const modalDangerButton =
   'flex items-center gap-1.5 rounded-md bg-red-600 px-3 py-1.5 text-sm text-white hover:bg-red-700 disabled:opacity-40'
 
-// full: the whole screen but the 12px around it.
+// full: the whole screen but the 12px around it; from md up a large dialog, not the whole screen.
 // Open modals, newest last: Esc closes only the top one (a confirm over its dialog).
 const stack: object[] = []
 
-const widths = { sm: 'max-w-sm', md: 'max-w-md', lg: 'max-w-2xl', full: 'h-full' }
+const widths = { sm: 'max-w-sm', md: 'max-w-md', lg: 'max-w-2xl', full: 'h-full md:h-[min(44rem,100%)] md:max-w-4xl' }
 
 export type ModalProps = {
   title: string

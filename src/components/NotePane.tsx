@@ -1,4 +1,5 @@
-import { Columns2, FileCode, FileText, Loader2, ListTree, Info, MoreHorizontal, Pencil, Save, TextCursorInput, X } from 'lucide-react'
+import { Columns2, FileCode, FileText, ImagePlus, Loader2, ListTree, Info, MoreHorizontal, Pencil, Save, TextCursorInput, X } from 'lucide-react'
+import { activeEditor, openAttachmentBrowser } from '../editorExtensions/imageExtension'
 import { atBarEnd, atBarStart, barPadding, iconButton, iconOnlyBelowLarge, iconOnlyOnMobile } from './barStyles'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { togglePlaintext, toggleSideBySide, useNoteMenu, useRenameRequest } from './noteMenu'
@@ -14,6 +15,7 @@ import { HistoryToggle, RevisionBar, RevisionDiff } from './History'
 import { NoteEditor } from './editor/NoteEditor'
 import { useNoteSuggest } from '../editorExtensions/noteSuggest'
 import { useSlash } from '../editorExtensions/slashCommands'
+import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { useT } from '../i18n'
 import { Modal, modalButton, modalPrimaryButton } from './Modal'
 
@@ -30,7 +32,6 @@ export function NotePane() {
   const cancelEditing = useApp((s) => s.cancelEditing)
   const rawMode = useApp((s) => s.rawMode)
   // The toolbar has its own Markdown switch; block style has no toolbar, so it goes here.
-  const headerRawSwitch = useSettings((s) => s.editorStyle === 'blocks')
   const split = useSettings((s) => s.sideBySide)
   const plain = rawMode
   const path = useApp(useShallow((s) => (s.note ? pathOf(s.note.id, s) : [])))
@@ -95,13 +96,26 @@ export function NotePane() {
     <div className="flex min-w-0 flex-1 flex-col">
       <div className={`note-bar flex h-(--note-bar-h) shrink-0 items-center gap-2 border-b border-neutral-200 bg-white ${barPadding} dark:border-neutral-800 dark:bg-neutral-950`}>
         <TocToggle />
+        {/* Insert an image or file: upload, pick from attachments, or paste a link. */}
+        {editing && (
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => activeEditor.current && openAttachmentBrowser(activeEditor.current)}
+            title={t('Insert image or file')}
+            aria-label={t('Insert image or file')}
+            className="-ml-1.5 flex size-8 shrink-0 items-center justify-center rounded-md text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+          >
+            <ImagePlus size={18} />
+          </button>
+        )}
         <NoteTitle key={note.id} path={path} name={note.name} />
         {/* Left of the buttons, so the last one keeps its place at the bar's right edge. */}
         {noteLoading && <Loader2 size={14} className="shrink-0 animate-spin text-neutral-400" />}
         {/* Edit switches to edit mode; Save saves and switches back to view mode;
             Cancel switches back without saving. */}
         {tiny && <NoteMenu />}
-        {editing && headerRawSwitch && !tiny && (
+        {editing && !tiny && (
           <button
             type="button"
             onClick={toggleSideBySide}
@@ -113,7 +127,7 @@ export function NotePane() {
             <span className={iconOnlyOnMobile.label}>{t('Side by side')}</span>
           </button>
         )}
-        {editing && headerRawSwitch && !tiny && (
+        {editing && !tiny && (
           // 32px tall, like every button of the bar.
           // 8px padding, like the icon buttons, so its text sits as far from Cancel as the
           // page info icon from Save. On mobile (below md, where the sidebar becomes a drawer), only its icon.
@@ -122,7 +136,7 @@ export function NotePane() {
             onClick={togglePlaintext}
             aria-pressed={plain}
             title={plain ? t('Back to the formatted editor') : t('Edit the markdown text')}
-            className={`flex shrink-0 items-center gap-1.5 rounded-md border border-transparent px-2 h-8 text-sm ${iconOnlyOnMobile.button} ${plain ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'}`}
+            className={`-ml-1.5 flex shrink-0 items-center gap-1.5 rounded-md border border-transparent px-2 h-8 text-sm ${iconOnlyOnMobile.button} ${plain ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'}`}
           >
             <FileCode size={16} />
             <span className={iconOnlyOnMobile.label}>{t('Plaintext mode')}</span>
@@ -162,7 +176,9 @@ export function NotePane() {
       </div>
       {/* Keyed by load, not id: a new note's temporary id becomes its real id
           without remounting the editor (which would drop what was typed). */}
-      <NoteEditor key={loadKey} note={note} />
+      <EditorErrorBoundary key={loadKey} markdown={note.markdown}>
+        <NoteEditor note={note} />
+      </EditorErrorBoundary>
     </div>
   )
 }
@@ -456,4 +472,30 @@ function RecentNotesAndTags() {
       )}
     </div>
   )
+}
+
+/**
+ * If the editor throws on a note, show the error and the note's text here instead of
+ * leaving the whole app blank; the rest of the app keeps working.
+ */
+class EditorErrorBoundary extends Component<{ markdown: string; children: ReactNode }, { error: Error | null }> {
+  state = { error: null as Error | null }
+  static getDerivedStateFromError(error: Error) {
+    return { error }
+  }
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('The editor failed on this note:', error, info.componentStack)
+  }
+  render() {
+    const { error } = this.state
+    if (!error) return this.props.children
+    return (
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4 text-sm">
+        <p className="font-medium text-red-600 dark:text-red-400">This note couldn't be opened in the editor.</p>
+        <pre className="overflow-x-auto rounded-md bg-neutral-100 p-3 text-xs whitespace-pre-wrap dark:bg-neutral-900">{error.stack ?? error.message}</pre>
+        <p className="text-neutral-500">The file itself is untouched. Its text:</p>
+        <textarea readOnly value={this.props.markdown} className="min-h-40 w-full rounded-md border border-neutral-300 bg-transparent p-3 font-mono text-xs dark:border-neutral-700" />
+      </div>
+    )
+  }
 }
