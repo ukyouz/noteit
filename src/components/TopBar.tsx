@@ -148,7 +148,7 @@ function SyncStatus() {
 
 /** One option of the settings menu's segmented controls (color theme, navigation bar, editor style). */
 const segment = (on: boolean) =>
-  `flex items-center justify-center gap-1.5 rounded px-1 text-[11px] ${on ? 'bg-white text-neutral-900 shadow-sm dark:bg-neutral-950 dark:text-white' : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'}`
+  `flex items-center justify-center gap-1.5 rounded px-1 text-[11px] max-sm:py-1.5 ${on ? 'bg-white text-neutral-900 shadow-sm dark:bg-neutral-950 dark:text-white' : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'}`
 
 const themes: { value: Theme; label: string; icon: LucideIcon }[] = [
   { value: 'system', label: 'System', icon: Monitor },
