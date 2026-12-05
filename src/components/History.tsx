@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronLeft, ChevronRight, Columns2, FoldVertical, UnfoldVertical, History as HistoryIcon, Loader2, RotateCcw, Rows2, X } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Check, Columns2, Ellipsis, FoldVertical, UnfoldVertical, History as HistoryIcon, Loader2, RotateCcw, Rows2, X } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useHistory } from '../history'
 import { foldUnchanged, lineDiff, sideBySide, type DiffLine } from '../lineDiff'
@@ -54,13 +54,13 @@ export function RevisionBar() {
     <div
       role="toolbar"
       aria-label={t('Version history')}
-      className="flex items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 dark:border-amber-900 dark:bg-amber-950/40"
+      className="note-bar @container flex items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 dark:border-amber-900 dark:bg-amber-950"
     >
-      <HistoryIcon size={16} className="shrink-0 text-amber-700 dark:text-amber-400" />
+      <HistoryIcon size={16} className="hidden shrink-0 text-amber-700 @3xl:block dark:text-amber-400" />
       <div className="flex shrink-0 items-center">
         <button type="button" className={barButton} onClick={() => step(-1)} disabled={index <= 0} title={t('Older version (←)')}>
           <ChevronLeft size={16} />
-          {t('Prev')}
+          <span className="hidden @3xl:inline">{t('Prev')}</span>
         </button>
         <button
           type="button"
@@ -69,7 +69,7 @@ export function RevisionBar() {
           disabled={index >= revisions.length - 1}
           title={t('Newer version (→)')}
         >
-          {t('Next')}
+          <span className="hidden @3xl:inline">{t('Next')}</span>
           <ChevronRight size={16} />
         </button>
       </div>
@@ -80,15 +80,17 @@ export function RevisionBar() {
       ) : (
         <div className="flex min-w-0 items-center gap-1 text-sm text-neutral-800 dark:text-neutral-200">
           <VersionPicker />
-          <span className="shrink-0">{t('of {total}', { total: revisions.length })}</span>
-          <span className="min-w-0 truncate text-neutral-500">· {format(rev?.modifiedTime)}</span>
+          <span className="hidden shrink-0 @3xl:inline">{t('of {total}', { total: revisions.length })}</span>
           {latest && <span className="ml-1 shrink-0 rounded bg-teal-600 px-1.5 py-0.5 text-xs text-white">{t('Current')}</span>}
         </div>
       )}
       {loading && <Loader2 size={14} className="animate-spin text-neutral-400" />}
       <span className="mr-auto" />
-      <UnchangedToggle />
-      <LayoutToggle />
+      <div className="hidden shrink-0 items-center @3xl:flex">
+        <UnchangedToggle />
+        <LayoutToggle />
+      </div>
+      <DiffOptionsMenu />
       <button
         type="button"
         onClick={() => void restore()}
@@ -101,7 +103,7 @@ export function RevisionBar() {
         className="flex shrink-0 items-center gap-1.5 rounded-md border border-teal-600 bg-teal-600 px-3 py-1 text-sm text-white hover:border-teal-700 hover:bg-teal-700 disabled:opacity-40 disabled:hover:bg-teal-600"
       >
         {restoring ? <Loader2 size={15} className="animate-spin" /> : <RotateCcw size={15} />}
-        {t('Restore')}
+        <span className="hidden @3xl:inline">{t('Restore')}</span>
       </button>
       <button type="button" className={barButton} onClick={close} title={t('Close history (Esc)')} aria-label={t('Close history')}>
         <X size={16} />
@@ -139,7 +141,7 @@ export function RevisionDiff() {
   }, [rows])
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto bg-neutral-50 dark:bg-neutral-950">
+    <div className="note-scroller min-h-0 flex-1 overflow-y-auto bg-neutral-50 dark:bg-neutral-950">
       <div className={`mx-auto flex min-h-full ${sideBySideDiff ? 'max-w-6xl' : 'max-w-3xl'} flex-col bg-white px-4 py-6 shadow-sm md:px-10 dark:bg-neutral-900`}>
         {error ? (
           <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
@@ -152,7 +154,7 @@ export function RevisionDiff() {
         ) : (
           <>
             <p className="mb-3 text-xs text-neutral-500">
-              {prev ? `Changes since ${format(prev.modifiedTime)}` : 'The first version kept'}
+              {t('Current: Version {n}', { n: index + 1 })}
               {' · '}
               <span className="text-green-700 dark:text-green-400">+{counts.added}</span>{' '}
               <span className="text-red-700 dark:text-red-400">−{counts.removed}</span>
@@ -274,6 +276,73 @@ function VersionPicker() {
               </li>
             ))}
         </ul>
+      )}
+    </div>
+  )
+}
+
+/** On a narrow bar, the diff options (unchanged lines, layout) in a menu instead of the toggles. */
+function DiffOptionsMenu() {
+  const t = useT()
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  const showUnchanged = useSettings((s) => s.showUnchanged)
+  const setShowUnchanged = useSettings((s) => s.setShowUnchanged)
+  const sideBySideDiff = useSettings((s) => s.sideBySideDiff)
+  const setSideBySideDiff = useSettings((s) => s.setSideBySideDiff)
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false)
+    }
+    window.addEventListener('pointerdown', onDown)
+    return () => window.removeEventListener('pointerdown', onDown)
+  }, [open])
+
+  const item = (checked: boolean, label: string, toggle: () => void) => (
+    <button
+      type="button"
+      role="menuitemcheckbox"
+      aria-checked={checked}
+      onClick={toggle}
+      className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm whitespace-nowrap text-neutral-800 hover:bg-amber-50 dark:text-neutral-200 dark:hover:bg-amber-950/40"
+    >
+      <Check size={14} className={checked ? 'text-amber-700 dark:text-amber-400' : 'invisible'} />
+      {label}
+    </button>
+  )
+
+  return (
+    <div
+      ref={root}
+      className="relative shrink-0 @3xl:hidden"
+      onKeyDown={(e) => {
+        if (open && e.key === 'Escape') {
+          e.stopPropagation()
+          setOpen(false)
+        }
+      }}
+    >
+      <button
+        type="button"
+        className={barButton}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        title={t('Diff options')}
+        aria-label={t('Diff options')}
+      >
+        <Ellipsis size={16} />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute top-full right-0 z-30 mt-1 rounded-md border border-neutral-200 bg-white py-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
+        >
+          {item(showUnchanged, t('Show unchanged lines'), () => setShowUnchanged(!showUnchanged))}
+          {item(sideBySideDiff, t('Side-by-side diff'), () => setSideBySideDiff(!sideBySideDiff))}
+        </div>
       )}
     </div>
   )
