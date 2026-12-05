@@ -20,7 +20,14 @@ const isValid = (editor: Editor) => {
  */
 export function repairDocument(editor: Editor) {
   if (isValid(editor)) return
-  editor.commands.setContent(editor.getJSON(), { emitUpdate: false })
+  // A plugin that adds a paragraph after the last node (like the trailing node) throws
+  // on a document that still ends in a misplaced node, which the JSON pass can leave
+  // (a lone image as the last line, say). Then the HTML pass is the one that fits it.
+  try {
+    editor.commands.setContent(editor.getJSON(), { emitUpdate: false })
+  } catch {
+    // Fall through to HTML.
+  }
   if (isValid(editor)) return
   editor.commands.setContent(editor.getHTML(), { emitUpdate: false })
   if (!isValid(editor)) console.warn('The note has content the editor could not fit to its schema; edits may fail.')

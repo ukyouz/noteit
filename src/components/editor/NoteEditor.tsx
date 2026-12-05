@@ -23,7 +23,7 @@ import { Backlinks } from '../Backlinks'
 import { FloatingPanel } from '../FloatingPanel'
 import { closeNoteMenu, NoteMenuItems, useNoteMenu, useSplitFocus } from '../noteMenu'
 import { Toc } from '../Toc'
-import { AttachmentImage, Attachments } from '../../editorExtensions/imageExtension'
+import { AttachmentImage, Attachments, activeEditor } from '../../editorExtensions/imageExtension'
 import { ImageUpload } from './imageUpload'
 import { BlockEditorUI } from './BlockEditor'
 import { CodeBlockWithLanguage } from '../codeBlock'
@@ -274,7 +274,16 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
   }, [relink])
 
   useEffect(() => {
+    activeEditor.current = editor
+    return () => {
+      if (activeEditor.current === editor) activeEditor.current = null
+    }
+  }, [editor])
+  useEffect(() => {
     if (!editor) return
+    // onCreate's repair comes a tick later than this effect: fit a note that loaded misfit
+    // (a lone image as the last line) to the schema first, or the dispatches below throw.
+    repairDocument(editor)
     // emitUpdate=false: toggling modes is not an edit, so it must not mark the note unsaved.
     editor.setEditable(editing, false)
     if (editing) {
@@ -512,9 +521,13 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
     editor.commands.focus(pos ? pos.pos : 'end')
   }
 
+  // Wide panes: the toolbar tops the note's column only, so the contents and the
+  // tags/attributes columns run up to the header beside it.
+  const inCenter = side && !textOnly
+  const barInGrid = !!(editing && editor && editorStyle === 'toolbar' && inCenter)
   return (
-    <div data-note-col data-toolbar={editing && editorStyle === 'toolbar' ? '' : undefined} className="flex min-h-0 flex-1 flex-col">
-      {editing && editor && editorStyle === 'toolbar' && <Toolbar editor={editor} />}
+    <div data-note-col data-toolbar={editing && editorStyle === 'toolbar' && !inCenter ? '' : undefined} className="flex min-h-0 flex-1 flex-col">
+      {editing && editor && editorStyle === 'toolbar' && !inCenter && <Toolbar editor={editor} />}
       {editing && (!raw || split) && editor && editorStyle === 'blocks' && <BlockEditorUI editor={editor} />}
       {/* Always mounted (they show only while editing): a bubble menu mounted with
           the cursor already in a table or link is shown, then detached by Tiptap's
@@ -560,18 +573,27 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
         <div className={`grid min-h-full ${split ? 'md:h-full md:grid-rows-[minmax(0,1fr)]' : ''} ${fullWidth ? 'grid-cols-[auto_minmax(0,1fr)_auto]' : split ? 'grid-cols-[1fr_minmax(0,96rem)_1fr]' : 'grid-cols-[1fr_minmax(0,48rem)_1fr]'}`}>
         {/* Wide panes: the contents in a column left of the note, staying in view.
             Kept mounted while closed so it can slide shut (its width goes to 0). */}
+        {/* The toolbar spans the grid (whatever the note's width), up to the side panels. */}
+        {barInGrid && editor && (
+          <div
+            style={{ marginLeft: tocOpen ? tocWidth : 0, marginRight: panelOpen ? panelWidth : 0 }}
+            className="pointer-events-none sticky top-0 z-20 col-span-full row-[1/-1] flex self-start transition-[margin] duration-150 motion-reduce:transition-none [&>*]:pointer-events-auto [&>*]:flex-1"
+          >
+            <Toolbar editor={editor} />
+          </div>
+        )}
         {side && !textOnly && editor && (
           <aside
             aria-label={t('Contents')}
             aria-hidden={!tocOpen}
             inert={!tocOpen}
             style={{ width: tocOpen ? tocWidth : 0 }}
-            className={`relative col-start-1 flex min-w-0 shrink-0 flex-col justify-self-start ${tocOpen ? 'border-r border-neutral-200 dark:border-neutral-800' : ''} ${PANEL_SLIDE}`}
+            className={`relative col-start-1 row-start-1 flex min-w-0 shrink-0 flex-col justify-self-start ${tocOpen ? 'border-r border-neutral-200 dark:border-neutral-800' : ''} ${PANEL_SLIDE}`}
           >
             {tocOpen && <TocResizeHandle />}
             <div className="flex flex-1 overflow-x-clip">
               <div style={{ width: tocWidth }} className="shrink-0">
-                <div className="toc-sticky sticky top-0 max-h-[calc(100dvh-6rem)] overflow-y-auto py-8 pr-3 pl-4">
+                <div className={`toc-sticky sticky top-0 max-h-[calc(100dvh-6rem)] overflow-y-auto pt-4 pb-8 pr-3 pl-4`}>
                   <h2 className="mb-2 text-xs font-medium tracking-wide text-neutral-500 uppercase">{t('Contents')}</h2>
                   <Toc editor={editor} />
                 </div>
@@ -579,8 +601,9 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
             </div>
           </aside>
         )}
+        <div className={`col-start-2 row-start-1 flex min-w-0 flex-col ${barInGrid ? 'pt-(--toolbar-h)' : ''}`}>
         {/* Small screens: room on the left only for the block style's drag grip (20px, centred in it). */}
-        <div ref={content} className={`relative col-start-2 flex min-w-0 flex-col bg-white shadow-sm dark:bg-neutral-900 ${
+        <div ref={content} className={`relative flex min-w-0 flex-1 flex-col bg-white shadow-sm dark:bg-neutral-900 ${
           split
             ? // Side by side (md and up), each half scrolls on its own, the full height of the pane.
               // Below md, one half at a time, picked by the headers.
@@ -627,7 +650,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
               onKeyDown={onRawKey}
               onFocus={() => useSplitFocus.setState({ preview: false })}
               style={{ fieldSizing: 'content' } as CSSProperties}
-              className={`block min-h-[60vh] w-full resize-none bg-transparent font-mono text-sm leading-6 text-neutral-800 outline-none dark:text-neutral-200 ${split ? `order-2 px-4 pt-4 pb-6 max-[400px]:px-3 md:h-full md:min-h-0 md:overflow-y-auto md:pb-8 md:pr-10 md:pl-10 md:[field-sizing:fixed] ${pane === 'text' ? '' : 'max-md:hidden'}` : ''}`}
+              className={`block min-h-[60vh] w-full resize-none bg-transparent font-mono text-base leading-6 md:text-sm text-neutral-800 outline-none dark:text-neutral-200 ${split ? `order-2 px-4 pt-4 pb-6 max-[400px]:px-3 md:h-full md:min-h-0 md:overflow-y-auto md:pb-8 md:pr-10 md:pl-10 md:[field-sizing:fixed] ${pane === 'text' ? '' : 'max-md:hidden'}` : ''}`}
             />
           )}
           {/* In view mode, hide the empty paragraph Tiptap keeps at the end of the
@@ -657,6 +680,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
             </div>
           )}
         </div>
+        </div>
         {/* Wide panes: tags and attributes in a column beside the note, staying in view.
             Kept mounted while closed so it can slide shut. */}
         {side && !textOnly && (
@@ -666,13 +690,13 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
             aria-hidden={!panelOpen}
             inert={!panelOpen}
             style={{ width: panelOpen ? panelWidth : 0 }}
-            className={`relative col-start-3 flex min-w-0 shrink-0 flex-col justify-self-end ${panelOpen ? 'border-l border-neutral-200 dark:border-neutral-800' : ''} ${PANEL_SLIDE}`}
+            className={`relative col-start-3 row-start-1 flex min-w-0 shrink-0 flex-col justify-self-end ${panelOpen ? 'border-l border-neutral-200 dark:border-neutral-800' : ''} ${PANEL_SLIDE}`}
           >
             {panelOpen && <PanelResizeHandle tag={isTagNote} />}
             <div className="flex flex-1 justify-end overflow-x-clip">
               <div style={{ width: panelWidth }} className="flex shrink-0 flex-col">
                 {/* Always headed, so the panel reads the same with or without tags. */}
-                <div className="sticky top-0 py-8 pr-6 pl-5">
+                <div className="sticky top-0 pt-4 pb-8 pr-6 pl-5">
                   <h2 className="mb-3 text-xs font-medium tracking-wide text-neutral-500 uppercase">{t('Tag & attributes')}</h2>
                   {front || editing || isTagNote ? (
                     <TagBar noteId={note.id} front={front} editing={editing} onChange={onFrontChange} side visible={panelOpen} />
