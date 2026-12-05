@@ -268,6 +268,7 @@ function SettingsMenu() {
             <label htmlFor="ui-lang" className="text-sm font-medium">{t('Language')}</label>
             <select
               id="ui-lang"
+              className="setting-select"
               value={langChoice}
               onChange={(e) => setLangChoice(e.target.value as LangChoice)}
             >
@@ -306,6 +307,7 @@ function SettingsMenu() {
             <label htmlFor="toc-depth" className="text-sm font-medium">{t('Contents depth')}</label>
             <select
               id="toc-depth"
+              className="setting-select"
               value={tocDepth}
               onChange={(e) => setTocDepth(Number(e.target.value) as TocDepth)}
             >
@@ -344,6 +346,7 @@ function SettingsMenu() {
               <label htmlFor="trash-days" className="text-sm font-medium">{t('Keep deleted notes')}</label>
               <select
                 id="trash-days"
+                className="setting-select"
                 value={trashDays}
                 onChange={(e) => setTrashDays(Number(e.target.value) as TrashDays)}
                 aria-describedby="trash-days-desc"
@@ -376,51 +379,63 @@ function SettingsMenu() {
 /** Which build is running, and a way to fetch the newest one. */
 function AppVersion() {
   const t = useT()
+  const autoUpdateCheck = useSettings((s) => s.autoUpdateCheck)
+  const setAutoUpdateCheck = useSettings((s) => s.setAutoUpdateCheck)
   const [check, setCheck] = useState<UpdateCheck | 'checking' | null>(null)
   const built = BUILD_TIME ? new Date(BUILD_TIME).toLocaleDateString() : ''
   return (
     <div className="-mr-3 mt-3 border-t border-neutral-200 pt-3 pr-3 dark:border-neutral-800">
       <div className="flex items-center justify-between gap-3">
         <span className="text-sm font-medium">{t('Version')}</span>
-        <span className="text-sm" title={built ? `${APP_VERSION} · ${built}` : APP_VERSION}>
+        <span className="pr-1 text-sm" title={built ? `${APP_VERSION} · ${built}` : APP_VERSION}>
           {APP_RELEASE}
         </span>
       </div>
-      {APP_VERSION !== 'dev' && (
-        <div className="mt-1.5 flex items-center justify-between gap-3">
-          <p className="text-xs text-neutral-500" aria-live="polite">
-            {check === 'checking'
-              ? t('Checking…')
-              : check === 'latest'
-                ? t('You have the latest version.')
-                : check === 'ready'
-                  ? t('A new version is ready.')
-                  : check === 'offline'
-                    ? t("Couldn't check for updates.")
-                    : ''}
-          </p>
-          {check === 'ready' ? (
-            <button
-              type="button"
-              onClick={() => location.reload()}
-              className="shrink-0 rounded-md bg-teal-600 px-2 py-0.5 text-sm text-white hover:bg-teal-700"
-            >
-              {t('Reload')}
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={check === 'checking'}
-              onClick={async () => {
-                setCheck('checking')
-                setCheck(await checkForUpdate())
-              }}
-              className="shrink-0 rounded-md border border-neutral-300 px-2 py-0.5 text-sm hover:bg-neutral-100 disabled:opacity-50 dark:border-neutral-700 dark:hover:bg-neutral-800"
-            >
-              {t('Check for updates')}
-            </button>
-          )}
-        </div>
+      <div className="mt-2 flex min-h-8 items-center justify-between gap-3">
+        {autoUpdateCheck ? (
+          <label htmlFor="update-check" className="text-sm font-medium">{t('Check for updates')}</label>
+        ) : check === 'ready' ? (
+          <button
+            type="button"
+            onClick={() => location.reload()}
+            className="shrink-0 rounded-md bg-teal-600 px-2 py-0.5 text-sm text-white hover:bg-teal-700"
+          >
+            {t('Reload')}
+          </button>
+        ) : (
+          <button
+            type="button"
+            disabled={check === 'checking' || APP_VERSION === 'dev'}
+            title={APP_VERSION === 'dev' ? t('Not available on the dev server.') : undefined}
+            onClick={async () => {
+              setCheck('checking')
+              setCheck(await checkForUpdate())
+            }}
+            className="shrink-0 rounded-md border border-neutral-300 px-2 py-0.5 text-sm hover:bg-neutral-100 disabled:opacity-50 dark:border-neutral-700 dark:hover:bg-neutral-800"
+          >
+            {t('Check for updates')}
+          </button>
+        )}
+        <select
+          id="update-check"
+          className="setting-select"
+          value={autoUpdateCheck ? 'auto' : 'manual'}
+          onChange={(e) => setAutoUpdateCheck(e.target.value === 'auto')}
+        >
+          <option value="auto">{t('Automatically on open')}</option>
+          <option value="manual">{t('Manually')}</option>
+        </select>
+      </div>
+      {!autoUpdateCheck && check && (
+        <p className="mt-1 text-xs text-neutral-500" aria-live="polite">
+          {check === 'checking'
+            ? t('Checking…')
+            : check === 'latest'
+              ? t('You have the latest version.')
+              : check === 'ready'
+                ? t('A new version is ready.')
+                : t("Couldn't check for updates.")}
+        </p>
       )}
     </div>
   )

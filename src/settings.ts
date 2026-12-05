@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 
 const AUTO_SAVE_KEY = 'noteit.autoSave'
+const AUTO_UPDATE_KEY = 'noteit.autoUpdateCheck'
 const EDITOR_STYLE_KEY = 'noteit.editorStyle'
 const SIDEBAR_WIDTH_KEY = 'noteit.sidebarWidth'
 const ATTACHMENTS_BY_MONTH_KEY = 'noteit.attachmentsByMonth'
@@ -90,6 +91,9 @@ type Settings = {
    */
   autoSave: boolean
   setAutoSave: (on: boolean) => void
+  /** Look for a newer version when the app opens and now and then (on by default); off leaves it to the manual check. */
+  autoUpdateCheck: boolean
+  setAutoUpdateCheck: (on: boolean) => void
   editorStyle: EditorStyle
   setEditorStyle: (style: EditorStyle) => void
   navPosition: NavPosition
@@ -173,6 +177,11 @@ export const useSettings = create<Settings>((set) => ({
   setAutoSave(autoSave) {
     keep(AUTO_SAVE_KEY, autoSave, false, flag)
     set({ autoSave })
+  },
+  autoUpdateCheck: loadFlag(AUTO_UPDATE_KEY, true),
+  setAutoUpdateCheck(autoUpdateCheck) {
+    keep(AUTO_UPDATE_KEY, autoUpdateCheck, true, flag)
+    set({ autoUpdateCheck })
   },
   editorStyle: localStorage.getItem(EDITOR_STYLE_KEY) === 'blocks' ? 'blocks' : 'toolbar',
   setEditorStyle(editorStyle) {

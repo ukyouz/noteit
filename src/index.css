@@ -612,3 +612,9 @@ body {
     animation: none;
   }
 }
+
+/* A dropdown in the settings menu: its value sits against the right edge, like the setting rows. */
+.setting-select {
+  text-align: right;
+  text-align-last: right;
+}

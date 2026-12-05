@@ -92,8 +92,9 @@ export function UpdateToast() {
   const [ready, setReady] = useState(false)
   const [dismissed, setDismissed] = useState(false)
   const t = useT()
+  const enabled = useSettings((s) => s.autoUpdateCheck)
   useEffect(() => {
-    if (APP_VERSION === 'dev') return
+    if (APP_VERSION === 'dev' || !enabled) return
     const check = async () => {
       if (document.visibilityState === 'visible' && (await checkForUpdate()) === 'ready') setReady(true)
     }
@@ -104,7 +105,7 @@ export function UpdateToast() {
       clearInterval(timer)
       document.removeEventListener('visibilitychange', check)
     }
-  }, [])
+  }, [enabled])
   if (!ready || dismissed) return null
   return (
     <div
