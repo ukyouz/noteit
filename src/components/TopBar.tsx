@@ -240,7 +240,6 @@ function SettingsMenu() {
               id="ui-lang"
               value={langChoice}
               onChange={(e) => setLangChoice(e.target.value as LangChoice)}
-              className="shrink-0 rounded-md border border-neutral-300 bg-transparent px-1.5 py-0.5 text-sm outline-none focus:border-teal-500 dark:border-neutral-700 dark:bg-neutral-900"
             >
               <option value="system">{t('System')}</option>
               {languages.map((l) => (
@@ -338,7 +337,6 @@ function SettingsMenu() {
                 value={tocDepth}
                 onChange={(e) => setTocDepth(Number(e.target.value) as TocDepth)}
                 aria-describedby="toc-depth-desc"
-                className="shrink-0 rounded-md border border-neutral-300 bg-transparent px-1.5 py-0.5 text-sm outline-none focus:border-teal-500 dark:border-neutral-700 dark:bg-neutral-900"
               >
                 {TOC_DEPTH_CHOICES.map((d) => (
                   <option key={d} value={d}>{`H${d}`}</option>
@@ -383,7 +381,6 @@ function SettingsMenu() {
                 value={trashDays}
                 onChange={(e) => setTrashDays(Number(e.target.value) as TrashDays)}
                 aria-describedby="trash-days-desc"
-                className="shrink-0 rounded-md border border-neutral-300 bg-transparent px-1.5 py-0.5 text-sm outline-none focus:border-teal-500 dark:border-neutral-700 dark:bg-neutral-900"
               >
                 {TRASH_DAYS_CHOICES.map((d) => (
                   <option key={d} value={d}>
