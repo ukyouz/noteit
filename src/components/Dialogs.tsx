@@ -42,7 +42,7 @@ export function ErrorToast() {
   const t = useT()
   if (!error) return null
   return (
-    <div className="fixed right-4 bottom-4 z-50 flex max-w-[min(28rem,calc(100vw-2rem))] items-start gap-3 rounded-popup border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 shadow-lg dark:border-red-900 dark:bg-red-950 dark:text-red-200" role="alert">
+    <div className="pointer-events-auto flex max-w-[min(28rem,calc(100vw-2rem))] items-start gap-3 rounded-popup border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 shadow-lg dark:border-red-900 dark:bg-red-950 dark:text-red-200" role="alert">
       <span className="line-clamp-3 min-w-0 break-words">{error}</span>
       {/* A 32px target, pulled up 6px so the X stays level with the first line. */}
       <button
@@ -57,11 +57,21 @@ export function ErrorToast() {
   )
 }
 
+/** All toasts in one corner, bottom right: the first at the bottom, the rest stacked above it. */
+export function ToastStack() {
+  return (
+    <div className="pointer-events-none fixed right-4 bottom-4 z-50 flex flex-col-reverse items-end gap-3">
+      <ErrorToast />
+      <NoticeToast />
+      <UpdateToast />
+    </div>
+  )
+}
+
 /** A note for the user (like a name changed to avoid a clash), above any error. Goes after 10 seconds. */
 export function NoticeToast() {
   const notice = useApp((s) => s.notice)
   const dismiss = useApp((s) => s.dismissNotice)
-  const hasError = useApp((s) => !!s.error)
   const t = useT()
   useEffect(() => {
     if (!notice) return
@@ -71,7 +81,7 @@ export function NoticeToast() {
   if (!notice) return null
   return (
     <div
-      className={`fixed right-4 z-50 flex max-w-[min(28rem,calc(100vw-2rem))] items-start gap-3 rounded-popup border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 shadow-lg dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100 ${hasError ? 'bottom-24' : 'bottom-4'}`}
+      className="pointer-events-auto flex max-w-[min(28rem,calc(100vw-2rem))] items-start gap-3 rounded-popup border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 shadow-lg dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100"
       role="status"
     >
       <span className="line-clamp-3 min-w-0 break-words">{notice}</span>
@@ -109,7 +119,7 @@ export function UpdateToast() {
   if (!ready || dismissed) return null
   return (
     <div
-      className="fixed bottom-4 left-4 z-50 flex max-w-[min(28rem,calc(100vw-2rem))] items-center gap-3 rounded-popup border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900 shadow-lg dark:border-teal-900 dark:bg-teal-950 dark:text-teal-100"
+      className="pointer-events-auto flex max-w-[min(28rem,calc(100vw-2rem))] items-center gap-3 rounded-popup border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900 shadow-lg dark:border-teal-900 dark:bg-teal-950 dark:text-teal-100"
       role="status"
     >
       <span className="min-w-0">{t('A new version of noteit is available.')}</span>
