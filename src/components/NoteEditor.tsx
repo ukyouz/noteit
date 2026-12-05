@@ -27,6 +27,7 @@ import { ImageUpload } from './imageUpload'
 import { BlockEditorUI } from './BlockEditor'
 import { CodeBlockWithLanguage } from './codeBlock'
 import { DetailsContent, DetailsMd, DetailsSummary } from './details'
+import { BlockShortcuts } from './blockShortcuts'
 import { ChangeTracker, resetChanges } from './changeGutter'
 import { ChangeGutter } from './ChangeGutterUI'
 import { SlashCommands } from './slashCommands'
@@ -149,6 +150,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
       DetailsMd,
       DetailsSummary,
       DetailsContent,
+      BlockShortcuts,
       TaskList,
       TaskItem.configure({ nested: true }),
       // Markdown tables have no column widths, so columns aren't resizable.

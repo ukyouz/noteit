@@ -26,6 +26,7 @@ import { createPortal } from 'react-dom'
 import { inlineTools, listTools, toggleList } from './editorTools'
 import { closed, useSlash } from './slashCommands'
 import { useT } from '../i18n'
+import { FoldTriangle } from './foldIcon'
 
 /* Notion-like editing: "/" commands, a menu over selected text, and drag
    handles to move blocks. Used when the editor style setting is "blocks". */
@@ -238,6 +239,7 @@ const turnInto: { label: string; icon: LucideIcon; run: (e: Editor) => void }[] 
   { label: 'Numbered list', icon: ListOrdered, run: (e) => { e.chain().clearNodes().run(); toggleList(e, 'orderedList') } },
   { label: 'To-do list', icon: ListChecks, run: (e) => { e.chain().clearNodes().run(); toggleList(e, 'taskList') } },
   { label: 'Quote', icon: Quote, run: (e) => e.chain().clearNodes().setBlockquote().run() },
+  { label: 'Collapsible', icon: FoldTriangle, run: (e) => e.chain().clearNodes().setDetails().run() },
   { label: 'Code block', icon: SquareCode, run: (e) => e.chain().clearNodes().setCodeBlock().run() },
 ]
 /** Blocks made only of text, which can change kind; not images, tables or dividers. */
