@@ -33,7 +33,7 @@ export function NoteSuggestMenu() {
       aria-label={t('Link to a note')}
       style={style}
       onMouseDown={(e) => e.preventDefault()}
-      className="fixed z-50 max-h-72 w-72 overflow-y-auto rounded-lg border border-neutral-200 bg-white p-1 text-sm shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
+      className="fixed z-50 max-h-72 w-72 overflow-y-auto rounded-popup border border-neutral-200 bg-white p-1 text-sm shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
     >
       {items.length === 0 && <p className="px-2 py-1.5 text-neutral-500">{t('No matching notes')}</p>}
       {items.map((entry, i) => (

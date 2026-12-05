@@ -113,7 +113,7 @@ function Dropdown({
         <div
           role="menu"
           style={{ left: at.left, top: at.top }}
-          className="fixed z-50 min-w-40 rounded-lg border border-neutral-200 bg-white py-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
+          className="fixed z-50 min-w-40 rounded-popup border border-neutral-200 bg-white py-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
         >
           {options.map((o) => (
             <button

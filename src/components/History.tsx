@@ -250,7 +250,7 @@ function VersionPicker() {
           ref={list}
           role="listbox"
           aria-label={t('Versions')}
-          className="absolute top-full left-0 z-30 mt-1 max-h-80 w-max max-w-[calc(100vw-2rem)] min-w-56 overflow-y-auto rounded-md border border-neutral-200 bg-white py-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
+          className="absolute top-full left-0 z-30 mt-1 max-h-80 w-max max-w-[calc(100vw-2rem)] min-w-56 overflow-y-auto rounded-popup border border-neutral-200 bg-white py-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
         >
           {revisions
             .map((r, k) => ({ r, k }))
@@ -338,7 +338,7 @@ function DiffOptionsMenu() {
       {open && (
         <div
           role="menu"
-          className="absolute top-full right-0 z-30 mt-1 rounded-md border border-neutral-200 bg-white py-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
+          className="absolute top-full right-0 z-30 mt-1 rounded-popup border border-neutral-200 bg-white py-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
         >
           {item(showUnchanged, t('Show unchanged lines'), () => setShowUnchanged(!showUnchanged))}
           {item(sideBySideDiff, t('Side-by-side diff'), () => setSideBySideDiff(!sideBySideDiff))}

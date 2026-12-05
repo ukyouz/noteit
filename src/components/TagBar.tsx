@@ -264,7 +264,7 @@ function TagInput({ tags, known, onChange }: { tags: string[]; known: string[]; 
               aria-label={t('Tags')}
               // Keep focus in the box while picking.
               onMouseDown={(e) => e.preventDefault()}
-              className="absolute top-full left-0 z-50 mt-1 max-h-72 w-56 overflow-y-auto rounded-lg border border-neutral-200 bg-white p-1 text-sm shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
+              className="absolute top-full left-0 z-50 mt-1 max-h-72 w-56 overflow-y-auto rounded-popup border border-neutral-200 bg-white p-1 text-sm shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
             >
               {suggestions.map((k, i) => (
                 <button

@@ -45,7 +45,7 @@ export function ErrorToast() {
   const t = useT()
   if (!error) return null
   return (
-    <div className="fixed right-4 bottom-4 z-50 flex max-w-[min(28rem,calc(100vw-2rem))] items-start gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 shadow-lg dark:border-red-900 dark:bg-red-950 dark:text-red-200" role="alert">
+    <div className="fixed right-4 bottom-4 z-50 flex max-w-[min(28rem,calc(100vw-2rem))] items-start gap-3 rounded-popup border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 shadow-lg dark:border-red-900 dark:bg-red-950 dark:text-red-200" role="alert">
       <span className="line-clamp-3 min-w-0 break-words">{error}</span>
       {/* A 32px target, pulled up 6px so the X stays level with the first line. */}
       <button
@@ -74,7 +74,7 @@ export function NoticeToast() {
   if (!notice) return null
   return (
     <div
-      className={`fixed right-4 z-50 flex max-w-[min(28rem,calc(100vw-2rem))] items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 shadow-lg dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100 ${hasError ? 'bottom-24' : 'bottom-4'}`}
+      className={`fixed right-4 z-50 flex max-w-[min(28rem,calc(100vw-2rem))] items-start gap-3 rounded-popup border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 shadow-lg dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100 ${hasError ? 'bottom-24' : 'bottom-4'}`}
       role="status"
     >
       <span className="line-clamp-3 min-w-0 break-words">{notice}</span>

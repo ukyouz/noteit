@@ -89,7 +89,7 @@ function SmallScreenHeader({ title, onClose, className = '' }: { title: string; 
 }
 
 const popup =
-  'absolute right-0 z-20 rounded-lg border border-neutral-200 bg-white p-1 text-sm shadow-lg dark:border-neutral-800 dark:bg-neutral-900'
+  'absolute right-0 z-20 rounded-popup border border-neutral-200 bg-white p-1 text-sm shadow-lg dark:border-neutral-800 dark:bg-neutral-900'
 
 type Sync = 'saved' | 'unsaved' | 'saving' | 'offline' | 'error'
 
@@ -235,7 +235,7 @@ function SettingsMenu() {
         >
           <MenuPointer right="right-[9px]" />
           {/* Scrolls when the window is too short for it; the pointer stays outside. */}
-          <div className="max-h-[calc(100dvh-4.5rem)] overflow-y-auto rounded-lg p-3 max-[24rem]:max-h-[calc(100dvh-1.5rem)]">
+          <div className="max-h-[calc(100dvh-4.5rem)] overflow-y-auto p-3 max-[24rem]:max-h-[calc(100dvh-1.5rem)]">
           <SmallScreenHeader title={t('Settings')} onClose={() => setOpen(false)} className="-mx-3 -mt-3 mb-3" />
           <p className="mb-2 text-xs font-semibold text-neutral-500">{t('Interface')}</p>
           <div className="flex items-center justify-between gap-3">
@@ -417,7 +417,7 @@ function AppVersion() {
   const [check, setCheck] = useState<UpdateCheck | 'checking' | null>(null)
   const built = BUILD_TIME ? new Date(BUILD_TIME).toLocaleDateString() : ''
   return (
-    <div className="-mx-3 mt-3 -mb-3 rounded-b-[7px] border-t border-neutral-200 bg-neutral-50 px-3 pt-3 pb-3 dark:border-neutral-800 dark:bg-neutral-950">
+    <div className="-mx-3 mt-3 -mb-3 rounded-b-[calc(var(--radius-popup)-1px)] border-t border-neutral-200 bg-neutral-50 px-3 pt-3 pb-3 dark:border-neutral-800 dark:bg-neutral-950">
       <div className="flex items-center justify-between gap-3">
         <span className="text-sm font-medium">{t('Version')}</span>
         <span className="text-xs text-neutral-500" title={built ? `${APP_VERSION} · ${built}` : APP_VERSION}>

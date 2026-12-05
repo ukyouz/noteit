@@ -31,7 +31,8 @@ export function FloatingPanel({
       if (!toggle || !box.current || !pointer.current) return
       const t = toggle.getBoundingClientRect()
       const b = box.current.getBoundingClientRect()
-      const x = t.left + t.width / 2 - b.left - 6
+      // The pointer is placed inside the panel's border, so measure from there.
+      const x = t.left + t.width / 2 - b.left - box.current.clientLeft - 6
       pointer.current.style.left = `${Math.min(Math.max(x, 10), b.width - 22)}px`
       // Lift the panel so the pointer's tip touches the toggle's bottom edge. Measured
       // from what follows the note bar, which scrolls with the layer, as the bar itself
@@ -83,11 +84,12 @@ export function FloatingPanel({
   return (
     // A layer over the note: the panel sits just below its top edge, at the left or
     // right, and (when the page scrolls as a whole) sticks below the note's bars.
-    <div className={`pointer-events-none absolute inset-0 z-20 flex flex-col p-2 ${side === 'left' ? 'items-start' : 'items-end'}`}>
+    // Its side gap is half the toggle's (12px from the pane edge: the bar's 16px padding less 4px).
+    <div className={`pointer-events-none absolute inset-0 z-20 flex flex-col px-1.5 py-2 ${side === 'left' ? 'items-start' : 'items-end'}`}>
     <section
       ref={box}
       aria-label={label}
-      className="floating-panel pointer-events-auto sticky flex max-h-full w-72 max-w-full flex-col rounded-lg border border-neutral-200 bg-white shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
+      className="floating-panel pointer-events-auto sticky flex max-h-full w-72 max-w-full flex-col rounded-popup border border-neutral-200 bg-white shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
     >
       {/* Points up at the panel's toggle in the note bar. */}
       <span

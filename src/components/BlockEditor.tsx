@@ -54,7 +54,7 @@ function SlashMenu() {
       aria-label={t('Insert block')}
       style={style}
       onMouseDown={(e) => e.preventDefault()}
-      className="fixed z-50 max-h-72 w-64 overflow-y-auto rounded-lg border border-neutral-200 bg-white p-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
+      className="fixed z-50 max-h-72 w-64 overflow-y-auto rounded-popup border border-neutral-200 bg-white p-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
     >
       {items.length === 0 && <p className="px-2 py-1.5 text-sm text-neutral-500">{t('No matches')}</p>}
       {items.map((c, i) => {
@@ -103,7 +103,7 @@ function SelectionMenu({ editor }: { editor: Editor }) {
         !state.selection.empty &&
         !editor.isActive('codeBlock')
       }
-      className="flex items-center gap-1 rounded-lg border border-neutral-200 bg-white p-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
+      className="flex items-center gap-1 rounded-popup border border-neutral-200 bg-white p-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
     >
       {tools.map((group, g) => (
         <div key={g} className="flex items-center gap-0.5 border-r border-neutral-200 pr-1 last:border-r-0 last:pr-0 dark:border-neutral-700">
@@ -374,7 +374,7 @@ function BlockMenu({ editor, pos, x, y, onClose }: { editor: Editor; pos: number
     </button>
   )
 
-  const box = 'fixed z-50 max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-lg border border-neutral-200 bg-white py-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900'
+  const box = 'fixed z-50 max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-popup border border-neutral-200 bg-white py-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900'
   // In <body>, as the handle is moved with transforms.
   return createPortal(
     <div ref={ref} onContextMenu={(e) => e.preventDefault()}>

@@ -4,6 +4,11 @@
 /* Dark mode follows the .dark class on <html>, set from the theme setting. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Corner radius of every popup (menus, toolbars, floating panels, toasts): `rounded-popup`. */
+@theme {
+  --radius-popup: 5px;
+}
+
 /* The dark theme's greys lean blue and stop short of black: every neutral-*
    colour is swapped for a slate-tinted one while dark mode is on. */
 .dark {

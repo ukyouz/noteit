@@ -80,7 +80,7 @@ export function FindBar({
     <div
       role="search"
       aria-label={t('Find in note')}
-      className="find-bar absolute top-2 right-4 z-30 flex items-center gap-1 rounded-lg border border-neutral-200 bg-white p-1.5 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
+      className="find-bar absolute top-2 right-4 z-30 flex items-center gap-1 rounded-popup border border-neutral-200 bg-white p-1.5 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
     >
       {editing && (
         <IconButton

@@ -134,7 +134,7 @@ export function LinkMenu({ editor }: { editor: Editor }) {
         return a ? { getBoundingClientRect: () => a.getBoundingClientRect() } : null
       }}
       options={{ placement: 'bottom-start', offset: 6, flip: true }}
-      className="flex max-w-sm items-center gap-1 rounded-lg border border-neutral-200 bg-white p-1 text-sm shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
+      className="flex max-w-sm items-center gap-1 rounded-popup border border-neutral-200 bg-white p-1 text-sm shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
     >
       {/* The address, editable in place: Enter applies it, Escape puts it back. */}
       <form

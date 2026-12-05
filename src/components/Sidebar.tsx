@@ -342,7 +342,7 @@ function ContextMenu() {
       role="menu"
       onContextMenu={(e) => e.preventDefault()}
       style={pos ?? { left: menu.x, top: menu.y, visibility: 'hidden' }}
-      className="fixed z-50 min-w-40 rounded-lg border border-neutral-200 bg-white py-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
+      className="fixed z-50 min-w-40 rounded-popup border border-neutral-200 bg-white py-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
     >
       {entries.map((entry, i) =>
         entry === 'separator' ? (

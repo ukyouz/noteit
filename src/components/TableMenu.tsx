@@ -66,7 +66,7 @@ export function TableMenu({ editor }: { editor: Editor }) {
         return table ? { getBoundingClientRect: () => table.getBoundingClientRect() } : null
       }}
       options={{ placement: 'top-start', offset: 6, flip: true }}
-      className="flex items-center gap-1 rounded-lg border border-neutral-200 bg-white p-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
+      className="flex items-center gap-1 rounded-popup border border-neutral-200 bg-white p-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
     >
       {groups.map((group, g) => (
         <div key={g} className="flex items-center gap-0.5 border-r border-neutral-200 pr-1 last:border-r-0 last:pr-0 dark:border-neutral-700">
