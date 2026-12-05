@@ -238,7 +238,7 @@ function SettingsMenu() {
           <div className="max-h-[calc(100dvh-4.5rem)] overflow-y-auto rounded-lg p-3 max-[24rem]:max-h-[calc(100dvh-1.5rem)]">
           <SmallScreenHeader title={t('Settings')} onClose={() => setOpen(false)} className="-mx-3 -mt-3 mb-3" />
           <p className="mb-2 text-xs font-semibold text-neutral-500">{t('Interface')}</p>
-          <div className="flex min-h-8 items-center justify-between gap-3">
+          <div className="flex items-center justify-between gap-3">
             <label htmlFor="ui-lang" className="text-sm font-medium">{t('Language')}</label>
             <select
               id="ui-lang"
@@ -251,7 +251,7 @@ function SettingsMenu() {
               ))}
             </select>
           </div>
-          <div className="mt-3 flex min-h-8 items-center justify-between gap-3">
+          <div className="mt-3 flex items-center justify-between gap-3">
             <p id="theme-label" className="text-sm font-medium">
               {t('Color theme')}
             </p>
@@ -275,7 +275,7 @@ function SettingsMenu() {
               ))}
             </div>
           </div>
-          <div className="mt-3 flex min-h-8 items-center justify-between gap-3">
+          <div className="mt-3 flex items-center justify-between gap-3">
             <p id="nav-position-label" className="text-sm font-medium">
               {t('Navigation bar')}
             </p>
@@ -301,7 +301,7 @@ function SettingsMenu() {
           </div>
           <div className="-mx-3 my-3 border-t border-neutral-200 dark:border-neutral-800" />
           <p className="mb-2 text-xs font-semibold text-neutral-500">{t('Notes')}</p>
-          <div className="flex min-h-8 items-center justify-between gap-3">
+          <div className="flex items-center justify-between gap-3">
             <p id="editor-style-label" className="text-sm font-medium">
               {t('Editor style')}
             </p>
@@ -330,7 +330,7 @@ function SettingsMenu() {
             {t(editorStyles.find((s) => s.value === editorStyle)?.desc ?? '')}
           </p>
           <div className="mt-3">
-            <div className="flex min-h-8 items-center justify-between gap-3">
+            <div className="flex items-center justify-between gap-3">
               <label htmlFor="toc-depth" className="text-sm font-medium">{t('Contents depth')}</label>
               <select
                 id="toc-depth"
@@ -374,7 +374,7 @@ function SettingsMenu() {
           />
           {/* The label and its menu on one line, the description below at full width. */}
           <div className="mt-3">
-            <div className="flex min-h-8 items-center justify-between gap-3">
+            <div className="flex items-center justify-between gap-3">
               <label htmlFor="trash-days" className="text-sm font-medium">{t('Keep deleted notes')}</label>
               <select
                 id="trash-days"
@@ -471,7 +471,7 @@ function SettingSwitch(props: { id: string; label: string; desc: string; on: boo
   return (
     // The label and its switch on one line, the description below at full width.
     <div className="mt-3">
-      <div className="flex min-h-8 items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <p id={`${id}-label`} className="text-sm font-medium">{label}</p>
         <button
           type="button"
