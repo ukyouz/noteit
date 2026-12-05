@@ -11,6 +11,8 @@ const PANEL_OPEN_KEY = 'noteit.panelOpen'
 const TAG_PANEL_WIDTH_KEY = 'noteit.tagPanelWidth'
 const INFO_OPEN_KEY = 'noteit.infoOpen'
 const SIDE_DIFF_KEY = 'noteit.sideBySideDiff'
+const SIDE_BY_SIDE_KEY = 'noteit.sideBySide'
+const PLAIN_TEXT_KEY = 'noteit.plainText'
 const SHOW_UNCHANGED_KEY = 'noteit.showUnchanged'
 const TOC_OPEN_KEY = 'noteit.tocOpen'
 const TOC_WIDTH_KEY = 'noteit.tocWidth'
@@ -116,9 +118,12 @@ type Settings = {
   /** Show notes across all the room beside the sidebar, not in a column sized for reading. Off by default. */
   fullWidth: boolean
   setFullWidth: (on: boolean) => void
-  /** While editing, show the markdown text beside the formatted note. Off each time editing starts; not saved. */
+  /** While editing, show the markdown text beside the formatted note. Kept on this device; off by default. */
   sideBySide: boolean
   setSideBySide: (on: boolean) => void
+  /** Edit notes as markdown text (plaintext mode). Kept on this device; off by default. */
+  plainText: boolean
+  setPlainText: (on: boolean) => void
   /** Show the panel of tags and attributes beside (or above) the note. On by default. */
   panelOpen: boolean
   setPanelOpen: (open: boolean) => void
@@ -227,9 +232,15 @@ export const useSettings = create<Settings>((set) => ({
     keep(FULL_WIDTH_KEY, fullWidth, false, flag)
     set({ fullWidth })
   },
-  sideBySide: false,
+  sideBySide: loadFlag(SIDE_BY_SIDE_KEY, false),
   setSideBySide(sideBySide) {
+    keep(SIDE_BY_SIDE_KEY, sideBySide, false, flag)
     set({ sideBySide })
+  },
+  plainText: loadFlag(PLAIN_TEXT_KEY, false),
+  setPlainText(plainText) {
+    keep(PLAIN_TEXT_KEY, plainText, false, flag)
+    set({ plainText })
   },
   infoOpen: loadFlag(INFO_OPEN_KEY, false),
   setInfoOpen(infoOpen) {

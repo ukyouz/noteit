@@ -68,7 +68,6 @@ export async function fetchVersionThenEdit(id: string) {
     useApp.setState((s) => ({
       note,
       editing: true,
-      rawMode: false,
       ...(changed ? { loadKey: s.loadKey + 1, notice: t('This note changed since you opened it. Showing its newest text.') } : {}),
     }))
   } catch (e) {
@@ -159,13 +158,13 @@ export function createSessionSlice(set: SetState, get: GetState): SessionSlice {
     noteLoading: false,
     noteReadOnly: false,
     editing: false,
-    rawMode: false,
+    rawMode: useSettings.getState().plainText,
     unsavedPrompt: null,
     discardPrompt: null,
     async closeNote() {
       if (!get().note && !get().selectedId) return
       if (!(await confirmLeave())) return
-      set({ selectedId: null, note: null, editing: false, rawMode: false, saveStatus: 'idle', conflict: null, sidebarOpen: false })
+      set({ selectedId: null, note: null, editing: false, saveStatus: 'idle', conflict: null, sidebarOpen: false })
     },
     async openNote(item) {
       if (get().selectedId === item.id) {
@@ -241,10 +240,13 @@ export function createSessionSlice(set: SetState, get: GetState): SessionSlice {
           return
         }
       }
-      set({ editing, rawMode: false })
-      useSettings.getState().setSideBySide(false)
+      set({ editing })
     },
-    setRawMode: (rawMode) => set({ rawMode }),
+    setRawMode: (rawMode) => {
+      // Remembered on this device, so the next note opens in the same mode.
+      useSettings.getState().setPlainText(rawMode)
+      set({ rawMode })
+    },
     async cancelEditing() {
       const { note, editing } = get()
       if (!editing || !note) return

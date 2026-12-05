@@ -110,7 +110,7 @@ export function createItemsSlice(set: SetState, get: GetState): ItemsSlice {
         set((s) => ({
           ...removeFromTree(s, itemId),
           ...(closeNote
-            ? { selectedId: null, note: null, editing: false, rawMode: false, saveStatus: 'idle' as SaveStatus, conflict: null }
+            ? { selectedId: null, note: null, editing: false, saveStatus: 'idle' as SaveStatus, conflict: null }
             : {}),
         }))
         return true
