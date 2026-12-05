@@ -36,6 +36,7 @@ import { SearchBox } from './SearchBox'
 import { Logo } from './Logo'
 import { useTheme, type Theme } from '../utils/theme'
 import { languages, useLang, useT, type LangChoice } from '../i18n'
+import { SegmentedGroup, type SegmentOption } from './SegmentedGroup'
 import { APP_RELEASE, APP_VERSION, BUILD_TIME, checkForUpdate, type UpdateCheck } from '../utils/version'
 
 const saveKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘S' : 'Ctrl+S'
@@ -144,9 +145,6 @@ function SyncStatus() {
  * an icon, with its name in a tooltip; only the theme's System option also shows its name.
  * Every settings row is at least as tall as these controls (min-h-8), so labels sit evenly apart.
  */
-const segment = (on: boolean) =>
-  `flex items-center justify-center gap-1.5 rounded px-1.5 py-1.5 text-[11px] ${on ? 'bg-white text-neutral-900 shadow-sm dark:bg-neutral-950 dark:text-white' : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'}`
-
 const themes: SegmentOption<Theme>[] = [
   { value: 'system', label: 'System', icon: Monitor, showLabel: true },
   { value: 'light', label: 'Light', icon: Sun },
@@ -164,8 +162,6 @@ const editorStyles: SegmentOption<EditorStyle>[] = [
   { value: 'blocks', label: 'Blocks', icon: LayoutList },
 ]
 
-type SegmentOption<T> = { value: T; label: string; icon: LucideIcon; showLabel?: boolean }
-
 /** A settings row: its name, then a segmented radio group of icon options. */
 function Segmented<T extends string>(props: {
   id: string
@@ -175,33 +171,12 @@ function Segmented<T extends string>(props: {
   onChange: (value: T) => void
   className?: string
 }) {
-  const t = useT()
   return (
     <div className={`flex min-h-8 items-center justify-between gap-3 ${props.className ?? ''}`}>
       <p id={props.id} className="text-sm font-medium">
         {props.label}
       </p>
-      <div
-        role="radiogroup"
-        aria-labelledby={props.id}
-        className="flex shrink-0 gap-1 rounded-md bg-neutral-100 p-0.5 dark:bg-neutral-800"
-      >
-        {props.options.map(({ value, label, icon: Icon, showLabel }) => (
-          <button
-            key={value}
-            type="button"
-            role="radio"
-            aria-checked={props.value === value}
-            onClick={() => props.onChange(value)}
-            className={segment(props.value === value)}
-            title={t(label)}
-            aria-label={t(label)}
-          >
-            <Icon size={16} />
-            {showLabel && t(label)}
-          </button>
-        ))}
-      </div>
+      <SegmentedGroup labelledBy={props.id} options={props.options} value={props.value} onChange={props.onChange} />
     </div>
   )
 }
