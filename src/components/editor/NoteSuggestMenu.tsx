@@ -1,9 +1,9 @@
 import { FileSymlink } from 'lucide-react'
 import { useMemo } from 'react'
-import { useApp } from '../state'
+import { useApp } from '../../state'
 import { noteSuggestions, useNoteSuggest } from './noteSuggest'
-import { NoteLabel } from './SearchBox'
-import { useT } from '../i18n'
+import { NoteLabel } from '../SearchBox'
+import { useT } from '../../i18n'
 import { CaretListbox } from './CaretListbox'
 
 /** The list of notes "[[" opens at the cursor; see noteSuggest. */

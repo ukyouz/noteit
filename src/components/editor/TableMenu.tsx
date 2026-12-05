@@ -3,7 +3,7 @@ import { CellSelection } from '@tiptap/pm/tables'
 import { useEditorState } from '@tiptap/react'
 import { BubbleMenu } from '@tiptap/react/menus'
 import { canRun } from './editorTools'
-import { useT } from '../i18n'
+import { useT } from '../../i18n'
 import {
   BetweenHorizontalEnd,
   BetweenHorizontalStart,

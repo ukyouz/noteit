@@ -2,8 +2,8 @@ import { Extension } from '@tiptap/core'
 import Suggestion from '@tiptap/suggestion'
 import { PluginKey } from '@tiptap/pm/state'
 import { create } from 'zustand'
-import { noteLinkTo } from '../notes/noteLinking'
-import { allNotes, TEMP_PREFIX, useApp, type NoteEntry } from '../state'
+import { noteLinkTo } from '../../notes/noteLinking'
+import { allNotes, TEMP_PREFIX, useApp, type NoteEntry } from '../../state'
 import { displayName, matchNames, recentNotes } from './noteMatch'
 
 /*

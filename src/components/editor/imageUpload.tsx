@@ -2,8 +2,8 @@ import { Node, type Editor } from '@tiptap/core'
 import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from '@tiptap/react'
 import { CloudUpload, X } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { insertFiles } from './attachments'
-import { useT } from '../i18n'
+import { insertFiles } from './imageExtension'
+import { useT } from '../../i18n'
 
 /* A dropzone block, put in by the toolbar's "Add" button: click to pick files
    or drop them on it, and it turns into the images. Never saved to markdown. */

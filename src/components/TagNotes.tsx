@@ -5,7 +5,7 @@ import { readNoteIds, splitFrontmatter } from '../notes/frontmatter'
 import { pathOf, readNoteCached, tagNotes, tagOfItem, useApp } from '../state'
 import { pendingFor, useJournal } from '../notes/tagIndex'
 import type { DriveItem } from '../storage/types'
-import { displayName } from './noteMatch'
+import { displayName } from './editor/noteMatch'
 import { useT } from '../i18n'
 
 /**

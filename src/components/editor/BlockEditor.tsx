@@ -25,7 +25,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { inlineTools, listTools, toggleList } from './editorTools'
 import { closed, useSlash } from './slashCommands'
-import { useT } from '../i18n'
+import { useT } from '../../i18n'
 import { CaretListbox } from './CaretListbox'
 import { FoldTriangle } from './foldIcon'
 

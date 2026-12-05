@@ -3,11 +3,11 @@ import { useEditorState } from '@tiptap/react'
 import { BubbleMenu } from '@tiptap/react/menus'
 import { ExternalLink, Unlink } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { parseAttachmentHref } from '../notes/attachmentPaths'
-import { openAttachment } from '../notes/attachments'
-import { openNoteLink } from '../notes/noteLinking'
+import { parseAttachmentHref } from '../../notes/attachmentPaths'
+import { openAttachment } from '../../notes/attachments'
+import { openNoteLink } from '../../notes/noteLinking'
 import { closeLinkRequest, useLinkRequest } from './linkRequest'
-import { useT } from '../i18n'
+import { useT } from '../../i18n'
 
 /* In edit mode a click on a link only puts the cursor in it; this popup shows
    its address to change in place, with buttons to open or remove it. The Link

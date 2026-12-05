@@ -2,9 +2,9 @@ import { Extension, type Editor } from '@tiptap/core'
 import Image from '@tiptap/extension-image'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { create } from 'zustand'
-import { parseAttachmentHref } from '../notes/attachmentPaths'
-import { t } from '../i18n'
-import { attachmentUrl, openAttachment, uploadAttachment } from '../notes/attachments'
+import { parseAttachmentHref } from '../../notes/attachmentPaths'
+import { t } from '../../i18n'
+import { attachmentUrl, openAttachment, uploadAttachment } from '../../notes/attachments'
 
 /**
  * Images whose source is an attachment path are loaded from storage (Drive

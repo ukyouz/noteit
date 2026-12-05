@@ -1,4 +1,4 @@
-import { t } from '../i18n'
+import { t } from '../../i18n'
 import { Details, DetailsContent, DetailsSummary as BaseSummary } from '@tiptap/extension-details'
 import { TextSelection } from '@tiptap/pm/state'
 

@@ -1,4 +1,4 @@
-import type { NoteEntry } from '../state'
+import type { NoteEntry } from '../../state'
 
 const MAX_NAME_MATCHES = 50
 export const displayName = (name: string) => name.replace(/\.(md|markdown)$/i, '')

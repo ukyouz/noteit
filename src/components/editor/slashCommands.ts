@@ -1,6 +1,6 @@
 import { Extension, type Editor, type Range } from '@tiptap/core'
 import Suggestion from '@tiptap/suggestion'
-import { t } from '../i18n'
+import { t } from '../../i18n'
 import {
   Heading1,
   Heading2,
@@ -19,8 +19,8 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { create } from 'zustand'
-import { useSettings } from '../settings'
-import { insertImageFromUrl, openAttachmentBrowser } from './attachments'
+import { useSettings } from '../../settings'
+import { insertImageFromUrl, openAttachmentBrowser } from './imageExtension'
 import { insertTable, toggleList } from './editorTools'
 import { FoldTriangle } from './foldIcon'
 
