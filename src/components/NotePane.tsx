@@ -6,7 +6,8 @@ import { createPortal } from 'react-dom'
 import { useShallow } from 'zustand/react/shallow'
 import { isModKey, modLabel } from '../shortcuts'
 import { useSettings } from '../settings'
-import { pathOf, useApp } from '../state'
+import { allNotes, pathOf, tagNotes, TAGS_DIR, useApp } from '../state'
+import { openTag } from '../tagIndex'
 import { useWide } from '../useWide'
 import { useHistory } from '../history'
 import { HistoryToggle, RevisionBar, RevisionDiff } from './History'
@@ -70,10 +71,11 @@ export function NotePane() {
   if (pendingNote || (!note && noteLoading)) return <LoadingNote />
   if (!note) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center text-neutral-500">
+      <div className="flex flex-1 flex-col items-center justify-center gap-2 overflow-auto p-8 text-center text-neutral-500">
         <FileText size={32} strokeWidth={1.5} />
         <p className="font-medium text-neutral-700 dark:text-neutral-300">{t('Open a note')}</p>
         <p className="text-sm">{t('Pick a markdown file from the sidebar, or create a new one.')}</p>
+        <RecentNotesAndTags />
       </div>
     )
   }
@@ -384,6 +386,62 @@ function NoteTitle({ path, name }: { path: string[]; name: string }) {
           </form>
         </div>,
         document.body,
+      )}
+    </div>
+  )
+}
+
+/** The most recently changed notes and the workspace's tags, as quick ways in when no note is open. */
+function RecentNotesAndTags() {
+  const t = useT()
+  const openNote = useApp((s) => s.openNote)
+  const recent = useApp(
+    useShallow((s) =>
+      allNotes(s)
+        .filter((n) => n.path[0]?.toLowerCase() !== TAGS_DIR)
+        .sort((a, b) => (b.item.modifiedTime ?? '').localeCompare(a.item.modifiedTime ?? ''))
+        .slice(0, 8),
+    ),
+  )
+  const tags = useApp(useShallow((s) => tagNotes(s).map((n) => n.tag).sort((a, b) => a.localeCompare(b)).slice(0, 20)))
+  if (!recent.length && !tags.length) return null
+  return (
+    <div className="mt-6 flex w-full max-w-sm flex-col gap-6 text-left">
+      {recent.length > 0 && (
+        <section>
+          <h2 className="mb-1.5 text-xs font-semibold text-neutral-500">{t('Recent notes')}</h2>
+          <ul className="flex flex-col">
+            {recent.map(({ item, path }) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => void openNote(item)}
+                  className="flex w-full min-w-0 items-baseline gap-2 rounded-md px-2 py-1 text-sm hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                >
+                  <span className="truncate text-neutral-800 dark:text-neutral-200">{item.name.replace(/\.(md|markdown)$/i, '')}</span>
+                  {path.length > 0 && <span className="truncate text-xs text-neutral-400">{path.join(' / ')}</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {tags.length > 0 && (
+        <section>
+          <h2 className="mb-1.5 text-xs font-semibold text-neutral-500">{t('Tags')}</h2>
+          <div className="flex flex-wrap gap-1.5">
+            {tags.map((tag) => (
+              <button
+                key={tag}
+                type="button"
+                onClick={() => void openTag(tag)}
+                className="rounded-full bg-teal-50 px-2.5 py-0.5 text-xs text-teal-800 hover:bg-teal-100 dark:bg-teal-900/40 dark:text-teal-300 dark:hover:bg-teal-900/70"
+              >
+                #{tag}
+              </button>
+            ))}
+          </div>
+        </section>
       )}
     </div>
   )

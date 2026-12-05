@@ -86,7 +86,10 @@ function writeUrl(push: boolean) {
 /** Open the note the address names. */
 async function openFromUrl() {
   const names = parseHash(location.hash)
-  if (!names.length) return
+  if (!names.length) {
+    void useApp.getState().closeNote()
+    return
+  }
   // The note pane shows it loading meanwhile, under its name from the address.
   useApp.setState({ pendingNote: names })
   try {

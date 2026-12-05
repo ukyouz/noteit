@@ -702,6 +702,7 @@ export function TopBar({ minimal = false }: { minimal?: boolean }) {
   const source = useApp((s) => s.source)
   const sidebarOpen = useApp((s) => s.sidebarOpen)
   const setSidebarOpen = useApp((s) => s.setSidebarOpen)
+  const closeNote = useApp((s) => s.closeNote)
   const sidebarHidden = useSettings((s) => s.sidebarHidden)
   const setSidebarHidden = useSettings((s) => s.setSidebarHidden)
   const t = useT()
@@ -732,7 +733,13 @@ export function TopBar({ minimal = false }: { minimal?: boolean }) {
         </button>
       )}
       {/* Beside the sidebar toggle, 8px after it rather than the bar's 12px gap. */}
-      <Logo size={17} className={`text-white ${minimal ? '' : '-ml-1'}`} />
+      {minimal ? (
+        <Logo size={17} className="text-white" />
+      ) : (
+        <button type="button" onClick={() => void closeNote()} aria-label={t('Home')} title={t('Home')} className="-ml-1 rounded-md">
+          <Logo size={17} className="text-white" />
+        </button>
+      )}
       {!minimal && <SearchBox />}
       <div className="ml-auto flex items-center gap-2">
         {!minimal && source === 'demo' && (

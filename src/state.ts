@@ -111,6 +111,8 @@ type State = {
   revealItem: (id: string) => void
   setSidebarOpen: (open: boolean) => void
   openNote: (item: DriveItem) => Promise<void>
+  /** Close the open note (after the unsaved-edits check), back to the welcome page. */
+  closeNote: () => Promise<void>
   setEditing: (editing: boolean) => void
   setRawMode: (raw: boolean) => void
   /**
@@ -717,6 +719,12 @@ export const useApp = create<State>((set, get) => ({
   },
 
   setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
+
+  async closeNote() {
+    if (!get().note && !get().selectedId) return
+    if (!(await confirmLeave())) return
+    set({ selectedId: null, note: null, editing: false, rawMode: false, saveStatus: 'idle', conflict: null, sidebarOpen: false })
+  },
 
   async openNote(item) {
     if (get().selectedId === item.id) {

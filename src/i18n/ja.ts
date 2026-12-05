@@ -110,6 +110,7 @@ const ja: Record<string, string> = {
   "Size": "サイズ",
   "Words": "単語数",
   "Open a note": "ノートを開く",
+  "Home": "ホーム",
   "Pick a markdown file from the sidebar, or create a new one.": "サイドバーから Markdown ファイルを選ぶか、新しく作成してください。",
   "Back to the formatted editor": "書式付きエディタに戻る",
   "Edit the markdown text": "Markdown テキストを編集",

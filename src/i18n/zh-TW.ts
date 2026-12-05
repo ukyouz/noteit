@@ -110,6 +110,7 @@ const zhTW: Record<string, string> = {
   "Size": "大小",
   "Words": "字數",
   "Open a note": "開啟筆記",
+  "Home": "首頁",
   "Pick a markdown file from the sidebar, or create a new one.": "從側邊欄選擇 Markdown 檔案，或建立新的筆記。",
   "Back to the formatted editor": "回到格式化編輯器",
   "Edit the markdown text": "編輯 Markdown 原始文字",
