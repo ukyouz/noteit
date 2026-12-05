@@ -215,6 +215,11 @@ export function SearchBox() {
       <div className="relative min-w-0 flex-1">
         <label
           title={expanded ? undefined : `${t('Search notes')} (${modLabel}P)`}
+          // Focusing the input while the label is still folded scrolls it sideways (it clips its
+          // content), which leaves the icon off its place once it has opened: keep it at the start.
+          onScroll={(e) => {
+            e.currentTarget.scrollLeft = 0
+          }}
           className={`flex h-8 items-center gap-2 overflow-hidden rounded-md px-2 text-sm transition-[width,background-color] duration-200 ease-out ${
             expanded
               ? 'w-full bg-teal-700'
