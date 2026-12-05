@@ -19,16 +19,18 @@ function MainLayout() {
   const sidebarWidth = useSettings((s) => s.sidebarWidth)
   const sidebarHidden = useSettings((s) => s.sidebarHidden)
   const navPosition = useSettings((s) => s.navPosition)
-  // Top: the page scrolls as a whole and the navbar scrolls away (see .nav-top in index.css).
-  const pageScroll = navPosition === 'top'
+  // Top and fixed top: the document itself scrolls, so the browser's native
+  // behavior works (tap the status bar to go to the top, address bar collapsing,
+  // overscroll). The navbar scrolls away, or sticks (see .nav-top in index.css).
+  const pageScroll = navPosition !== 'bottom'
   return (
-    <div className={`flex h-full flex-col ${pageScroll ? 'nav-top overflow-y-auto' : 'overflow-hidden'}`}>
+    <div className={`flex flex-col ${pageScroll ? 'min-h-dvh' : 'h-full'} ${pageScroll ? `nav-top ${navPosition === 'fixedTop' ? 'nav-fixed' : ''}` : 'overflow-hidden'}`}>
       {/* Always rendered here, moved to the bottom by flex order, so changing the
           position keeps the navbar (and an open Settings menu) in place in the tree. */}
-      <div className={`relative z-30 shrink-0 ${navPosition === 'bottom' ? 'order-last' : ''}`}>
+      <div className={`z-30 shrink-0 ${navPosition === 'fixedTop' ? 'sticky top-0' : 'relative'} ${navPosition === 'bottom' ? 'order-last' : ''}`}>
         <TopBar />
       </div>
-      <div className={`relative flex ${pageScroll ? 'min-h-full shrink-0 grow' : 'min-h-0 flex-1'}`}>
+      <div className={`relative flex ${pageScroll ? 'shrink-0 flex-1' : 'min-h-0 flex-1'}`}>
         {/* Always there, so it fades out as well as in, in step with the sidebar's slide. */}
         <div
           aria-hidden

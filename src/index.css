@@ -37,6 +37,14 @@ body,
   height: 100%;
 }
 
+/* The page scrolls as a document (not inside #root) in the top navbar modes. */
+html:has(.nav-top),
+html:has(.nav-top) body,
+html:has(.nav-top) #root {
+  height: auto;
+  min-height: 100%;
+}
+
 /* Fixed heights of the bars that stick at the top, so each can sit under the one above. */
 :root {
   --nav-h: 2.875rem;
@@ -49,22 +57,26 @@ body,
    it) stick to the top. The note's own scroller stops scrolling, and whatever
    stuck to its top now sticks under those bars. */
 .nav-top {
-  --note-head: var(--note-bar-h);
+  --nav-off: 0px; /* Height of a navbar that stays at the top (.nav-fixed). */
+  --note-head: calc(var(--nav-off) + var(--note-bar-h));
+}
+.nav-fixed {
+  --nav-off: var(--nav-h);
 }
 .nav-top [data-note-col][data-toolbar] {
-  --note-head: calc(var(--note-bar-h) + var(--toolbar-h));
+  --note-head: calc(var(--nav-off) + var(--note-bar-h) + var(--toolbar-h));
 }
 .nav-top .note-scroller {
   overflow: visible;
 }
 .nav-top .note-bar {
   position: sticky;
-  top: 0;
+  top: var(--nav-off);
   z-index: 20;
 }
 .nav-top .note-toolbar {
   position: sticky;
-  top: var(--note-bar-h);
+  top: calc(var(--nav-off) + var(--note-bar-h));
   z-index: 20;
 }
 .nav-top .note-scroller .sticky.top-0 {
@@ -87,8 +99,8 @@ body,
 @media (width >= 48rem) {
   .nav-top .app-sidebar {
     position: sticky;
-    top: 0;
-    height: 100dvh;
+    top: var(--nav-off);
+    height: calc(100dvh - var(--nav-off));
     align-self: flex-start;
   }
 }
