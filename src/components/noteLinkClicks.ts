@@ -1,7 +1,7 @@
 import { Extension } from '@tiptap/core'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
-import { parseNoteHref } from '../noteLinks'
-import { openNoteLink } from '../noteLinking'
+import { parseNoteHref } from '../notes/noteLinks'
+import { openNoteLink } from '../notes/noteLinking'
 
 /** The link a click landed on, if it links to a note. */
 const noteLinkAt = (target: EventTarget | null) => {

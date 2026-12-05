@@ -1,6 +1,6 @@
 import { FileCode, History as HistoryIcon, Pencil, TextCursorInput, type LucideIcon } from 'lucide-react'
 import { create } from 'zustand'
-import { useHistory } from '../history'
+import { useHistory } from '../notes/history'
 import { useSettings } from '../settings'
 import { useApp } from '../state'
 import { useT } from '../i18n'

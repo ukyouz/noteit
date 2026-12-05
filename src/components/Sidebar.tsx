@@ -20,7 +20,7 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode, useId, type MouseEvent as ReactMouseEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { create } from 'zustand'
-import { usePins, type PinnedItem } from '../pins'
+import { usePins, type PinnedItem } from '../notes/pins'
 import { TrashButton } from './Trash'
 import { browseAttachments } from './attachments'
 import { loadFolderOnce, TAGS_DIR, TEMP_PREFIX, useApp } from '../state'

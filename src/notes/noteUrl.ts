@@ -1,6 +1,6 @@
-import { loadFolderOnce, useApp } from './state'
-import type { DriveItem } from './storage/types'
-import { t } from './i18n'
+import { loadFolderOnce, useApp } from '../state'
+import type { DriveItem } from '../storage/types'
+import { t } from '../i18n'
 
 /*
  * The open note's place in the notes folder lives in the URL hash, like

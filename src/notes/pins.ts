@@ -5,8 +5,8 @@
 // has loaded. The last device to change the pins wins.
 
 import { create } from 'zustand'
-import { useApp } from './state'
-import type { DriveItem } from './storage/types'
+import { useApp } from '../state'
+import type { DriveItem } from '../storage/types'
 
 /** A pinned item and the folder it was in when pinned. */
 export type PinnedItem = DriveItem & { parentId?: string }

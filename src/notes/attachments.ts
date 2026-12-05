@@ -1,7 +1,7 @@
 import { ATTACHMENTS_DIR, attachmentHref, isImageName, isViewableInTab, newAttachmentPath, parseAttachmentHref } from './attachmentPaths'
-import { useSettings } from './settings'
-import { trackUpload, useApp } from './state'
-import { t } from './i18n'
+import { useSettings } from '../settings'
+import { trackUpload, useApp } from '../state'
+import { t } from '../i18n'
 
 // Object URLs for attachments, by root folder and path. An upload seeds its
 // entry from the local file, so it shows at once while it uploads.

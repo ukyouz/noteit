@@ -21,8 +21,8 @@ import {
   type FieldKind,
   type Fields,
 } from './frontmatter'
-import { isOffline, outbox } from './offline'
-import { t } from './i18n'
+import { isOffline, outbox } from '../offline'
+import { t } from '../i18n'
 import {
   afterSaves,
   findTagNote,
@@ -40,8 +40,8 @@ import {
   tagOfItem,
   useApp,
   type TreeSnapshot,
-} from './state'
-import type { DriveItem, LoadedNote } from './storage/types'
+} from '../state'
+import type { DriveItem, LoadedNote } from '../storage/types'
 
 type Base = { id: string; noteId: string; at: number }
 export type JournalEntry =

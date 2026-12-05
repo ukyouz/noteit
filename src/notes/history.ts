@@ -1,8 +1,8 @@
 import { create } from 'zustand'
-import { formatTime as format } from './utils/formatTime'
-import { useApp } from './state'
-import { t } from './i18n'
-import type { Revision } from './storage/types'
+import { formatTime as format } from '../utils/formatTime'
+import { useApp } from '../state'
+import { t } from '../i18n'
+import type { Revision } from '../storage/types'
 
 /* Stepping through the open note's past versions (Drive keeps them; a folder on
    this computer has none, so its store offers no listRevisions). */

@@ -9,7 +9,7 @@ import {
   type LinkMap,
 } from './noteLinks'
 import { noteAddress } from './noteUrl'
-import { t } from './i18n'
+import { t } from '../i18n'
 import {
   allNotes,
   notesContaining,
@@ -20,8 +20,8 @@ import {
   useApp,
   type NoteEntry,
   type TreeSnapshot,
-} from './state'
-import type { DriveItem } from './storage/types'
+} from '../state'
+import type { DriveItem } from '../storage/types'
 
 /*
  * Links between notes, against the folder tree: making them, opening them,

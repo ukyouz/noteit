@@ -1,7 +1,7 @@
 import { Extension } from '@tiptap/core'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state'
-import { diffSeq } from '../lineDiff'
+import { diffSeq } from '../notes/lineDiff'
 
 /* Tracks which lines changed since editing started, like a git diff gutter:
    each text block (paragraph, heading, list item text, code block…) is

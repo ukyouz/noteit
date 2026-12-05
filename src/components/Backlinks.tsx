@@ -1,6 +1,6 @@
 import { ChevronRight, Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { findBacklinks, type Backlink } from '../noteLinking'
+import { findBacklinks, type Backlink } from '../notes/noteLinking'
 import { MAX_TEXT_READS, useApp } from '../state'
 import { displayName } from './noteMatch'
 import { useT } from '../i18n'

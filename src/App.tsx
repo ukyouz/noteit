@@ -8,9 +8,9 @@ import { useSettings } from './settings'
 import { TopBar } from './components/TopBar'
 import { ChooseFolderScreen, LoadingScreen, ReconnectScreen, SignInScreen } from './components/Welcome'
 import { isModKey } from './utils/shortcuts'
-import { startNoteLinks } from './noteLinking'
-import { startTags } from './tagIndex'
-import { startNoteUrl } from './noteUrl'
+import { startNoteLinks } from './notes/noteLinking'
+import { startTags } from './notes/tagIndex'
+import { startNoteUrl } from './notes/noteUrl'
 import { useApp } from './state'
 
 function MainLayout() {

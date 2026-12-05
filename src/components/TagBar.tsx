@@ -11,9 +11,9 @@ import {
   tagNameProblem,
   type FieldKind,
   type Fields,
-} from '../frontmatter'
+} from '../notes/frontmatter'
 import { tagNotes, tagOfItem, useApp } from '../state'
-import { addField, fieldsOf, openTag, removeField, renameField } from '../tagIndex'
+import { addField, fieldsOf, openTag, removeField, renameField } from '../notes/tagIndex'
 import type { DriveItem } from '../storage/types'
 import { useT } from '../i18n'
 
