@@ -5,15 +5,19 @@ export type DiffLine = { kind: 'same' | 'added' | 'removed'; text: string; parts
 /** A diff line, or a run of unchanged lines folded away. */
 export type DiffRow = DiffLine | { kind: 'fold'; count: number }
 
-type Op<T> = { kind: 'same' | 'added' | 'removed'; item: T }
+export type Op<T> = { kind: 'same' | 'added' | 'removed'; item: T }
 
-/** Diff two sequences: the common start and end are skipped, then LCS on what's left. */
-function diffSeq<T>(old: T[], cur: T[]): Op<T>[] {
+/**
+ * Diff two sequences: the common start and end are skipped, then LCS on what's left.
+ * Items match when their `key`s are equal (the items themselves by default).
+ */
+export function diffSeq<T>(old: T[], cur: T[], key: (item: T) => unknown = (item) => item): Op<T>[] {
+  const same = (x: T, y: T) => key(x) === key(y)
   let start = 0
-  while (start < old.length && start < cur.length && old[start] === cur[start]) start++
+  while (start < old.length && start < cur.length && same(old[start], cur[start])) start++
   let endO = old.length
   let endC = cur.length
-  while (endO > start && endC > start && old[endO - 1] === cur[endC - 1]) {
+  while (endO > start && endC > start && same(old[endO - 1], cur[endC - 1])) {
     endO--
     endC--
   }
@@ -23,13 +27,13 @@ function diffSeq<T>(old: T[], cur: T[]): Op<T>[] {
   const m = b.length
   const lcs: Uint32Array[] = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1))
   for (let i = n - 1; i >= 0; i--)
-    for (let j = m - 1; j >= 0; j--) lcs[i][j] = a[i] === b[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1])
+    for (let j = m - 1; j >= 0; j--) lcs[i][j] = same(a[i], b[j]) ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1])
 
   const out: Op<T>[] = old.slice(0, start).map((item) => ({ kind: 'same', item }))
   let i = 0
   let j = 0
   while (i < n || j < m) {
-    if (i < n && j < m && a[i] === b[j]) {
+    if (i < n && j < m && same(a[i], b[j])) {
       out.push({ kind: 'same', item: a[i++] })
       j++
     } else if (i < n && (j >= m || lcs[i + 1][j] >= lcs[i][j + 1])) {

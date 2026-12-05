@@ -1,9 +1,10 @@
 import { FileSymlink } from 'lucide-react'
-import { useEffect, useMemo, useRef } from 'react'
+import { useMemo } from 'react'
 import { useApp } from '../state'
 import { noteSuggestions, useNoteSuggest } from './noteSuggest'
 import { NoteLabel } from './SearchBox'
 import { useT } from '../i18n'
+import { CaretListbox } from './CaretListbox'
 
 /** The list of notes "[[" opens at the cursor; see noteSuggest. */
 export function NoteSuggestMenu() {
@@ -13,28 +14,9 @@ export function NoteSuggestMenu() {
   const children = useApp((s) => s.children)
   const items = useMemo(() => (rect ? noteSuggestions(query) : []), [rect, query, children])
   const active = Math.min(index, items.length - 1)
-  const list = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
-  }, [active])
-
   if (!rect || !pick) return null
-  // Open below the "[[", or above it when there's no room below.
-  const below = rect.bottom + 300 < window.innerHeight
-  const style = below
-    ? { left: rect.left, top: rect.bottom + 6 }
-    : { left: rect.left, bottom: window.innerHeight - rect.top + 6 }
-
   return (
-    <div
-      ref={list}
-      role="listbox"
-      aria-label={t('Link to a note')}
-      style={style}
-      onMouseDown={(e) => e.preventDefault()}
-      className="fixed z-50 max-h-72 w-72 overflow-y-auto rounded-popup border border-neutral-200 bg-white p-1 text-sm shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
-    >
+    <CaretListbox rect={rect} label={t('Link to a note')} active={active} className="w-72 text-sm">
       {items.length === 0 && <p className="px-2 py-1.5 text-neutral-500">{t('No matching notes')}</p>}
       {items.map((entry, i) => (
         <button
@@ -50,6 +32,6 @@ export function NoteSuggestMenu() {
           <NoteLabel entry={entry} query={query} />
         </button>
       ))}
-    </div>
+    </CaretListbox>
   )
 }

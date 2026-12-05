@@ -154,98 +154,97 @@ type Settings = {
   setTrashDays: (days: TrashDays) => void
 }
 
+/** Keep a setting in localStorage: the default as nothing, anything else as text. */
+function keep<T>(key: string, value: T, fallback: T, text: (value: T) => string = String) {
+  if (value === fallback) localStorage.removeItem(key)
+  else localStorage.setItem(key, text(value))
+}
+
+/** A switch is stored as 'on' or 'off', whichever isn't its default. */
+const flag = (on: boolean) => (on ? 'on' : 'off')
+
+function loadFlag(key: string, fallback: boolean) {
+  const stored = localStorage.getItem(key)
+  return stored === 'on' ? true : stored === 'off' ? false : fallback
+}
+
 export const useSettings = create<Settings>((set) => ({
-  autoSave: localStorage.getItem(AUTO_SAVE_KEY) === 'on',
+  autoSave: loadFlag(AUTO_SAVE_KEY, false),
   setAutoSave(autoSave) {
-    if (autoSave) localStorage.setItem(AUTO_SAVE_KEY, 'on')
-    else localStorage.removeItem(AUTO_SAVE_KEY)
+    keep(AUTO_SAVE_KEY, autoSave, false, flag)
     set({ autoSave })
   },
   editorStyle: localStorage.getItem(EDITOR_STYLE_KEY) === 'blocks' ? 'blocks' : 'toolbar',
   setEditorStyle(editorStyle) {
-    if (editorStyle === 'blocks') localStorage.setItem(EDITOR_STYLE_KEY, 'blocks')
-    else localStorage.removeItem(EDITOR_STYLE_KEY)
+    keep(EDITOR_STYLE_KEY, editorStyle, 'toolbar')
     set({ editorStyle })
   },
   navPosition: toNavPosition(localStorage.getItem(NAV_POSITION_KEY)),
   setNavPosition(navPosition) {
-    if (navPosition === 'fixedTop') localStorage.removeItem(NAV_POSITION_KEY)
-    else localStorage.setItem(NAV_POSITION_KEY, navPosition)
+    keep(NAV_POSITION_KEY, navPosition, 'fixedTop')
     set({ navPosition })
   },
   sidebarWidth: loadSidebarWidth(),
   setSidebarWidth(width) {
     const sidebarWidth = clampSidebarWidth(width)
-    if (sidebarWidth === SIDEBAR_DEFAULT_WIDTH) localStorage.removeItem(SIDEBAR_WIDTH_KEY)
-    else localStorage.setItem(SIDEBAR_WIDTH_KEY, String(sidebarWidth))
+    keep(SIDEBAR_WIDTH_KEY, sidebarWidth, SIDEBAR_DEFAULT_WIDTH)
     set({ sidebarWidth })
   },
-  sidebarHidden: localStorage.getItem(SIDEBAR_HIDDEN_KEY) === 'on',
+  sidebarHidden: loadFlag(SIDEBAR_HIDDEN_KEY, false),
   setSidebarHidden(sidebarHidden) {
-    if (sidebarHidden) localStorage.setItem(SIDEBAR_HIDDEN_KEY, 'on')
-    else localStorage.removeItem(SIDEBAR_HIDDEN_KEY)
+    keep(SIDEBAR_HIDDEN_KEY, sidebarHidden, false, flag)
     set({ sidebarHidden })
   },
   attachmentView: localStorage.getItem(ATTACHMENT_VIEW_KEY) === 'table' ? 'table' : 'grid',
   setAttachmentView(attachmentView) {
-    if (attachmentView === 'table') localStorage.setItem(ATTACHMENT_VIEW_KEY, 'table')
-    else localStorage.removeItem(ATTACHMENT_VIEW_KEY)
+    keep(ATTACHMENT_VIEW_KEY, attachmentView, 'grid')
     set({ attachmentView })
   },
-  attachmentFolders: localStorage.getItem(ATTACHMENT_FOLDERS_KEY) === 'on',
+  attachmentFolders: loadFlag(ATTACHMENT_FOLDERS_KEY, false),
   setAttachmentFolders(attachmentFolders) {
-    if (attachmentFolders) localStorage.setItem(ATTACHMENT_FOLDERS_KEY, 'on')
-    else localStorage.removeItem(ATTACHMENT_FOLDERS_KEY)
+    keep(ATTACHMENT_FOLDERS_KEY, attachmentFolders, false, flag)
     set({ attachmentFolders })
   },
-  attachmentsByMonth: localStorage.getItem(ATTACHMENTS_BY_MONTH_KEY) !== 'off',
+  attachmentsByMonth: loadFlag(ATTACHMENTS_BY_MONTH_KEY, true),
   setAttachmentsByMonth(attachmentsByMonth) {
-    if (attachmentsByMonth) localStorage.removeItem(ATTACHMENTS_BY_MONTH_KEY)
-    else localStorage.setItem(ATTACHMENTS_BY_MONTH_KEY, 'off')
+    keep(ATTACHMENTS_BY_MONTH_KEY, attachmentsByMonth, true, flag)
     set({ attachmentsByMonth })
   },
-  fullWidth: localStorage.getItem(FULL_WIDTH_KEY) === 'on',
+  fullWidth: loadFlag(FULL_WIDTH_KEY, false),
   setFullWidth(fullWidth) {
-    if (fullWidth) localStorage.setItem(FULL_WIDTH_KEY, 'on')
-    else localStorage.removeItem(FULL_WIDTH_KEY)
+    keep(FULL_WIDTH_KEY, fullWidth, false, flag)
     set({ fullWidth })
   },
-  infoOpen: localStorage.getItem(INFO_OPEN_KEY) === 'on',
+  infoOpen: loadFlag(INFO_OPEN_KEY, false),
   setInfoOpen(infoOpen) {
-    if (infoOpen) localStorage.setItem(INFO_OPEN_KEY, 'on')
-    else localStorage.removeItem(INFO_OPEN_KEY)
+    keep(INFO_OPEN_KEY, infoOpen, false, flag)
     set({ infoOpen })
   },
-  sideBySideDiff: localStorage.getItem(SIDE_DIFF_KEY) === 'on',
+  sideBySideDiff: loadFlag(SIDE_DIFF_KEY, false),
   setSideBySideDiff(sideBySideDiff) {
-    if (sideBySideDiff) localStorage.setItem(SIDE_DIFF_KEY, 'on')
-    else localStorage.removeItem(SIDE_DIFF_KEY)
+    keep(SIDE_DIFF_KEY, sideBySideDiff, false, flag)
     set({ sideBySideDiff })
   },
-  showUnchanged: localStorage.getItem(SHOW_UNCHANGED_KEY) === 'on',
+  showUnchanged: loadFlag(SHOW_UNCHANGED_KEY, false),
   setShowUnchanged(showUnchanged) {
-    if (showUnchanged) localStorage.setItem(SHOW_UNCHANGED_KEY, 'on')
-    else localStorage.removeItem(SHOW_UNCHANGED_KEY)
+    keep(SHOW_UNCHANGED_KEY, showUnchanged, false, flag)
     set({ showUnchanged })
   },
-  tocOpen: localStorage.getItem(TOC_OPEN_KEY) !== 'off',
+  tocOpen: loadFlag(TOC_OPEN_KEY, true),
   setTocOpen(tocOpen) {
-    if (tocOpen) localStorage.removeItem(TOC_OPEN_KEY)
-    else localStorage.setItem(TOC_OPEN_KEY, 'off')
+    keep(TOC_OPEN_KEY, tocOpen, true, flag)
     set({ tocOpen })
   },
   tocWidth: clampTocWidth(Number(localStorage.getItem(TOC_WIDTH_KEY)) || TOC_DEFAULT_WIDTH),
   setTocWidth(width) {
     const tocWidth = clampTocWidth(width)
-    if (tocWidth === TOC_DEFAULT_WIDTH) localStorage.removeItem(TOC_WIDTH_KEY)
-    else localStorage.setItem(TOC_WIDTH_KEY, String(tocWidth))
+    keep(TOC_WIDTH_KEY, tocWidth, TOC_DEFAULT_WIDTH)
     set({ tocWidth })
   },
   tocDepth: toTocDepth(localStorage.getItem(TOC_DEPTH_KEY)),
   setTocDepth(depth) {
     const tocDepth = toTocDepth(depth)
-    if (tocDepth === TOC_DEPTH_DEFAULT) localStorage.removeItem(TOC_DEPTH_KEY)
-    else localStorage.setItem(TOC_DEPTH_KEY, String(tocDepth))
+    keep(TOC_DEPTH_KEY, tocDepth, TOC_DEPTH_DEFAULT)
     set({ tocDepth })
   },
   tocFloating: false,
@@ -259,28 +258,24 @@ export const useSettings = create<Settings>((set) => ({
   trashDays: toTrashDays(localStorage.getItem(TRASH_DAYS_KEY)),
   setTrashDays(days) {
     const trashDays = toTrashDays(days)
-    if (trashDays === TRASH_DAYS_DEFAULT) localStorage.removeItem(TRASH_DAYS_KEY)
-    else localStorage.setItem(TRASH_DAYS_KEY, String(trashDays))
+    keep(TRASH_DAYS_KEY, trashDays, TRASH_DAYS_DEFAULT)
     set({ trashDays })
   },
-  panelOpen: localStorage.getItem(PANEL_OPEN_KEY) !== 'off',
+  panelOpen: loadFlag(PANEL_OPEN_KEY, true),
   setPanelOpen(panelOpen) {
-    if (panelOpen) localStorage.removeItem(PANEL_OPEN_KEY)
-    else localStorage.setItem(PANEL_OPEN_KEY, 'off')
+    keep(PANEL_OPEN_KEY, panelOpen, true, flag)
     set({ panelOpen })
   },
   panelWidth: clampPanelWidth(Number(localStorage.getItem(PANEL_WIDTH_KEY)) || PANEL_DEFAULT_WIDTH),
   setPanelWidth(width) {
     const panelWidth = clampPanelWidth(width)
-    if (panelWidth === PANEL_DEFAULT_WIDTH) localStorage.removeItem(PANEL_WIDTH_KEY)
-    else localStorage.setItem(PANEL_WIDTH_KEY, String(panelWidth))
+    keep(PANEL_WIDTH_KEY, panelWidth, PANEL_DEFAULT_WIDTH)
     set({ panelWidth })
   },
   tagPanelWidth: clampPanelWidth(Number(localStorage.getItem(TAG_PANEL_WIDTH_KEY)) || TAG_PANEL_DEFAULT_WIDTH),
   setTagPanelWidth(width) {
     const tagPanelWidth = clampPanelWidth(width)
-    if (tagPanelWidth === TAG_PANEL_DEFAULT_WIDTH) localStorage.removeItem(TAG_PANEL_WIDTH_KEY)
-    else localStorage.setItem(TAG_PANEL_WIDTH_KEY, String(tagPanelWidth))
+    keep(TAG_PANEL_WIDTH_KEY, tagPanelWidth, TAG_PANEL_DEFAULT_WIDTH)
     set({ tagPanelWidth })
   },
 }))

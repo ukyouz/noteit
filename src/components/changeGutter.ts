@@ -1,6 +1,7 @@
 import { Extension } from '@tiptap/core'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state'
+import { diffSeq } from '../lineDiff'
 
 /* Tracks which lines changed since editing started, like a git diff gutter:
    each text block (paragraph, heading, list item text, code block…) is
@@ -35,45 +36,25 @@ function blocksOf(doc: PMNode): Block[] {
 
 /** Line-level diff: unmatched new blocks are modified (paired with removed old ones) or added. */
 function diff(old: Block[], cur: Block[], docEnd: number): Change[] {
-  // Skip the common start and end, then LCS on what's left.
-  let start = 0
-  while (start < old.length && start < cur.length && old[start].key === cur[start].key) start++
-  let endO = old.length
-  let endC = cur.length
-  while (endO > start && endC > start && old[endO - 1].key === cur[endC - 1].key) {
-    endO--
-    endC--
-  }
-  const a = old.slice(start, endO)
-  const b = cur.slice(start, endC)
-  const n = a.length
-  const m = b.length
-  const lcs: Uint32Array[] = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1))
-  for (let i = n - 1; i >= 0; i--)
-    for (let j = m - 1; j >= 0; j--)
-      lcs[i][j] = a[i].key === b[j].key ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1])
-
   const changes: Change[] = []
-  let i = 0
-  let j = 0
+  let next = 0 // index in `cur` of the block after the ops so far
   let removed = 0
   let inserted: Block[] = []
   const flushGap = () => {
     inserted.forEach((blk, k) => changes.push({ kind: k < removed ? 'modified' : 'added', pos: blk.pos }))
-    if (removed > inserted.length) changes.push({ kind: 'deleted', pos: j < m ? b[j].pos : (cur[endC]?.pos ?? docEnd) })
+    if (removed > inserted.length) changes.push({ kind: 'deleted', pos: cur[next]?.pos ?? docEnd })
     removed = 0
     inserted = []
   }
-  while (i < n || j < m) {
-    if (i < n && j < m && a[i].key === b[j].key) {
+  for (const op of diffSeq(old, cur, (blk) => blk.key)) {
+    if (op.kind === 'same') {
       flushGap()
-      i++
-      j++
-    } else if (j < m && (i >= n || lcs[i][j + 1] >= lcs[i + 1][j])) {
-      inserted.push(b[j++])
+      next++
+    } else if (op.kind === 'added') {
+      inserted.push(op.item)
+      next++
     } else {
       removed++
-      i++
     }
   }
   flushGap()

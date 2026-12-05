@@ -89,6 +89,20 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
     }
     return res
   }
+  /** Every file a files.list query finds, fetched page by page. */
+  async function* listFiles(q: string, fields: string, orderBy?: string): AsyncGenerator<DriveFile> {
+    let pageToken: string | undefined
+    do {
+      const params = new URLSearchParams({ q, fields: `nextPageToken, files(${fields})`, pageSize: '1000' })
+      if (orderBy) params.set('orderBy', orderBy)
+      if (pageToken) params.set('pageToken', pageToken)
+      const res = await request(`${API}/files?${params}`)
+      const data: { files: DriveFile[]; nextPageToken?: string } = await res.json()
+      yield* data.files
+      pageToken = data.nextPageToken
+    } while (pageToken)
+  }
+
 
   async function getMeta(id: string): Promise<DriveFile> {
     const res = await request(`${API}/files/${id}?fields=id,name,mimeType,headRevisionId,md5Checksum,modifiedTime`)
@@ -195,27 +209,19 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
   return {
     async listChildren(folderId) {
       const items: DriveItem[] = []
-      let pageToken: string | undefined
-      do {
-        const params = new URLSearchParams({
-          q: `'${folderId}' in parents and trashed = false`,
-          fields: 'nextPageToken, files(id, name, mimeType, createdTime, modifiedTime)',
-          orderBy: 'folder,name_natural',
-          pageSize: '1000',
-        })
-        if (pageToken) params.set('pageToken', pageToken)
-        const res = await request(`${API}/files?${params}`)
-        const data: { files: DriveFile[]; nextPageToken?: string } = await res.json()
-        for (const f of data.files) {
-          const isFolder = f.mimeType === FOLDER_MIME
-          // Drive's name search only matches prefixes, so filter extensions here.
-          // The workspace's .trash folder stays out of the tree.
-          if (isFolder ? f.name !== TRASH_FOLDER : isMarkdownName(f.name)) {
-            items.push({ id: f.id, name: f.name, isFolder, createdTime: f.createdTime, modifiedTime: f.modifiedTime })
-          }
+      const found = listFiles(
+        `'${folderId}' in parents and trashed = false`,
+        'id, name, mimeType, createdTime, modifiedTime',
+        'folder,name_natural',
+      )
+      for await (const f of found) {
+        const isFolder = f.mimeType === FOLDER_MIME
+        // Drive's name search only matches prefixes, so filter extensions here.
+        // The workspace's .trash folder stays out of the tree.
+        if (isFolder ? f.name !== TRASH_FOLDER : isMarkdownName(f.name)) {
+          items.push({ id: f.id, name: f.name, isFolder, createdTime: f.createdTime, modifiedTime: f.modifiedTime })
         }
-        pageToken = data.nextPageToken
-      } while (pageToken)
+      }
       return items
     },
 
@@ -224,29 +230,21 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
       // its own files), paged, instead of one request per folder. Sorted like
       // listChildren, so each folder's items keep that order once grouped.
       const byParent = new Map<string, DriveItem[]>()
-      let pageToken: string | undefined
-      do {
-        const params = new URLSearchParams({
-          q: `trashed = false and not mimeType contains 'image/'`,
-          fields: 'nextPageToken, files(id, name, mimeType, createdTime, modifiedTime, parents)',
-          orderBy: 'folder,name_natural',
-          pageSize: '1000',
-        })
-        if (pageToken) params.set('pageToken', pageToken)
-        const res = await request(`${API}/files?${params}`)
-        const data: { files: DriveFile[]; nextPageToken?: string } = await res.json()
-        for (const f of data.files) {
-          const isFolder = f.mimeType === FOLDER_MIME
-          if (isFolder ? f.name === TRASH_FOLDER : !isMarkdownName(f.name)) continue
-          const item: DriveItem = { id: f.id, name: f.name, isFolder, createdTime: f.createdTime, modifiedTime: f.modifiedTime }
-          for (const parent of f.parents ?? []) {
-            const list = byParent.get(parent)
-            if (list) list.push(item)
-            else byParent.set(parent, [item])
-          }
+      const found = listFiles(
+        `trashed = false and not mimeType contains 'image/'`,
+        'id, name, mimeType, createdTime, modifiedTime, parents',
+        'folder,name_natural',
+      )
+      for await (const f of found) {
+        const isFolder = f.mimeType === FOLDER_MIME
+        if (isFolder ? f.name === TRASH_FOLDER : !isMarkdownName(f.name)) continue
+        const item: DriveItem = { id: f.id, name: f.name, isFolder, createdTime: f.createdTime, modifiedTime: f.modifiedTime }
+        for (const parent of f.parents ?? []) {
+          const list = byParent.get(parent)
+          if (list) list.push(item)
+          else byParent.set(parent, [item])
         }
-        pageToken = data.nextPageToken
-      } while (pageToken)
+      }
       // Keep only the folders under the root; the rest belongs elsewhere.
       const tree: Record<string, DriveItem[]> = {}
       const walk = (id: string) => {
@@ -411,24 +409,16 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
       const folder = await resolveFolder(rootId, path, false)
       if (!folder) return []
       const files: AttachmentFile[] = []
-      let pageToken: string | undefined
-      do {
-        const params = new URLSearchParams({
-          q: `'${folder}' in parents and trashed = false and mimeType != '${FOLDER_MIME}'`,
-          fields: 'nextPageToken, files(id, name, modifiedTime, size)',
-          pageSize: '1000',
-        })
-        if (pageToken) params.set('pageToken', pageToken)
-        const res = await request(`${API}/files?${params}`)
-        const data: { files: DriveFile[]; nextPageToken?: string } = await res.json()
-        for (const f of data.files) {
-          files.push({ path: [...path, f.name], modifiedTime: f.modifiedTime, size: f.size ? Number(f.size) : undefined })
-          // Reading one by name next is then a single download.
-          const key = [rootId, ...path, f.name].join('/')
-          if (fileIds.get(key) !== f.id) rememberFileId(key, f.id)
-        }
-        pageToken = data.nextPageToken
-      } while (pageToken)
+      const found = listFiles(
+        `'${folder}' in parents and trashed = false and mimeType != '${FOLDER_MIME}'`,
+        'id, name, modifiedTime, size',
+      )
+      for await (const f of found) {
+        files.push({ path: [...path, f.name], modifiedTime: f.modifiedTime, size: f.size ? Number(f.size) : undefined })
+        // Reading one by name next is then a single download.
+        const key = [rootId, ...path, f.name].join('/')
+        if (fileIds.get(key) !== f.id) rememberFileId(key, f.id)
+      }
       return files
     },
 
@@ -442,27 +432,19 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
         const next: typeof level = []
         await Promise.all(
           level.map(async (folder) => {
-            let pageToken: string | undefined
-            do {
-              const params = new URLSearchParams({
-                q: `'${folder.id}' in parents and trashed = false`,
-                fields: 'nextPageToken, files(id, name, mimeType, modifiedTime, size)',
-                pageSize: '1000',
-              })
-              if (pageToken) params.set('pageToken', pageToken)
-              const res = await request(`${API}/files?${params}`)
-              const data: { files: DriveFile[]; nextPageToken?: string } = await res.json()
-              for (const f of data.files) {
-                const path = [...folder.path, f.name]
-                if (f.mimeType === FOLDER_MIME) {
-                  folderIds.set([rootId, ...path].join('/'), f.id)
-                  next.push({ id: f.id, path })
-                } else {
-                  files.push({ path, modifiedTime: f.modifiedTime, size: f.size ? Number(f.size) : undefined })
-                }
+            const found = listFiles(
+              `'${folder.id}' in parents and trashed = false`,
+              'id, name, mimeType, modifiedTime, size',
+            )
+            for await (const f of found) {
+              const path = [...folder.path, f.name]
+              if (f.mimeType === FOLDER_MIME) {
+                folderIds.set([rootId, ...path].join('/'), f.id)
+                next.push({ id: f.id, path })
+              } else {
+                files.push({ path, modifiedTime: f.modifiedTime, size: f.size ? Number(f.size) : undefined })
               }
-              pageToken = data.nextPageToken
-            } while (pageToken)
+            }
           }),
         )
         level = next
@@ -485,26 +467,18 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
       const trash = await resolveFolder(rootId, [TRASH_FOLDER], false)
       if (!trash) return []
       const items: TrashedItem[] = []
-      let pageToken: string | undefined
-      do {
-        const params = new URLSearchParams({
-          q: `'${trash}' in parents and trashed = false`,
-          fields: 'nextPageToken, files(id, name, mimeType, createdTime, modifiedTime, appProperties)',
-          pageSize: '1000',
-        })
-        if (pageToken) params.set('pageToken', pageToken)
-        const res = await request(`${API}/files?${params}`)
-        const data: { files: DriveFile[]; nextPageToken?: string } = await res.json()
-        for (const f of data.files) {
-          const isFolder = f.mimeType === FOLDER_MIME
-          if (!isFolder && !isMarkdownName(f.name)) continue
-          const { id, name, createdTime, modifiedTime, appProperties: props } = f
-          // Put there by hand: it goes back to the top level.
-          const parentId = props?.[FROM_KEY] ?? rootId
-          items.push({ id, name, isFolder, parentId, createdTime, modifiedTime, trashedTime: props?.[AT_KEY] })
-        }
-        pageToken = data.nextPageToken
-      } while (pageToken)
+      const found = listFiles(
+        `'${trash}' in parents and trashed = false`,
+        'id, name, mimeType, createdTime, modifiedTime, appProperties',
+      )
+      for await (const f of found) {
+        const isFolder = f.mimeType === FOLDER_MIME
+        if (!isFolder && !isMarkdownName(f.name)) continue
+        const { id, name, createdTime, modifiedTime, appProperties: props } = f
+        // Put there by hand: it goes back to the top level.
+        const parentId = props?.[FROM_KEY] ?? rootId
+        items.push({ id, name, isFolder, parentId, createdTime, modifiedTime, trashedTime: props?.[AT_KEY] })
+      }
       return items.sort((a, b) => (b.trashedTime ?? '').localeCompare(a.trashedTime ?? ''))
     },
 
@@ -571,19 +545,8 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
       // checks the actual text of what comes back.
       const term = quote(query)
       const ids: string[] = []
-      let pageToken: string | undefined
-      do {
-        const params = new URLSearchParams({
-          q: `fullText contains '${term}' and trashed = false and mimeType != '${FOLDER_MIME}'`,
-          fields: 'nextPageToken, files(id)',
-          pageSize: '1000',
-        })
-        if (pageToken) params.set('pageToken', pageToken)
-        const res = await request(`${API}/files?${params}`)
-        const data: { files: { id: string }[]; nextPageToken?: string } = await res.json()
-        ids.push(...data.files.map((f) => f.id))
-        pageToken = data.nextPageToken
-      } while (pageToken)
+      const found = listFiles(`fullText contains '${term}' and trashed = false and mimeType != '${FOLDER_MIME}'`, 'id')
+      for await (const f of found) ids.push(f.id)
       return ids
     },
 

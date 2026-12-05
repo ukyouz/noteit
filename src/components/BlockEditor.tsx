@@ -26,6 +26,7 @@ import { createPortal } from 'react-dom'
 import { inlineTools, listTools, toggleList } from './editorTools'
 import { closed, useSlash } from './slashCommands'
 import { useT } from '../i18n'
+import { CaretListbox } from './CaretListbox'
 import { FoldTriangle } from './foldIcon'
 
 /* Notion-like editing: "/" commands, a menu over selected text, and drag
@@ -34,28 +35,9 @@ import { FoldTriangle } from './foldIcon'
 function SlashMenu() {
   const { items, index, rect, pick } = useSlash()
   const t = useT()
-  const list = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
-  }, [index])
-
   if (!rect || !pick) return null
-  // Open below the "/", or above it when there's no room below.
-  const below = rect.bottom + 300 < window.innerHeight
-  const style = below
-    ? { left: rect.left, top: rect.bottom + 6 }
-    : { left: rect.left, bottom: window.innerHeight - rect.top + 6 }
-
   return (
-    <div
-      ref={list}
-      role="listbox"
-      aria-label={t('Insert block')}
-      style={style}
-      onMouseDown={(e) => e.preventDefault()}
-      className="fixed z-50 max-h-72 w-64 overflow-y-auto rounded-popup border border-neutral-200 bg-white p-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
-    >
+    <CaretListbox rect={rect} label={t('Insert block')} active={index} className="w-64">
       {items.length === 0 && <p className="px-2 py-1.5 text-sm text-neutral-500">{t('No matches')}</p>}
       {items.map((c, i) => {
         const Icon = c.icon
@@ -79,7 +61,7 @@ function SlashMenu() {
           </button>
         )
       })}
-    </div>
+    </CaretListbox>
   )
 }
 

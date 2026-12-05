@@ -147,22 +147,64 @@ function SyncStatus() {
 const segment = (on: boolean) =>
   `flex items-center justify-center gap-1.5 rounded px-1.5 py-1.5 text-[11px] ${on ? 'bg-white text-neutral-900 shadow-sm dark:bg-neutral-950 dark:text-white' : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'}`
 
-const themes: { value: Theme; label: string; icon: LucideIcon }[] = [
-  { value: 'system', label: 'System', icon: Monitor },
+const themes: SegmentOption<Theme>[] = [
+  { value: 'system', label: 'System', icon: Monitor, showLabel: true },
   { value: 'light', label: 'Light', icon: Sun },
   { value: 'dark', label: 'Dark', icon: Moon },
 ]
 
-const navPositions: { value: NavPosition; label: string; icon: LucideIcon }[] = [
+const navPositions: SegmentOption<NavPosition>[] = [
   { value: 'top', label: 'Top', icon: PanelTopDashed },
   { value: 'fixedTop', label: 'Fixed top', icon: PanelTop },
   { value: 'bottom', label: 'Fixed bottom', icon: PanelBottom },
 ]
 
-const editorStyles: { value: EditorStyle; label: string; icon: LucideIcon }[] = [
+const editorStyles: SegmentOption<EditorStyle>[] = [
   { value: 'toolbar', label: 'Toolbar', icon: PanelTop },
   { value: 'blocks', label: 'Blocks', icon: LayoutList },
 ]
+
+type SegmentOption<T> = { value: T; label: string; icon: LucideIcon; showLabel?: boolean }
+
+/** A settings row: its name, then a segmented radio group of icon options. */
+function Segmented<T extends string>(props: {
+  id: string
+  label: string
+  options: SegmentOption<T>[]
+  value: T
+  onChange: (value: T) => void
+  className?: string
+}) {
+  const t = useT()
+  return (
+    <div className={`flex min-h-8 items-center justify-between gap-3 ${props.className ?? ''}`}>
+      <p id={props.id} className="text-sm font-medium">
+        {props.label}
+      </p>
+      <div
+        role="radiogroup"
+        aria-labelledby={props.id}
+        className="flex shrink-0 gap-1 rounded-md bg-neutral-100 p-0.5 dark:bg-neutral-800"
+      >
+        {props.options.map(({ value, label, icon: Icon, showLabel }) => (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={props.value === value}
+            onClick={() => props.onChange(value)}
+            className={segment(props.value === value)}
+            title={t(label)}
+            aria-label={t(label)}
+          >
+            <Icon size={16} />
+            {showLabel && t(label)}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 /** Points at the menu's 32px button from its right edge: its middle, 16px in, less the menu's 1px border and half the 12px pointer. */
 function MenuPointer() {
@@ -235,84 +277,31 @@ function SettingsMenu() {
               ))}
             </select>
           </div>
-          <div className="mt-3 flex min-h-8 items-center justify-between gap-3">
-            <p id="theme-label" className="text-sm font-medium">
-              {t('Color theme')}
-            </p>
-            <div
-              role="radiogroup"
-              aria-labelledby="theme-label"
-              className="flex shrink-0 gap-1 rounded-md bg-neutral-100 p-0.5 dark:bg-neutral-800"
-            >
-              {themes.map(({ value, label, icon: Icon }) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={theme === value}
-                  onClick={() => setTheme(value)}
-                  className={segment(theme === value)}
-                  title={t(label)}
-                  aria-label={t(label)}
-                >
-                  <Icon size={16} />
-                  {value === 'system' && t(label)}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="mt-3 flex min-h-8 items-center justify-between gap-3">
-            <p id="nav-position-label" className="text-sm font-medium">
-              {t('Navbar')}
-            </p>
-            <div
-              role="radiogroup"
-              aria-labelledby="nav-position-label"
-              className="flex shrink-0 gap-1 rounded-md bg-neutral-100 p-0.5 dark:bg-neutral-800"
-            >
-              {navPositions.map(({ value, label, icon: Icon }) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={navPosition === value}
-                  onClick={() => setNavPosition(value)}
-                  className={segment(navPosition === value)}
-                  title={t(label)}
-                  aria-label={t(label)}
-                >
-                  <Icon size={16} />
-                </button>
-              ))}
-            </div>
-          </div>
+          <Segmented
+            id="theme-label"
+            label={t('Color theme')}
+            options={themes}
+            value={theme}
+            onChange={setTheme}
+            className="mt-3"
+          />
+          <Segmented
+            id="nav-position-label"
+            label={t('Navbar')}
+            options={navPositions}
+            value={navPosition}
+            onChange={setNavPosition}
+            className="mt-3"
+          />
           <div className="-mr-3 my-3 border-t border-neutral-200 dark:border-neutral-800" />
           <p className="mb-2 text-xs font-semibold text-neutral-500">{t('Notes')}</p>
-          <div className="flex min-h-8 items-center justify-between gap-3">
-            <p id="editor-style-label" className="text-sm font-medium">
-              {t('Editor style')}
-            </p>
-            <div
-              role="radiogroup"
-              aria-labelledby="editor-style-label"
-              className="flex shrink-0 gap-1 rounded-md bg-neutral-100 p-0.5 dark:bg-neutral-800"
-            >
-              {editorStyles.map(({ value, label, icon: Icon }) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={editorStyle === value}
-                  onClick={() => setEditorStyle(value)}
-                  className={segment(editorStyle === value)}
-                  title={t(label)}
-                  aria-label={t(label)}
-                >
-                  <Icon size={16} />
-                </button>
-              ))}
-            </div>
-          </div>
+          <Segmented
+            id="editor-style-label"
+            label={t('Editor style')}
+            options={editorStyles}
+            value={editorStyle}
+            onChange={setEditorStyle}
+          />
           <div className="mt-3 flex min-h-8 items-center justify-between gap-3">
             <label htmlFor="toc-depth" className="text-sm font-medium">{t('Contents depth')}</label>
             <select
