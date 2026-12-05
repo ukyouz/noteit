@@ -126,7 +126,7 @@ const EXPAND_ON_HOVER_MS = 600
 const indent = (depth: number) => ({ paddingLeft: `calc(var(--row-pad) + ${depth} * var(--indent-step))` })
 /** Under the icons: past the arrow slot (14px, the arrow's own size) and its gap (6px). */
 const indentText = (depth: number) => ({ paddingLeft: `calc(var(--row-pad) + ${depth} * var(--indent-step) + 20px)` })
-const rowClass = 'flex w-full items-center gap-1.5 rounded-md px-1.5 min-[400px]:px-2 py-1 text-left text-sm'
+const rowClass = 'flex w-full items-center gap-1.5 rounded-md px-1.5 min-[400px]:px-2 py-1 text-left'
 
 /**
  * Where "New note" and "New folder" create: inside the active folder, else
@@ -393,7 +393,7 @@ function MoveDialogBody({ id, name, onClose }: { id: string; name: string; onClo
         </>
       }
     >
-      <ul role="tree" aria-label={t('Folders')} className="text-sm">
+      <ul role="tree" aria-label={t('Folders')}>
         <MoveFolderRow
           folder={root}
           isRoot
@@ -867,7 +867,7 @@ function FolderRow({ item, depth }: { item: DriveItem; depth: number }) {
           onClick={() => useSidebarUi.getState().setActiveFolder(item.id)}
           onDoubleClick={() => toggle(item.id)}
           data-folder-name
-          className="flex min-w-0 flex-1 items-center gap-1.5 py-1 text-left text-sm"
+          className="flex min-w-0 flex-1 items-center gap-1.5 py-1 text-left"
         >
           {isTags ? (
             <Tag size={15} className="shrink-0" />
@@ -1169,7 +1169,7 @@ export function Sidebar() {
           onClick={() => startCreating('note')}
           title={t('New note in the selected folder')}
           aria-label={t('New note')}
-          className="flex h-6.5 flex-1 items-center justify-center gap-1.5 rounded-md border border-neutral-300 bg-white px-1.5 min-[400px]:px-2 py-1 text-xs text-neutral-900 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800"
+          className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md border border-neutral-300 bg-white px-1.5 min-[400px]:px-2 py-1 text-sm text-neutral-900 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800"
         >
           <Plus size={14} className="shrink-0" /> <span className={narrowHidden}>{t('New note')}</span>
         </button>
@@ -1178,7 +1178,7 @@ export function Sidebar() {
           onClick={() => startCreating('folder')}
           title={t('New folder in the selected folder')}
           aria-label={t('New folder')}
-          className="flex h-6.5 flex-1 items-center justify-center gap-1.5 rounded-md border border-neutral-300 bg-white px-1.5 min-[400px]:px-2 py-1 text-xs text-neutral-900 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800"
+          className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md border border-neutral-300 bg-white px-1.5 min-[400px]:px-2 py-1 text-sm text-neutral-900 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800"
         >
           <FolderPlus size={14} className="shrink-0" /> <span className={narrowHidden}>{t('New folder')}</span>
         </button>
@@ -1187,7 +1187,7 @@ export function Sidebar() {
           onClick={browseAttachments}
           title={t('Browse and upload attachments')}
           aria-label={t('Attachments')}
-          className="flex h-6.5 shrink-0 items-center justify-center rounded-md border border-neutral-300 bg-white px-1.5 min-[400px]:px-2 py-1 text-xs text-neutral-900 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800"
+          className="flex h-8 shrink-0 items-center justify-center rounded-md border border-neutral-300 bg-white px-1.5 min-[400px]:px-2 py-1 text-xs text-neutral-900 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800"
         >
           <Paperclip size={14} className="shrink-0" />
         </button>

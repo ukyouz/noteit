@@ -129,7 +129,7 @@ function TrashDialog({ onClose }: { onClose: () => void }) {
                     trash: isCloud(source) ? t(providers[source].ownTrash) : t('the trash'),
                   })}
         </p>
-        <div>
+        <div className="overflow-x-auto">
           {error ? (
             <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
           ) : !items ? (
@@ -137,7 +137,7 @@ function TrashDialog({ onClose }: { onClose: () => void }) {
           ) : !items.length ? (
             <p className="text-sm text-neutral-500">{t('Nothing deleted.')}</p>
           ) : (
-            <table className="w-full table-fixed border-collapse text-sm">
+            <table className="w-full min-w-[32rem] table-fixed border-collapse text-sm">
               <thead className="sticky top-0 bg-white text-left text-xs text-neutral-500 dark:bg-neutral-900">
                 <tr className="border-b border-neutral-200 dark:border-neutral-800">
                   <th className="py-1.5 pl-1 font-medium">{t('Name')}</th>
