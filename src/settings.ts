@@ -15,6 +15,7 @@ const TOC_OPEN_KEY = 'noteit.tocOpen'
 const TOC_WIDTH_KEY = 'noteit.tocWidth'
 const TRASH_DAYS_KEY = 'noteit.trashDays'
 const NAV_POSITION_KEY = 'noteit.navPosition'
+const SIDEBAR_HIDDEN_KEY = 'noteit.sidebarHidden'
 
 /** How long deleted notes may stay in .trash, in days; 0 keeps them until deleted by hand. */
 export const TRASH_DAYS_CHOICES = [7, 14, 30, 0] as const
@@ -84,6 +85,9 @@ type Settings = {
   /** Desktop sidebar width in px, set by dragging its edge. */
   sidebarWidth: number
   setSidebarWidth: (width: number) => void
+  /** Hide the sidebar on wide windows (closed with the navbar's toggle). Shown by default. */
+  sidebarHidden: boolean
+  setSidebarHidden: (hidden: boolean) => void
   /** Put new uploads in attachments/YYYY/MM/ instead of straight in attachments/. On by default. */
   attachmentsByMonth: boolean
   setAttachmentsByMonth: (on: boolean) => void
@@ -154,6 +158,12 @@ export const useSettings = create<Settings>((set) => ({
     if (sidebarWidth === SIDEBAR_DEFAULT_WIDTH) localStorage.removeItem(SIDEBAR_WIDTH_KEY)
     else localStorage.setItem(SIDEBAR_WIDTH_KEY, String(sidebarWidth))
     set({ sidebarWidth })
+  },
+  sidebarHidden: localStorage.getItem(SIDEBAR_HIDDEN_KEY) === 'on',
+  setSidebarHidden(sidebarHidden) {
+    if (sidebarHidden) localStorage.setItem(SIDEBAR_HIDDEN_KEY, 'on')
+    else localStorage.removeItem(SIDEBAR_HIDDEN_KEY)
+    set({ sidebarHidden })
   },
   attachmentsByMonth: localStorage.getItem(ATTACHMENTS_BY_MONTH_KEY) !== 'off',
   setAttachmentsByMonth(attachmentsByMonth) {

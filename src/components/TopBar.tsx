@@ -8,7 +8,7 @@ import {
   FolderSync,
   HardDrive,
   LogOut,
-  Menu,
+  PanelLeft,
   LayoutList,
   Monitor,
   PanelBottom,
@@ -682,7 +682,15 @@ export function TopBar({ minimal = false }: { minimal?: boolean }) {
   const source = useApp((s) => s.source)
   const sidebarOpen = useApp((s) => s.sidebarOpen)
   const setSidebarOpen = useApp((s) => s.setSidebarOpen)
+  const sidebarHidden = useSettings((s) => s.sidebarHidden)
+  const setSidebarHidden = useSettings((s) => s.setSidebarHidden)
   const t = useT()
+  // Wide windows (md and up) show the sidebar beside the note, hidden only by
+  // choice (kept between visits); narrow ones slide it over the note.
+  const toggleSidebar = () => {
+    if (window.matchMedia('(min-width: 48rem)').matches) setSidebarHidden(!sidebarHidden)
+    else setSidebarOpen(!sidebarOpen)
+  }
 
   return (
     <NavAtBottom.Provider value={atBottom}>
@@ -693,16 +701,16 @@ export function TopBar({ minimal = false }: { minimal?: boolean }) {
         <button
           type="button"
           // A 32px target like the note bar's buttons; pulled left so the icon stays where it was.
-          className={`${atBarStart} ${iconButton} hover:bg-neutral-100 md:hidden dark:hover:bg-neutral-800`}
-          onClick={() => setSidebarOpen(!sidebarOpen)}
+          className={`${atBarStart} ${iconButton} hover:bg-neutral-100 dark:hover:bg-neutral-800`}
+          onClick={toggleSidebar}
           aria-label={t('Toggle sidebar')}
         >
-          <Menu size={18} />
+          <PanelLeft size={18} />
         </button>
       )}
       {/* The brand, in the accent color (teal), like the tab icon. Beside the sidebar
-          toggle (small screens), 8px after it rather than the bar's 12px gap. */}
-      <div className={`flex items-center gap-2 font-semibold text-teal-700 dark:text-teal-400 ${minimal ? '' : 'max-md:-ml-1'}`}>
+          toggle, 8px after it rather than the bar's 12px gap. */}
+      <div className={`flex items-center gap-2 font-semibold text-teal-700 dark:text-teal-400 ${minimal ? '' : '-ml-1'}`}>
         <NotebookPen size={18} />
         <span>noteit</span>
       </div>

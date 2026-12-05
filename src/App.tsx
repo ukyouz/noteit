@@ -16,6 +16,7 @@ function MainLayout() {
   const sidebarOpen = useApp((s) => s.sidebarOpen)
   const setSidebarOpen = useApp((s) => s.setSidebarOpen)
   const sidebarWidth = useSettings((s) => s.sidebarWidth)
+  const sidebarHidden = useSettings((s) => s.sidebarHidden)
   const navPosition = useSettings((s) => s.navPosition)
   // Top: the page scrolls as a whole and the navbar scrolls away (see .nav-top in index.css).
   const pageScroll = navPosition === 'top'
@@ -32,7 +33,7 @@ function MainLayout() {
         )}
         <aside
           style={{ '--sidebar-w': `${sidebarWidth}px` } as CSSProperties}
-          className={`app-sidebar absolute inset-y-0 left-0 z-20 w-64 shrink-0 border-r border-neutral-200 bg-neutral-50 transition-transform md:relative md:w-(--sidebar-w) md:translate-x-0 dark:border-neutral-800 dark:bg-neutral-950 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}
+          className={`app-sidebar absolute inset-y-0 left-0 z-20 w-64 shrink-0 border-r border-neutral-200 bg-neutral-50 transition-transform md:relative md:w-(--sidebar-w) md:translate-x-0 dark:border-neutral-800 dark:bg-neutral-950 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} ${sidebarHidden ? 'md:hidden' : ''}`}
         >
           <Sidebar />
           <SidebarResizeHandle />
