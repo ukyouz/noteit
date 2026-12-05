@@ -299,7 +299,7 @@ const ja: Record<string, string> = {
   "Install as an app": "アプリとしてインストール",
   "Install noteit as an app to use it fully offline on this device.": "noteit をアプリとしてインストールすると、この端末で完全にオフライン利用できます。",
   "Not supported by this browser. Chrome or Edge is recommended.": "このブラウザは非対応です。Chrome または Edge を推奨します。",
-  "Or run completely locally": "またはローカルで完全に実行",
+  "Local folder": "ローカルフォルダ",
   "Markdown notes, kept in your own cloud storage.": "Markdown ノートを、自分のクラウドストレージに。",
   "Create a note workspace": "ノートのワークスペースを作成",
   "A workspace is simply a folder in your {service} that holds your .md files. You can rename it or switch workspaces any time later.": "ワークスペースは、{service} 内の .md ファイルを入れるフォルダです。名前の変更やワークスペースの切り替えはいつでもできます。",

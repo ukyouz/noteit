@@ -83,31 +83,38 @@ interface InstallPromptEvent extends Event {
   prompt: () => Promise<void>
 }
 
+// Chrome fires this once, early, usually before any screen mounts: keep it for the button.
+let deferredPrompt: InstallPromptEvent | null = null
+let appInstalled = false
+const promptListeners = new Set<() => void>()
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault()
+  deferredPrompt = e as InstallPromptEvent
+  promptListeners.forEach((fn) => fn())
+})
+window.addEventListener('appinstalled', () => {
+  deferredPrompt = null
+  appInstalled = true
+  promptListeners.forEach((fn) => fn())
+})
+
 /** Offers to install the app as a PWA (works fully offline); disabled with a browser tip where install isn't offered, hidden once installed. */
 export function InstallAppButton() {
-  const [evt, setEvt] = useState<InstallPromptEvent | null>(null)
+  const [evt, setEvt] = useState<InstallPromptEvent | null>(deferredPrompt)
   const [installed, setInstalled] = useState(() => window.matchMedia('(display-mode: standalone)').matches)
   const t = useT()
   useEffect(() => {
-    const onPrompt = (e: Event) => {
-      e.preventDefault()
-      setEvt(e as InstallPromptEvent)
+    const sync = () => {
+      setEvt(deferredPrompt)
+      if (appInstalled) setInstalled(true)
     }
-    const onInstalled = () => {
-      setEvt(null)
-      setInstalled(true)
-    }
-    window.addEventListener('beforeinstallprompt', onPrompt)
-    window.addEventListener('appinstalled', onInstalled)
-    return () => {
-      window.removeEventListener('beforeinstallprompt', onPrompt)
-      window.removeEventListener('appinstalled', onInstalled)
-    }
+    sync()
+    promptListeners.add(sync)
+    return () => void promptListeners.delete(sync)
   }, [])
   if (installed) return null
   return (
-    <div className="mt-2 flex w-full max-w-md flex-col items-center gap-1 border-t border-neutral-200 pt-4 dark:border-neutral-800">
-      <p className="text-sm text-neutral-500">{t('Or run completely locally')}</p>
+    <div className="flex flex-col items-center gap-1">
       <button
         type="button"
         disabled={!evt}
@@ -160,6 +167,7 @@ export function LoadingScreen() {
 
 export function SignInScreen() {
   const signIn = useApp((s) => s.signIn)
+  const openLocalFolder = useApp((s) => s.openLocalFolder)
   const t = useT()
   return (
     <Screen>
@@ -178,9 +186,20 @@ export function SignInScreen() {
             {providers[source].label}
           </button>
         ))}
+        <button
+          type="button"
+          disabled={!supportsLocalFolders}
+          title={supportsLocalFolders ? undefined : t('Not supported by this browser. Chrome or Edge is recommended.')}
+          onClick={() => void openLocalFolder()}
+          className="flex w-36 flex-col items-center gap-2 rounded-lg border border-neutral-300 px-4 py-4 text-sm font-medium hover:border-teal-500 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-neutral-300 disabled:hover:bg-transparent dark:border-neutral-700 dark:hover:bg-neutral-800"
+        >
+          <HardDrive size={32} strokeWidth={1.5} />
+          {t('Local folder')}
+        </button>
       </div>
-      <LocalFolderLink />
-      <InstallAppButton />
+      <div className="mt-2 flex w-full max-w-md flex-col items-center border-t border-neutral-200 pt-4 dark:border-neutral-800">
+        <InstallAppButton />
+      </div>
     </Screen>
   )
 }

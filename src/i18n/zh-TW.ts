@@ -299,7 +299,7 @@ const zhTW: Record<string, string> = {
   "Install as an app": "安裝為網頁應用程式（PWA）",
   "Install noteit as an app to use it fully offline on this device.": "將 noteit 安裝為網頁應用程式（PWA），即可在此裝置上完整離線使用。",
   "Not supported by this browser. Chrome or Edge is recommended.": "此瀏覽器不支援。建議使用 Chrome 或 Edge。",
-  "Or run completely locally": "或完全在本機執行",
+  "Local folder": "本機資料夾",
   "Markdown notes, kept in your own cloud storage.": "Markdown 筆記，存放在你自己的雲端空間。",
   "Create a note workspace": "建立筆記工作區",
   "A workspace is simply a folder in your {service} that holds your .md files. You can rename it or switch workspaces any time later.": "工作區就是你 {service} 中存放 .md 檔案的資料夾。之後隨時可以重新命名或切換工作區。",
