@@ -124,7 +124,8 @@ export async function bootRemote(source = lastCloud()) {
       return
     }
   }
-  if (!providers[source].hasSession()) setState({ mode: 'signedOut' })
+  const provider = providers[source]
+  if (!provider.hasSession() && !(await provider.restoreSession?.())) setState({ mode: 'signedOut' })
   else await enterAccount()
 }
 

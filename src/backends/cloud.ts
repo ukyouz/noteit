@@ -25,6 +25,8 @@ export type CloudProvider = {
   fetchAccount: (token: string) => Promise<Account>
   /** Signed in on this device, so the account opens without asking. */
   hasSession: () => boolean
+  /** Renew an expired session without user action, if the service allows. */
+  restoreSession?: () => Promise<boolean>
   /** Ask the user to sign in. Dropbox leaves the page and comes back signed in. */
   signIn: () => Promise<void>
   /** Sign in again, choosing the account. */
@@ -42,6 +44,7 @@ export const providers: Record<CloudSource, CloudProvider> = {
     getToken: google.getToken,
     fetchAccount: fetchGoogleAccount,
     hasSession: google.hasValidToken,
+    restoreSession: google.restoreSession,
     signIn: async () => {
       await google.initAuth()
       await google.requestToken()

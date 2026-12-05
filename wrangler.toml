@@ -1,0 +1,4 @@
+# Cloudflare Pages project for noteit. Deploy with `npm run deploy`.
+name = "noteit"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-12-01"
