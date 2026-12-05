@@ -6,6 +6,7 @@ import { useSettings } from '../settings'
 import { useApp } from '../state'
 import { NewNotesFolderForm } from './Welcome'
 import { useT } from '../i18n'
+import { Modal, modalButton, modalDangerButton, modalPrimaryButton } from './Modal'
 
 export function ConflictDialog() {
   const conflict = useApp((s) => s.conflict)
@@ -13,29 +14,24 @@ export function ConflictDialog() {
   const source = useApp((s) => s.source)
   const t = useT()
   if (!conflict) return null
-  const btn = 'rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800'
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm backdrop-in p-4" role="dialog" aria-modal="true" aria-labelledby="conflict-title">
-      <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl dark:bg-neutral-900">
-        <h2 id="conflict-title" className="text-base font-semibold">{t('This note changed on another device')}</h2>
-        <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">
-          {isCloud(source)
-            ? t('Someone saved a newer version in {service} while you were editing. Choose which version to keep.', { service: providers[source].label })
-            : t('Someone saved a newer version of this note while you were editing. Choose which version to keep.')}
-        </p>
-        <div className="mt-5 flex flex-wrap justify-end gap-2">
-          <button type="button" className={btn} onClick={() => void resolve('theirs')}>{t('Load theirs')}</button>
-          <button type="button" className={btn} onClick={() => void resolve('copy')}>{t('Save mine as a copy')}</button>
-          <button
-            type="button"
-            className="rounded-md bg-teal-600 px-3 py-1.5 text-sm text-white hover:bg-teal-700 dark:bg-teal-600 dark:hover:bg-teal-500"
-            onClick={() => void resolve('mine')}
-          >
-            {t('Keep mine')}
-          </button>
-        </div>
-      </div>
-    </div>
+    <Modal
+      title={t('This note changed on another device')}
+      size="md"
+      footer={
+        <>
+          <button type="button" className={modalButton} onClick={() => void resolve('theirs')}>{t('Load theirs')}</button>
+          <button type="button" className={modalButton} onClick={() => void resolve('copy')}>{t('Save mine as a copy')}</button>
+          <button type="button" className={modalPrimaryButton} onClick={() => void resolve('mine')}>{t('Keep mine')}</button>
+        </>
+      }
+    >
+      <p className="text-sm text-neutral-600 dark:text-neutral-400">
+        {isCloud(source)
+          ? t('Someone saved a newer version in {service} while you were editing. Choose which version to keep.', { service: providers[source].label })
+          : t('Someone saved a newer version of this note while you were editing. Choose which version to keep.')}
+      </p>
+    </Modal>
   )
 }
 
@@ -95,45 +91,25 @@ export function UnsavedChangesDialog() {
   const answer = useApp((s) => s.answerUnsavedPrompt)
   const t = useT()
 
-  useEffect(() => {
-    if (!prompt) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') answer('cancel')
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [prompt, answer])
-
   if (!prompt) return null
-  const btn = 'rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800'
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm backdrop-in p-4"
+    <Modal
       role="alertdialog"
-      aria-modal="true"
-      aria-labelledby="unsaved-title"
-      aria-describedby="unsaved-desc"
-      onMouseDown={(e) => e.target === e.currentTarget && answer('cancel')}
+      onClose={() => answer('cancel')}
+      title={t('Save changes to “{name}”?', { name: prompt.name })}
+      describedBy="unsaved-desc"
+      footer={
+        <>
+          <button type="button" className={modalButton} onClick={() => answer('cancel')}>{t('Cancel')}</button>
+          <button type="button" className={modalButton} onClick={() => answer('discard')}>{t('Don’t save')}</button>
+          <button type="button" autoFocus className={modalPrimaryButton} onClick={() => answer('save')}>{t('Save')}</button>
+        </>
+      }
     >
-      <div className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl dark:bg-neutral-900">
-        <h2 id="unsaved-title" className="text-base font-semibold">{t('Save changes to “{name}”?', { name: prompt.name })}</h2>
-        <p id="unsaved-desc" className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">
-          {t('Your changes will be lost if you don’t save them.')}
-        </p>
-        <div className="mt-5 flex flex-wrap justify-end gap-2">
-          <button type="button" className={btn} onClick={() => answer('cancel')}>{t('Cancel')}</button>
-          <button type="button" className={btn} onClick={() => answer('discard')}>{t('Don’t save')}</button>
-          <button
-            type="button"
-            autoFocus
-            className="rounded-md bg-teal-600 px-3 py-1.5 text-sm text-white hover:bg-teal-700 dark:bg-teal-600 dark:hover:bg-teal-500"
-            onClick={() => answer('save')}
-          >
-            {t('Save')}
-          </button>
-        </div>
-      </div>
-    </div>
+      <p id="unsaved-desc" className="text-sm text-neutral-600 dark:text-neutral-400">
+        {t('Your changes will be lost if you don’t save them.')}
+      </p>
+    </Modal>
   )
 }
 
@@ -143,54 +119,26 @@ export function DiscardChangesDialog() {
   const autoSave = useSettings((s) => s.autoSave)
   const t = useT()
 
-  useEffect(() => {
-    if (!prompt) return
-    const onKey = (e: KeyboardEvent) => {
-      // Skip the Esc that opened this dialog: it can still be reaching window listeners.
-      if (e.key !== 'Escape' || e.defaultPrevented) return
-      e.preventDefault()
-      answer(false)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [prompt, answer])
-
   if (!prompt) return null
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm backdrop-in p-4"
+    <Modal
       role="alertdialog"
-      aria-modal="true"
-      aria-labelledby="discard-title"
-      aria-describedby="discard-desc"
-      onMouseDown={(e) => e.target === e.currentTarget && answer(false)}
+      onClose={() => answer(false)}
+      title={t('Discard changes to “{name}”?', { name: prompt.name })}
+      describedBy="discard-desc"
+      footer={
+        <>
+          <button type="button" autoFocus className={modalButton} onClick={() => answer(false)}>{t('Keep editing')}</button>
+          <button type="button" className={modalDangerButton} onClick={() => answer(true)}>{t('Discard')}</button>
+        </>
+      }
     >
-      <div className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl dark:bg-neutral-900">
-        <h2 id="discard-title" className="text-base font-semibold">{t('Discard changes to “{name}”?', { name: prompt.name })}</h2>
-        <p id="discard-desc" className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">
-          {autoSave
-            ? t('Changes since the last auto save will be lost. Changes already saved stay saved.')
-            : t('Your unsaved changes will be lost.')}
-        </p>
-        <div className="mt-5 flex flex-wrap justify-end gap-2">
-          <button
-            type="button"
-            autoFocus
-            className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800"
-            onClick={() => answer(false)}
-          >
-            {t('Keep editing')}
-          </button>
-          <button
-            type="button"
-            className="rounded-md bg-red-600 px-3 py-1.5 text-sm text-white hover:bg-red-700"
-            onClick={() => answer(true)}
-          >
-            {t('Discard')}
-          </button>
-        </div>
-      </div>
-    </div>
+      <p id="discard-desc" className="text-sm text-neutral-600 dark:text-neutral-400">
+        {autoSave
+          ? t('Changes since the last auto save will be lost. Changes already saved stay saved.')
+          : t('Your unsaved changes will be lost.')}
+      </p>
+    </Modal>
   )
 }
 
@@ -214,52 +162,40 @@ export function WorkspaceChooser() {
       .listChildren('root')
       .then((items) => live && setFolders(items.filter((i) => i.isFolder && !i.name.startsWith('.'))))
       .catch((e: unknown) => live && setError(e instanceof Error ? e.message : String(e)))
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
-    window.addEventListener('keydown', onKey)
     return () => {
       live = false
-      window.removeEventListener('keydown', onKey)
     }
-  }, [choosing, store, close])
+  }, [choosing, store])
 
   if (!choosing) return null
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm backdrop-in p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="workspaces-title"
-      onClick={(e) => e.target === e.currentTarget && close()}
-    >
-      <div className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl dark:bg-neutral-900">
-        <h2 id="workspaces-title" className="text-base font-semibold">{t('Workspaces')}</h2>
-        <p className="mt-1 text-xs text-neutral-500">
-          {t('A workspace is simply a folder in your Dropbox, under Apps, that holds your .md files. You can rename it or switch workspaces any time later.')}
-        </p>
-        <div className="mt-3 max-h-64 overflow-y-auto">
-          {error ? (
-            <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
-          ) : !folders ? (
-            <Loader2 size={16} className="animate-spin text-neutral-400" />
-          ) : (
-            folders.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => void openWorkspace({ id: f.id, name: f.name })}
-                aria-current={f.id === current?.id || undefined}
-                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-neutral-100 aria-[current]:font-medium aria-[current]:text-teal-700 dark:hover:bg-neutral-800 dark:aria-[current]:text-teal-400"
-              >
-                <Folder size={15} /> <span className="truncate">{f.name}</span>
-              </button>
-            ))
-          )}
-        </div>
-        <div className="mt-3 border-t border-neutral-200 pt-3 dark:border-neutral-800">
-          <p className="mb-2 text-sm text-neutral-500">{t('New workspace')}</p>
-          <NewNotesFolderForm />
-        </div>
+    <Modal onClose={close} title={t('Workspaces')}>
+      <p className="text-xs text-neutral-500">
+        {t('A workspace is simply a folder in your Dropbox, under Apps, that holds your .md files. You can rename it or switch workspaces any time later.')}
+      </p>
+      <div>
+        {error ? (
+          <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+        ) : !folders ? (
+          <Loader2 size={16} className="animate-spin text-neutral-400" />
+        ) : (
+          folders.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => void openWorkspace({ id: f.id, name: f.name })}
+              aria-current={f.id === current?.id || undefined}
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-neutral-100 aria-[current]:font-medium aria-[current]:text-teal-700 dark:hover:bg-neutral-800 dark:aria-[current]:text-teal-400"
+            >
+              <Folder size={15} /> <span className="truncate">{f.name}</span>
+            </button>
+          ))
+        )}
       </div>
-    </div>
+      <div className="border-t border-neutral-200 pt-3 dark:border-neutral-800">
+        <p className="mb-2 text-sm text-neutral-500">{t('New workspace')}</p>
+        <NewNotesFolderForm />
+      </div>
+    </Modal>
   )
 }

@@ -2,7 +2,6 @@ import { FileCode, FileText, Loader2, ListTree, Info, MoreHorizontal, Pencil, Sa
 import { atBarEnd, atBarStart, barPadding, iconButton, iconOnlyBelowLarge, iconOnlyOnMobile } from './barStyles'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useNoteMenu, useRenameRequest } from './noteMenu'
-import { createPortal } from 'react-dom'
 import { useShallow } from 'zustand/react/shallow'
 import { isModKey, modLabel } from '../shortcuts'
 import { useSettings } from '../settings'
@@ -15,6 +14,7 @@ import { NoteEditor } from './NoteEditor'
 import { useNoteSuggest } from './noteSuggest'
 import { useSlash } from './slashCommands'
 import { useT } from '../i18n'
+import { Modal, modalButton, modalPrimaryButton } from './Modal'
 
 
 export function NotePane() {
@@ -349,43 +349,23 @@ function NoteTitle({ path, name }: { path: string[]; name: string }) {
           <TextCursorInput size={13} />
         </button>
       )}
-      {tiny && draft !== null && createPortal(
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm backdrop-in p-4 max-[400px]:p-1.5"
-          role="dialog"
-          aria-modal="true"
-          aria-label={t('Rename note')}
-          onMouseDown={(e) => e.target === e.currentTarget && setDraft(null)}
+      {tiny && draft !== null && (
+        <Modal
+          onClose={() => setDraft(null)}
+          onSubmit={commit}
+          title={t('Rename note')}
+          footer={
+            <>
+              <button type="button" onClick={() => setDraft(null)} className={modalButton}>{t('Cancel')}</button>
+              <button type="submit" className={modalPrimaryButton}>{t('Rename')}</button>
+            </>
+          }
         >
-          <form
-            className="w-full max-w-sm rounded-xl bg-white p-4 shadow-xl dark:bg-neutral-900"
-            onSubmit={(e) => {
-              e.preventDefault()
-              commit()
-            }}
-          >
-            <div className="flex items-center gap-1.5">
-              {nameInput}
-              <span className="shrink-0 text-sm text-neutral-400">{ext}</span>
-            </div>
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setDraft(null)}
-                className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800"
-              >
-                {t('Cancel')}
-              </button>
-              <button
-                type="submit"
-                className="rounded-md bg-teal-600 px-3 py-1.5 text-sm text-white hover:bg-teal-700 dark:bg-teal-600 dark:hover:bg-teal-500"
-              >
-                {t('Rename')}
-              </button>
-            </div>
-          </form>
-        </div>,
-        document.body,
+          <div className="flex items-center gap-1.5">
+            {nameInput}
+            <span className="shrink-0 text-sm text-neutral-400">{ext}</span>
+          </div>
+        </Modal>
       )}
     </div>
   )

@@ -16,9 +16,7 @@ import {
   Trash2,
   type LucideIcon,
   Paperclip,
-  X,
 } from 'lucide-react'
-import { closeButton } from './barStyles'
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode, useId, type MouseEvent as ReactMouseEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { create } from 'zustand'
@@ -28,6 +26,7 @@ import { browseAttachments } from './attachments'
 import { loadFolderOnce, TAGS_DIR, TEMP_PREFIX, useApp } from '../state'
 import type { DriveItem } from '../storage/types'
 import { t, useT } from '../i18n'
+import { Modal, modalButton, modalPrimaryButton } from './Modal'
 import { useWide } from '../useWide'
 
 /** Very small screens, where the name form is a prompt instead of a row in the tree. */
@@ -337,46 +336,26 @@ function MoveDialogBody({ id, name, onClose }: { id: string; name: string; onClo
     if (!open[folderId]) void loadFolderOnce(folderId)
     setOpen((o) => ({ ...o, [folderId]: !o[folderId] }))
   }
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm backdrop-in p-4 max-[400px]:p-1.5"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="move-title"
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+  return (
+    <Modal
+      onClose={onClose}
+      title={t('Move “{name}” to', { name })}
+      footer={
+        <>
+          <button type="button" onClick={onClose} className={modalButton}>{t('Cancel')}</button>
+          <button type="button" disabled={!target} onClick={move} className={modalPrimaryButton}>{t('Move')}</button>
+        </>
+      }
     >
-      <div className="flex max-h-[80vh] w-full max-w-sm flex-col rounded-xl bg-white shadow-xl dark:bg-neutral-900">
-        <h2 id="move-title" className="truncate border-b border-neutral-200 px-4 py-3 text-base font-semibold max-[400px]:px-2.5 dark:border-neutral-800">
-          {t('Move “{name}” to', { name })}
-        </h2>
-        <ul role="tree" aria-label={t('Folders')} className="min-h-32 flex-1 overflow-y-auto p-2 text-sm">
-          <MoveFolderRow
-            folder={root}
-            isRoot
-            depth={0}
-            {...{ id, from, open, toggle, target, setTarget }}
-          />
-        </ul>
-        <div className="flex justify-end gap-2 border-t border-neutral-200 px-4 py-3 max-[400px]:px-2.5 dark:border-neutral-800">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800"
-          >
-            {t('Cancel')}
-          </button>
-          <button
-            type="button"
-            disabled={!target}
-            onClick={move}
-            className="rounded-md bg-teal-600 px-3 py-1.5 text-sm text-white hover:bg-teal-700 disabled:opacity-40 dark:bg-teal-600 dark:hover:bg-teal-500"
-          >
-            {t('Move')}
-          </button>
-        </div>
-      </div>
-    </div>,
-    document.body,
+      <ul role="tree" aria-label={t('Folders')} className="text-sm">
+        <MoveFolderRow
+          folder={root}
+          isRoot
+          depth={0}
+          {...{ id, from, open, toggle, target, setTarget }}
+        />
+      </ul>
+    </Modal>
   )
 }
 
@@ -1093,49 +1072,27 @@ function NamePromptDialog({ creating }: { creating: Creating }) {
   const { name, setName, isFolder, close, submit } = useNameForm(creating)
   const t = useT()
   const label = isFolder ? t('New folder name') : t('New note name')
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-1.5 backdrop-blur-sm backdrop-in"
-      role="dialog"
-      aria-modal="true"
-      aria-label={label}
-      onMouseDown={(e) => e.target === e.currentTarget && close()}
+  return (
+    <Modal
+      onClose={close}
+      onSubmit={submit}
+      title={isFolder ? t('New folder') : t('New note')}
+      footer={
+        <>
+          <button type="button" onClick={close} className={modalButton}>{t('Cancel')}</button>
+          <button type="submit" disabled={!name.trim()} className={modalPrimaryButton}>{t('Create')}</button>
+        </>
+      }
     >
-      <form onSubmit={submit} className="w-full max-w-sm rounded-xl bg-white p-2.5 shadow-xl dark:bg-neutral-900">
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <h2 className="text-base font-semibold">{isFolder ? t('New folder') : t('New note')}</h2>
-          <button type="button" onClick={close} aria-label={t('Close')} title={t('Close')} className={`-my-1 -mr-1.5 ${closeButton}`}>
-            <X size={16} />
-          </button>
-        </div>
-        <input
-          autoFocus
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => e.key === 'Escape' && close()}
-          placeholder={isFolder ? t('Folder name') : t('Note name')}
-          aria-label={label}
-          className={`${nameInputClass} w-full py-1.5`}
-        />
-        <div className="mt-3 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={close}
-            className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800"
-          >
-            {t('Cancel')}
-          </button>
-          <button
-            type="submit"
-            disabled={!name.trim()}
-            className="rounded-md bg-teal-600 px-3 py-1.5 text-sm text-white hover:bg-teal-700 disabled:opacity-40 dark:bg-teal-600 dark:hover:bg-teal-500"
-          >
-            {t('Create')}
-          </button>
-        </div>
-      </form>
-    </div>,
-    document.body,
+      <input
+        autoFocus
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        placeholder={isFolder ? t('Folder name') : t('Note name')}
+        aria-label={label}
+        className={`${nameInputClass} w-full py-1.5`}
+      />
+    </Modal>
   )
 }
 

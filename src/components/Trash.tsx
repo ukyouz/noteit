@@ -6,6 +6,7 @@ import { isCloud, providers } from '../cloud'
 import { useApp } from '../state'
 import type { TrashedItem } from '../storage/types'
 import { locale, useT } from '../i18n'
+import { Modal, modalButton } from './Modal'
 
 const displayName = (item: TrashedItem) => (item.isFolder ? item.name : item.name.replace(/\.(md|markdown)$/i, ''))
 
@@ -95,16 +96,6 @@ function TrashDialog({ onClose }: { onClose: () => void }) {
     }
   }, [store, rootId])
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return
-      e.preventDefault()
-      onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
-
   const restore = async (item: TrashedItem) => {
     setBusy((b) => new Set(b).add(item.id))
     const ok = await restoreItem(item)
@@ -119,18 +110,14 @@ function TrashDialog({ onClose }: { onClose: () => void }) {
   const showTime = !!items?.some((i) => i.trashedTime)
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm backdrop-in p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="trash-title"
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    <Modal
+      onClose={onClose}
+      size="lg"
+      title={t('Trash')}
+      icon={Trash}
+      footer={<button type="button" autoFocus onClick={onClose} className={modalButton}>{t('Close')}</button>}
     >
-      <div className="flex max-h-[80vh] w-full max-w-2xl flex-col rounded-xl bg-white p-5 shadow-xl dark:bg-neutral-900">
-        <h2 id="trash-title" className="flex items-center gap-2 text-base font-semibold">
-          <Trash size={16} /> {t('Trash')}
-        </h2>
-        <p className="mt-1 text-xs text-neutral-500">
+        <p className="text-xs text-neutral-500">
           {source === 'demo'
             ? t('Deleted demo notes stay here until the page reloads.')
             : !trashDays
@@ -142,7 +129,7 @@ function TrashDialog({ onClose }: { onClose: () => void }) {
                     trash: isCloud(source) ? t(providers[source].ownTrash) : t('the trash'),
                   })}
         </p>
-        <div className="mt-3 min-h-16 overflow-y-auto">
+        <div>
           {error ? (
             <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
           ) : !items ? (
@@ -199,17 +186,6 @@ function TrashDialog({ onClose }: { onClose: () => void }) {
             </table>
           )}
         </div>
-        <div className="mt-4 flex justify-end">
-          <button
-            type="button"
-            autoFocus
-            onClick={onClose}
-            className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800"
-          >
-            {t('Close')}
-          </button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   )
 }
