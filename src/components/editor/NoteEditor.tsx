@@ -51,6 +51,7 @@ import { FindBar } from './FindBar'
 import { SearchReplace } from '../../editorExtensions/searchReplace'
 import { FirefoxBreakCaret } from '../../editorExtensions/firefoxBreakCaret'
 import { useT } from '../../i18n'
+import { TocToggle } from '../TocToggle'
 
 const AUTOSAVE_MS = 1500
 
@@ -587,7 +588,9 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
         <div className={`grid min-h-full ${split ? 'group-data-split-wide/split:h-full group-data-split-wide/split:grid-rows-[minmax(0,1fr)]' : ''} grid-cols-[auto_minmax(0,1fr)_auto]`}>
         <div className="col-start-2 row-start-1 flex min-h-0 min-w-0 flex-col">
         {/* The toolbar lives in the centre column, so it runs between the side panels and follows them as they open, close or resize. */}
-        {barInGrid && editor && <Toolbar editor={editor} className="sticky top-0 z-20" />}
+        {barInGrid && editor && <Toolbar editor={editor} className="sticky top-0 z-40" />}
+        {/* The contents button, at the top-left of the note area just under the toolbar, staying put as the note scrolls. */}
+        <div className={`relative z-10 hidden h-0 md:sticky md:block ${barInGrid ? 'md:top-(--toolbar-h) tabs-under-toolbar' : 'md:top-0 toc-btn'}`}><div className="absolute top-[calc((var(--note-bar-h)-2rem)/2)] left-2 max-[400px]:left-1"><TocToggle /></div></div>
         {/* One row: the contents slot, the note, a spacer. The slot and the spacer share the free
             space, and the slot is never narrower than the open contents panel, so the note
             only moves over when the panel needs the room, and follows it as it resizes. */}
@@ -601,8 +604,8 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
           {side && !textOnly && editor && (
             <aside aria-label={t('Contents')} style={{ width: tocWidth }} className={`absolute inset-y-0 left-0 transition-[translate,opacity] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none [body[data-resizing]_&]:transition-none ${showToc ? 'translate-x-0 border-r border-neutral-200 bg-neutral-50 opacity-100 dark:border-neutral-800 dark:bg-neutral-950' : 'pointer-events-none -translate-x-full opacity-0'}`}>
               {showToc && <TocResizeHandle />}
-              <div className={`toc-sticky sticky max-h-[calc(100dvh-6rem)] overflow-y-auto pt-4 pb-8 pr-3 pl-4 ${barInGrid ? 'top-(--toolbar-h) tabs-under-toolbar' : 'top-0'}`}>
-                <h2 className="mb-2 text-xs font-medium tracking-wide text-neutral-500 uppercase">{t('Contents')}</h2>
+              <div className={`toc-sticky sticky max-h-[calc(100dvh-6rem)] overflow-y-auto pt-[calc((var(--note-bar-h)-2rem)/2)] pb-8 pr-3 pl-4 ${barInGrid ? 'top-(--toolbar-h) tabs-under-toolbar' : 'top-0'}`}>
+                <h2 className="mb-2 flex h-8 items-center pl-8 text-xs font-medium tracking-wide text-neutral-500 uppercase">{t('Contents')}</h2>
                 <Toc editor={editor} />
               </div>
             </aside>
@@ -614,7 +617,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
             ? // Side by side (md and up), each half scrolls on its own, the full height of the pane.
               // Below md, one half at a time, picked by the headers.
               `group-data-split-wide/split:grid group-data-split-wide/split:min-h-0 group-data-split-wide/split:grid-cols-2 group-data-split-wide/split:grid-rows-[auto_minmax(0,1fr)]`
-            : `py-8 pr-4 max-[400px]:pr-3 md:pr-10 md:pl-14 ${editing && editorStyle === 'blocks' && !raw ? 'blocks-gutter pl-10' : 'pl-4 max-[400px]:pl-3'}`
+            : `pt-4 md:pt-8 pb-8 pr-4 max-[400px]:pr-3 md:pr-10 md:pl-14 ${editing && editorStyle === 'blocks' && !raw ? 'blocks-gutter pl-10' : 'pl-4 max-[400px]:pl-3'}`
         }`}>
           {/* The bars sit on the note's left edge, clear of the drag grip dots. */}
           {editing && !raw && editor && (

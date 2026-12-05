@@ -46,9 +46,15 @@ export function FloatingPanel({
       const layer = panel.parentElement!
       const bar = toggle.closest('.note-bar')
       const below = bar?.nextElementSibling
-      if (!bar || !below) return
       // How far the rotated pointer's tip reaches above the panel (about 7.5px).
       const tipAbove = b.top - pointer.current.getBoundingClientRect().top
+      // A toggle inside the note itself (the contents button): hang the panel from it directly.
+      if (!bar) {
+        const top = layer.getBoundingClientRect().top + parseFloat(getComputedStyle(layer).paddingTop)
+        panel.style.marginTop = `${t.bottom - 1 + tipAbove - top}px`
+        return
+      }
+      if (!below) return
       // The tip tucks 1px into the toggle, so the two read as touching.
       const tipBelowBar = t.bottom - 1 - bar.getBoundingClientRect().bottom + tipAbove
       const ownTop = layer.getBoundingClientRect().top + parseFloat(getComputedStyle(layer).paddingTop)
@@ -91,7 +97,7 @@ export function FloatingPanel({
     // right, and (when the page scrolls as a whole) sticks below the note's bars.
     // Its side gap lines up with the end toggles' backgrounds: 12px from the pane edge
     // (the bar's 16px padding less 4px), 4px below 400px wide.
-    <div className={`pointer-events-none absolute inset-0 z-20 flex flex-col px-3 py-2 max-[400px]:px-1 ${side === 'left' ? 'items-start' : 'items-end'}`}>
+    <div className={`pointer-events-none absolute inset-0 z-50 flex flex-col px-3 py-2 max-[400px]:px-1 ${side === 'left' ? 'items-start' : 'items-end'}`}>
     <section
       ref={box}
       aria-label={label}

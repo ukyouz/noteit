@@ -1,4 +1,4 @@
-import { Columns2, FileCode, FileText, ImagePlus, Loader2, ListTree, Info, MoreHorizontal, Pencil, Save, TextCursorInput, X } from 'lucide-react'
+import { Columns2, FileCode, FileText, ImagePlus, Loader2, Info, MoreHorizontal, Pencil, Save, TextCursorInput, X } from 'lucide-react'
 import { activeEditor, openAttachmentBrowser } from '../editorExtensions/imageExtension'
 import { atBarEnd, atBarStart, barPadding, iconButton, iconOnlyBelowLarge, iconOnlyOnMobile } from './barStyles'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
@@ -9,6 +9,7 @@ import { useSettings } from '../settings'
 import { allNotes, loadFolderOnce, pathOf, useApp } from '../state'
 import { tagNotes, TAGS_DIR } from '../notes/tagTree'
 import { openTag } from '../notes/tagIndex'
+import { TocToggle } from './TocToggle'
 import { useWide } from '../utils/useWide'
 import { useHistory } from '../notes/history'
 import { HistoryToggle, RevisionBar, RevisionDiff } from './History'
@@ -95,7 +96,7 @@ export function NotePane() {
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <div className={`note-bar flex h-(--note-bar-h) shrink-0 items-center gap-2 border-b border-neutral-200 bg-white ${barPadding} dark:border-neutral-800 dark:bg-neutral-950`}>
-        <TocToggle />
+        <TocToggle className={`${atBarStart} md:hidden`} />
         {/* Insert an image or file: upload, pick from attachments, or paste a link. */}
         {editing && (
           <button
@@ -104,7 +105,7 @@ export function NotePane() {
             onClick={() => activeEditor.current && openAttachmentBrowser(activeEditor.current)}
             title={t('Insert image or file')}
             aria-label={t('Insert image or file')}
-            className="-ml-1.5 flex size-8 shrink-0 items-center justify-center rounded-md text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+            className={`-ml-1.5 md:-ml-2 flex size-8 shrink-0 items-center justify-center rounded-md text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100`}
           >
             <ImagePlus size={18} />
           </button>
@@ -189,28 +190,6 @@ const outlineButton = `flex h-8 shrink-0 items-center gap-1.5 rounded-md border 
 const toggleClass = (on: boolean) =>
   `${iconButton} ${on ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100'}`
 
-/** Shows or hides the table of contents. In the header while a note loads too, as it's always there. */
-function TocToggle() {
-  const t = useT()
-  const wide = useWide()
-  const tocOpen = useSettings((s) => (wide ? s.tocOpen : s.tocFloating))
-  const setTocOpen = useSettings((s) => (wide ? s.setTocOpen : s.setTocFloating))
-  const label = tocOpen ? t('Hide contents') : t('Show contents')
-  return (
-    <button
-      type="button"
-      data-panel-toggle="toc"
-      onClick={() => setTocOpen(!tocOpen)}
-      aria-pressed={tocOpen}
-      title={label}
-      aria-label={label}
-      className={`${atBarStart} ${toggleClass(tocOpen)}`}
-    >
-      <ListTree size={16} />
-    </button>
-  )
-}
-
 /** Shows or hides the tags and attributes panel; wide windows keep it beside the note (remembered), narrow ones float it. */
 function PanelToggle() {
   const t = useT()
@@ -256,7 +235,7 @@ function LoadingNote() {
   return (
     <div className="flex min-w-0 flex-1 flex-col" aria-busy="true">
       <div className={`note-bar flex h-(--note-bar-h) shrink-0 items-center gap-2 border-b border-neutral-200 bg-white ${barPadding} dark:border-neutral-800 dark:bg-neutral-950`}>
-        <TocToggle />
+        <TocToggle className={`${atBarStart} md:hidden`} />
         <h2 className="mr-auto -ml-1 max-[400px]:ml-0.75 flex min-w-0 items-center text-xs" title={[...item.path, item.name].join('/')}>
           {item.path.length > 0 && <span className="min-w-0 shrink-[999] truncate text-neutral-400">{item.path.join('/')}/</span>}
           <span className="min-w-0 truncate text-neutral-900 dark:text-neutral-100">{item.name}</span>

@@ -76,12 +76,18 @@ html:has(.nav-top) #root {
 .nav-top .note-bar {
   position: sticky;
   top: var(--nav-off);
-  z-index: 20;
+  z-index: 45;
 }
 .nav-top .note-toolbar {
   position: sticky;
   top: calc(var(--nav-off) + var(--note-bar-h));
-  z-index: 20;
+  z-index: 40;
+}
+/* The contents button sticks like the toolbar, below the stuck bars when the page scrolls as a whole. */
+@media (width >= 48rem) {
+  .nav-top .note-scroller .toc-btn {
+    top: var(--note-head);
+  }
 }
 .nav-top .note-scroller .sticky.top-0 {
   top: var(--note-head);
