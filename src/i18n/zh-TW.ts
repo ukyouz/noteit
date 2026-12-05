@@ -303,6 +303,8 @@ const zhTW: Record<string, string> = {
   "This browser can’t install as a PWA.\nChrome or Edge is recommended.": "此瀏覽器不支援安裝為 PWA。\n建議使用 Chrome 或 Edge。",
   "This browser can’t open local folders.": "此瀏覽器不支援開啟本機資料夾。",
   "This browser can’t open local folders or install as a PWA.\nChrome or Edge is recommended.": "此瀏覽器不支援開啟本機資料夾以及安裝為 PWA。\n建議使用 Chrome 或 Edge。",
+  "A new version of noteit is available.": "noteit 有新版本可用。",
+  "Update": "更新",
   "Markdown notes, kept in your own cloud storage.": "Markdown 筆記，存放在你自己的雲端空間。",
   "Create a note workspace": "建立筆記工作區",
   "A workspace is simply a folder in your {service} that holds your .md files. You can rename it or switch workspaces any time later.": "工作區就是你 {service} 中存放 .md 檔案的資料夾。之後隨時可以重新命名或切換工作區。",

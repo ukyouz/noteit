@@ -6,6 +6,7 @@ import { useSettings } from '../settings'
 import { useApp } from '../state'
 import { NewNotesFolderForm } from './Welcome'
 import { useT } from '../i18n'
+import { APP_VERSION, checkForUpdate } from '../utils/version'
 import { Modal, modalButton, modalDangerButton, modalPrimaryButton } from './Modal'
 
 export function ConflictDialog() {
@@ -79,6 +80,50 @@ export function NoticeToast() {
         onClick={dismiss}
         aria-label={t('Dismiss')}
         className="-my-1.5 -mr-2.5 flex h-8 w-8 shrink-0 items-center justify-center rounded opacity-70 hover:bg-amber-100 hover:opacity-100 dark:hover:bg-amber-900"
+      >
+        <X size={14} />
+      </button>
+    </div>
+  )
+}
+
+/** Tells the user a newer version is ready (checked at start, hourly, and when the app returns to view). */
+export function UpdateToast() {
+  const [ready, setReady] = useState(false)
+  const [dismissed, setDismissed] = useState(false)
+  const t = useT()
+  useEffect(() => {
+    if (APP_VERSION === 'dev') return
+    const check = async () => {
+      if (document.visibilityState === 'visible' && (await checkForUpdate()) === 'ready') setReady(true)
+    }
+    void check()
+    const timer = setInterval(() => void check(), 60 * 60 * 1000)
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [])
+  if (!ready || dismissed) return null
+  return (
+    <div
+      className="fixed bottom-4 left-4 z-50 flex max-w-[min(28rem,calc(100vw-2rem))] items-center gap-3 rounded-popup border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900 shadow-lg dark:border-teal-900 dark:bg-teal-950 dark:text-teal-100"
+      role="status"
+    >
+      <span className="min-w-0">{t('A new version of noteit is available.')}</span>
+      <button
+        type="button"
+        onClick={() => location.reload()}
+        className="shrink-0 rounded-md bg-teal-600 px-2 py-0.5 text-sm text-white hover:bg-teal-700"
+      >
+        {t('Update')}
+      </button>
+      <button
+        type="button"
+        onClick={() => setDismissed(true)}
+        aria-label={t('Dismiss')}
+        className="-my-1.5 -mr-2.5 flex h-8 w-8 shrink-0 items-center justify-center rounded opacity-70 hover:bg-teal-100 hover:opacity-100 dark:hover:bg-teal-900"
       >
         <X size={14} />
       </button>

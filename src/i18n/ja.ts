@@ -303,6 +303,8 @@ const ja: Record<string, string> = {
   "This browser can’t install as a PWA.\nChrome or Edge is recommended.": "このブラウザでは PWA としてインストールできません。\nChrome または Edge を推奨します。",
   "This browser can’t open local folders.": "このブラウザではローカルフォルダを開けません。",
   "This browser can’t open local folders or install as a PWA.\nChrome or Edge is recommended.": "このブラウザではローカルフォルダを開くことも PWA としてインストールすることもできません。\nChrome または Edge を推奨します。",
+  "A new version of noteit is available.": "noteit の新しいバージョンがあります。",
+  "Update": "更新",
   "Markdown notes, kept in your own cloud storage.": "Markdown ノートを、自分のクラウドストレージに。",
   "Create a note workspace": "ノートのワークスペースを作成",
   "A workspace is simply a folder in your {service} that holds your .md files. You can rename it or switch workspaces any time later.": "ワークスペースは、{service} 内の .md ファイルを入れるフォルダです。名前の変更やワークスペースの切り替えはいつでもできます。",

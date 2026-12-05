@@ -1,5 +1,5 @@
 import { useEffect, type CSSProperties } from 'react'
-import { ConflictDialog, DiscardChangesDialog, ErrorToast, NoticeToast, UnsavedChangesDialog, WorkspaceChooser } from './components/Dialogs'
+import { ConflictDialog, DiscardChangesDialog, ErrorToast, NoticeToast, UnsavedChangesDialog, UpdateToast, WorkspaceChooser } from './components/Dialogs'
 import { NotePane } from './components/NotePane'
 import { AttachmentBrowser } from './components/AttachmentBrowser'
 import { Sidebar } from './components/Sidebar'
@@ -94,6 +94,7 @@ export default function App() {
       <DiscardChangesDialog />
       <ErrorToast />
       <NoticeToast />
+      <UpdateToast />
     </>
   )
 }
