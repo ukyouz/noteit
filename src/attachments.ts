@@ -95,3 +95,39 @@ export function openAttachment(href: string) {
     },
   )
 }
+
+const fail = (what: string, name: string, e: unknown) =>
+  useApp.setState({ error: t(what, { name, message: e instanceof Error ? e.message : String(e) }) })
+
+/** Rename an attachment in its folder. Links to it in notes aren't changed. Resolves to whether it worked. */
+export async function renameAttachment(href: string, name: string): Promise<boolean> {
+  const path = parseAttachmentHref(href)
+  if (!path) return false
+  const root = rootId()
+  try {
+    await useApp.getState().store.renameAttachment(root, path, name)
+    urls.delete(cacheKey(root, path))
+    return true
+  } catch (e) {
+    fail("Couldn't rename “{name}”: {message}", path[path.length - 1], e)
+    return false
+  }
+}
+
+/** Delete attachments, one at a time. Links to them in notes aren't changed. Resolves to how many went. */
+export async function deleteAttachments(hrefs: string[]): Promise<number> {
+  const root = rootId()
+  let deleted = 0
+  for (const href of hrefs) {
+    const path = parseAttachmentHref(href)
+    if (!path) continue
+    try {
+      await useApp.getState().store.deleteAttachment(root, path)
+      urls.delete(cacheKey(root, path))
+      deleted++
+    } catch (e) {
+      fail("Couldn't delete “{name}”: {message}", path[path.length - 1], e)
+    }
+  }
+  return deleted
+}

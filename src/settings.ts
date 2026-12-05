@@ -17,6 +17,8 @@ const TRASH_DAYS_KEY = 'noteit.trashDays'
 const TOC_DEPTH_KEY = 'noteit.tocDepth'
 const NAV_POSITION_KEY = 'noteit.navPosition'
 const SIDEBAR_HIDDEN_KEY = 'noteit.sidebarHidden'
+const ATTACHMENT_VIEW_KEY = 'noteit.attachmentView'
+const ATTACHMENT_FOLDERS_KEY = 'noteit.attachmentFolders'
 
 /** The deepest heading level the table of contents lists: H1 to H6. */
 export const TOC_DEPTH_CHOICES = [1, 2, 3, 4, 5, 6] as const
@@ -98,6 +100,12 @@ type Settings = {
   /** Hide the sidebar on wide windows (closed with the navbar's toggle). Shown by default. */
   sidebarHidden: boolean
   setSidebarHidden: (hidden: boolean) => void
+  /** How the attachment browser lays out files: image thumbnails or a table. */
+  attachmentView: 'grid' | 'table'
+  setAttachmentView: (view: 'grid' | 'table') => void
+  /** Whether the attachment browser groups files in their folders (a tree) or lists them all together. */
+  attachmentFolders: boolean
+  setAttachmentFolders: (folders: boolean) => void
   /** Put new uploads in attachments/YYYY/MM/ instead of straight in attachments/. On by default. */
   attachmentsByMonth: boolean
   setAttachmentsByMonth: (on: boolean) => void
@@ -177,6 +185,18 @@ export const useSettings = create<Settings>((set) => ({
     if (sidebarHidden) localStorage.setItem(SIDEBAR_HIDDEN_KEY, 'on')
     else localStorage.removeItem(SIDEBAR_HIDDEN_KEY)
     set({ sidebarHidden })
+  },
+  attachmentView: localStorage.getItem(ATTACHMENT_VIEW_KEY) === 'table' ? 'table' : 'grid',
+  setAttachmentView(attachmentView) {
+    if (attachmentView === 'table') localStorage.setItem(ATTACHMENT_VIEW_KEY, 'table')
+    else localStorage.removeItem(ATTACHMENT_VIEW_KEY)
+    set({ attachmentView })
+  },
+  attachmentFolders: localStorage.getItem(ATTACHMENT_FOLDERS_KEY) === 'on',
+  setAttachmentFolders(attachmentFolders) {
+    if (attachmentFolders) localStorage.setItem(ATTACHMENT_FOLDERS_KEY, 'on')
+    else localStorage.removeItem(ATTACHMENT_FOLDERS_KEY)
+    set({ attachmentFolders })
   },
   attachmentsByMonth: localStorage.getItem(ATTACHMENTS_BY_MONTH_KEY) !== 'off',
   setAttachmentsByMonth(attachmentsByMonth) {

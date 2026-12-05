@@ -1,10 +1,14 @@
 import type { Editor } from '@tiptap/core'
-import { Check, File as FileIcon, Search, Upload, X } from 'lucide-react'
-import { closeButton } from './barStyles'
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
-import { attachmentUrl, listAttachments, openAttachment, uploadAttachment, type Attachment } from '../attachments'
+import { Check, ChevronRight, ExternalLink, File as FileIcon, FileUp, Folder, FolderTree, LayoutGrid, Search, Table2, TextCursorInput, Trash2, TriangleAlert } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { attachmentUrl, deleteAttachments, listAttachments, openAttachment, renameAttachment, uploadAttachment, type Attachment } from '../attachments'
 import { insertAttachments, pickFiles, useAttachmentBrowser as useBrowser } from './attachments'
 import { useT } from '../i18n'
+import { useSettings } from '../settings'
+import { formatTime } from '../formatTime'
+import { Modal, modalButton, modalDangerButton, modalDangerIconButton, modalIconButton, modalPrimaryButton } from './Modal'
+import { isCloud, providers } from '../cloud'
+import { useApp } from '../state'
 
 /*
  * Files in the attachments folder: pick some to put in the note, or (opened
@@ -28,8 +32,12 @@ function BrowserDialog({ editor }: { editor: Editor | null }) {
   const [query, setQuery] = useState('')
   const [picked, setPicked] = useState<string[]>([])
   const [uploading, setUploading] = useState(0)
-  const [dragOver, setDragOver] = useState(false)
-  const downOnBackdrop = useRef(false)
+  const view = useSettings((s) => s.attachmentView)
+  const setView = useSettings((s) => s.setAttachmentView)
+  const folders = useSettings((s) => s.attachmentFolders)
+  const setFolders = useSettings((s) => s.setAttachmentFolders)
+  const [collapsed, setCollapsed] = useState<string[]>([])
+  const [confirm, setConfirm] = useState<'rename' | 'delete' | null>(null)
   const live = useRef(true)
 
   const reload = useCallback(
@@ -67,13 +75,6 @@ function BrowserDialog({ editor }: { editor: Editor | null }) {
     })
   }
 
-  const onDrop = (e: DragEvent) => {
-    if (!e.dataTransfer.types.includes('Files')) return
-    e.preventDefault()
-    setDragOver(false)
-    upload([...e.dataTransfer.files])
-  }
-
   const shown = useMemo(() => {
     if (load.state !== 'ready') return []
     const q = query.trim().toLowerCase()
@@ -87,6 +88,35 @@ function BrowserDialog({ editor }: { editor: Editor | null }) {
     insertAttachments(editor, hrefs.map((h) => byHref.get(h)).filter((a) => a !== undefined))
   }
 
+  // Click selects just that one (again: none), ⌘/Ctrl-click adds or removes it;
+  // the selection is to insert, open, rename or delete. Double-click inserts or opens that one.
+  const open = (a: Attachment, add: boolean) =>
+    add ? toggle(a.href) : setPicked((p) => (p.length === 1 && p[0] === a.href ? [] : [a.href]))
+  const insertOne = (a: Attachment) => (editor ? insert([a.href]) : openAttachment(a.href))
+  const pickedItems = load.state === 'ready' ? load.items.filter((a) => picked.includes(a.href)) : []
+  const afterChange = () => {
+    setConfirm(null)
+    setPicked([])
+    void reload()
+  }
+  const toggleFolder = (path: string) => setCollapsed((c) => (c.includes(path) ? c.filter((p) => p !== path) : [...c, path]))
+  const forceOpen = query.trim() !== ''
+
+  const renderItems = (items: Attachment[], showFolder: boolean) => (
+    <ul className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 md:grid-cols-6" aria-label={t('Attachments')}>
+      {items.map((a) => (
+        <Tile
+          showFolder={showFolder}
+          key={a.href}
+          item={a}
+          picked={picked.includes(a.href)}
+          onToggle={(add) => open(a, add)}
+          onInsert={() => insertOne(a)}
+        />
+      ))}
+    </ul>
+  )
+
   const toggle = (href: string) =>
     setPicked((p) => (p.includes(href) ? p.filter((h) => h !== href) : [...p, href]))
 
@@ -95,45 +125,46 @@ function BrowserDialog({ editor }: { editor: Editor | null }) {
     editor?.commands.focus()
   }
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        cancel()
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  })
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm backdrop-in p-4 max-[400px]:p-1.5"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="attachments-title"
-      // Closed on click, not mousedown, so a click on the sidebar's paperclip
-      // (under this backdrop) ends here and doesn't reopen the browser.
-      onMouseDown={(e) => (downOnBackdrop.current = e.target === e.currentTarget)}
-      onClick={(e) => downOnBackdrop.current && e.target === e.currentTarget && cancel()}
-    >
-      <div
-        onDragOver={(e) => {
-          if (!e.dataTransfer.types.includes('Files')) return
-          e.preventDefault()
-          setDragOver(true)
-        }}
-        onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setDragOver(false)}
-        onDrop={onDrop}
-        className={`flex max-h-[80vh] w-full max-w-2xl flex-col rounded-xl bg-white shadow-xl dark:bg-neutral-900 ${dragOver ? 'ring-2 ring-teal-500' : ''}`}
-      >
-        <div className="flex items-center justify-between gap-2 border-b border-neutral-200 px-4 py-3 max-[400px]:px-2.5 dark:border-neutral-800">
-          <h2 id="attachments-title" className="truncate text-base font-semibold">{editor ? t('Insert from attachments') : t('Attachments')}</h2>
-          <button type="button" onClick={cancel} aria-label={t('Close')} title={t('Close')} className={`-my-1 -mr-2 shrink-0 ${closeButton}`}>
-            <X size={16} />
-          </button>
-        </div>
-        <div className="px-4 pt-3 max-[400px]:px-2.5">
+    <>
+    <Modal
+      onClose={cancel}
+      size="full"
+      title={editor ? t('Insert from attachments') : t('Attachments')}
+      onDropFiles={upload}
+      actions={
+        <>
+            <button
+              type="button"
+              aria-pressed={folders}
+              aria-label={t('Show folders')}
+              title={t('Show folders')}
+              onClick={() => setFolders(!folders)}
+              className={`flex size-8 items-center justify-center rounded-md border ${folders ? 'border-neutral-300 bg-neutral-200 text-neutral-900 dark:border-neutral-700 dark:bg-neutral-700 dark:text-neutral-100' : 'border-neutral-300 text-neutral-500 hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800'}`}
+            >
+              <FolderTree size={18} />
+            </button>
+            <div role="group" aria-label={t('View')} className="flex shrink-0 rounded-md border border-neutral-300 p-0.5 dark:border-neutral-700">
+              {([
+                ['grid', LayoutGrid, t('Thumbnail view')],
+                ['table', Table2, t('Table view')],
+              ] as const).map(([v, Icon, label]) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={view === v}
+                  aria-label={label}
+                  title={label}
+                  onClick={() => setView(v)}
+                  className={`rounded p-1 ${view === v ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-neutral-100' : 'text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800'}`}
+                >
+                  <Icon size={18} />
+                </button>
+              ))}
+            </div>
+        </>
+      }
+      toolbar={
           <label className="flex items-center gap-2 rounded-md border border-neutral-300 px-2.5 py-1.5 focus-within:border-teal-500 dark:border-neutral-700">
             <Search size={15} className="shrink-0 text-neutral-400" />
             <input
@@ -143,15 +174,77 @@ function BrowserDialog({ editor }: { editor: Editor | null }) {
               onKeyDown={(e) => {
                 if (e.key !== 'Enter') return
                 if (editor) insert(picked.length ? picked : shown.slice(0, 1).map((a) => a.href))
-                else if (shown[0]) openAttachment(shown[0].href)
+                else (picked.length ? picked : shown.slice(0, 1).map((a) => a.href)).forEach(openAttachment)
               }}
               placeholder={t('Filter by name or month')}
               aria-label={t('Filter attachments')}
               className="min-w-0 flex-1 bg-transparent text-sm outline-none"
             />
           </label>
-        </div>
-        <div className="min-h-48 flex-1 overflow-y-auto p-4 max-[400px]:p-2.5">
+      }
+      footerStart={
+        <>
+            <button
+              type="button"
+              disabled={load.state === 'loading'}
+              onClick={() => void pickFiles().then(upload)}
+              title={t('Upload files to the attachments folder')}
+              aria-label={t('Upload')}
+              className={`shrink-0 ${modalIconButton}`}
+            >
+              <FileUp size={16} />
+            </button>
+            <p className="truncate text-xs text-neutral-500">
+              {uploading
+                ? t('Uploading {n}…', { n: uploading })
+                : picked.length
+                  ? t('{n} selected', { n: picked.length })
+                  : null}
+            </p>
+        </>
+      }
+      footer={
+        <>
+          {picked.length > 0 && (
+            <>
+              <button
+                type="button"
+                disabled={picked.length !== 1}
+                onClick={() => setConfirm('rename')}
+                title={t('Rename')}
+                aria-label={t('Rename')}
+                className={modalIconButton}
+              >
+                <TextCursorInput size={16} />
+              </button>
+              <button type="button" onClick={() => setConfirm('delete')} title={t('Delete')} aria-label={t('Delete')} className={modalDangerIconButton}>
+                <Trash2 size={16} />
+              </button>
+            </>
+          )}
+          {!editor && (
+            <button type="button" disabled={!picked.length} onClick={() => picked.forEach(openAttachment)} className={modalPrimaryButton}>
+              <ExternalLink size={14} /> {t('Open')}
+            </button>
+          )}
+          {editor && (
+          <>
+            <button type="button" onClick={cancel} className={modalButton}>
+              {t('Cancel')}
+            </button>
+            <button
+              type="button"
+              disabled={!picked.length}
+              onClick={() => insert(picked)}
+              className={modalPrimaryButton}
+            >
+              Insert{picked.length > 1 ? ` ${picked.length}` : ''}
+            </button>
+          </>
+          )}
+        </>
+      }
+    >
           {load.state === 'loading' && <p className="text-sm text-neutral-500">{t('Loading attachments…')}</p>}
           {load.state === 'error' && (
             <p className="text-sm text-red-600 dark:text-red-400">Couldn't load attachments: {load.message}</p>
@@ -164,86 +257,151 @@ function BrowserDialog({ editor }: { editor: Editor | null }) {
           {load.state === 'ready' && load.items.length > 0 && shown.length === 0 && (
             <p className="text-sm text-neutral-500">Nothing matches “{query}”.</p>
           )}
-          <ul className="grid grid-cols-2 gap-3 max-[400px]:gap-2 sm:grid-cols-3 md:grid-cols-4" aria-label={t('Attachments')}>
-            {shown.map((a) => (
-              <Tile
-                key={a.href}
-                item={a}
-                picked={picked.includes(a.href)}
-                onToggle={() => (editor ? toggle(a.href) : openAttachment(a.href))}
-                onInsert={() => editor && insert([a.href])}
+          {shown.length > 0 &&
+            (view === 'table' ? (
+              <AttachmentTable
+                rows={folders ? treeRows(buildTree(shown), collapsed, forceOpen) : shown.map((item) => ({ kind: 'file', item, depth: 0 }))}
+                showFolder={!folders}
+                picked={picked}
+                onToggle={open}
+                onInsert={insertOne}
+                onToggleFolder={toggleFolder}
               />
+            ) : folders ? (
+              <FolderTreeView node={buildTree(shown)} renderItems={renderItems} collapsed={collapsed} onToggle={toggleFolder} forceOpen={forceOpen} />
+            ) : (
+              renderItems(shown, true)
             ))}
-          </ul>
-        </div>
-        <div className="flex items-center justify-between gap-3 border-t border-neutral-200 px-4 py-3 max-[400px]:px-2.5 dark:border-neutral-800">
-          <div className="flex min-w-0 items-center gap-3">
-            <button
-              type="button"
-              disabled={load.state === 'loading'}
-              onClick={() => void pickFiles().then(upload)}
-              title={t('Upload files to the attachments folder')}
-              className="flex shrink-0 items-center gap-1.5 rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 disabled:opacity-40 dark:border-neutral-700 dark:hover:bg-neutral-800"
-            >
-              <Upload size={15} /> {t('Upload')}
-            </button>
-            <p className="truncate text-xs text-neutral-500">
-              {uploading
-                ? t('Uploading {n}…', { n: uploading })
-                : picked.length
-                  ? t('{n} selected', { n: picked.length })
-                  : editor
-                    ? t('Click to select, double-click to insert one.')
-                    : t('Click a file to open it, or drop files here to upload.')}
-            </p>
-          </div>
-          {editor && <div className="flex shrink-0 gap-2">
-            <button
-              type="button"
-              onClick={cancel}
-              className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800"
-            >
-              {t('Cancel')}
-            </button>
-            <button
-              type="button"
-              disabled={!picked.length}
-              onClick={() => insert(picked)}
-              className="rounded-md bg-teal-600 px-3 py-1.5 text-sm text-white hover:bg-teal-700 disabled:opacity-40 dark:bg-teal-600 dark:hover:bg-teal-500"
-            >
-              Insert{picked.length > 1 ? ` ${picked.length}` : ''}
-            </button>
-          </div>}
-        </div>
-      </div>
-    </div>
+    </Modal>
+    {confirm === 'rename' && pickedItems.length === 1 && (
+      <RenameDialog item={pickedItems[0]} onCancel={() => setConfirm(null)} onDone={afterChange} />
+    )}
+    {confirm === 'delete' && pickedItems.length > 0 && (
+      <DeleteDialog items={pickedItems} onCancel={() => setConfirm(null)} onDone={afterChange} />
+    )}
+    </>
   )
 }
 
-function Tile(props: { item: Attachment; picked: boolean; onToggle: () => void; onInsert: () => void }) {
-  const { item, picked, onToggle, onInsert } = props
+/** Links in notes keep pointing at the old path: say so before the change. */
+function BrokenLinksWarning() {
+  const t = useT()
+  return (
+    <p className="flex gap-2 rounded-md bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/60 dark:text-amber-100">
+      <TriangleAlert size={16} className="mt-0.5 shrink-0" />
+      <span>{t('Notes that link to these files aren’t updated, so their links and images may break.')}</span>
+    </p>
+  )
+}
+
+function RenameDialog({ item, onCancel, onDone }: { item: Attachment; onCancel: () => void; onDone: () => void }) {
+  const t = useT()
+  const [name, setName] = useState(item.name)
+  const [busy, setBusy] = useState(false)
+  const trimmed = name.trim()
+  const valid = !!trimmed && trimmed !== item.name && !/[/\\]/.test(trimmed)
+  const submit = () => {
+    if (!valid || busy) return
+    setBusy(true)
+    void renameAttachment(item.href, trimmed).then((ok) => (ok ? onDone() : setBusy(false)))
+  }
+  return (
+    <Modal
+      title={t('Rename attachment')}
+      onClose={onCancel}
+      onSubmit={submit}
+      footer={
+        <>
+          <button type="button" onClick={onCancel} className={modalButton}>{t('Cancel')}</button>
+          <button type="submit" disabled={!valid || busy} className={modalPrimaryButton}>{t('Rename')}</button>
+        </>
+      }
+    >
+      <input
+        autoFocus
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        // The name without its extension, ready to type over.
+        onFocus={(e) => {
+          const dot = item.name.lastIndexOf('.')
+          e.currentTarget.setSelectionRange(0, dot > 0 ? dot : item.name.length)
+        }}
+        aria-label={t('New name')}
+        className="w-full rounded-md border border-neutral-300 bg-transparent px-2.5 py-1.5 text-sm outline-none focus:border-teal-500 dark:border-neutral-700"
+      />
+      <BrokenLinksWarning />
+    </Modal>
+  )
+}
+
+function DeleteDialog({ items, onCancel, onDone }: { items: Attachment[]; onCancel: () => void; onDone: () => void }) {
+  const t = useT()
+  const source = useApp((s) => s.source)
+  const [busy, setBusy] = useState(false)
+  const listed = items.slice(0, 5)
+  return (
+    <Modal
+      role="alertdialog"
+      title={items.length === 1 ? t('Delete “{name}”?', { name: items[0].name }) : t('Delete {n} attachments?', { n: items.length })}
+      onClose={onCancel}
+      footer={
+        <>
+          <button type="button" autoFocus onClick={onCancel} className={modalButton}>{t('Cancel')}</button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true)
+              void deleteAttachments(items.map((a) => a.href)).then(onDone)
+            }}
+            className={modalDangerButton}
+          >
+            {t('Delete')}
+          </button>
+        </>
+      }
+    >
+      {items.length > 1 && (
+        <ul className="text-sm">
+          {listed.map((a) => (
+            <li key={a.href} className="truncate">{a.folder ? `${a.folder}/` : ''}{a.name}</li>
+          ))}
+          {items.length > listed.length && <li className="text-neutral-500">{t('and {n} more', { n: items.length - listed.length })}</li>}
+        </ul>
+      )}
+      <BrokenLinksWarning />
+      <p className="text-sm text-neutral-600 dark:text-neutral-400">
+        {isCloud(source) ? t('They go to {trash}, where you can restore them.', { trash: t(providers[source].ownTrash) }) : t('This can’t be undone.')}
+      </p>
+    </Modal>
+  )
+}
+
+function Tile(props: { item: Attachment; showFolder: boolean; picked: boolean; onToggle: (add: boolean) => void; onInsert: () => void }) {
+  const { item, showFolder, picked, onToggle, onInsert } = props
+  const detail = [showFolder && item.folder, item.size !== undefined && formatSize(item.size)].filter(Boolean).join(' · ')
   return (
     <li>
       <button
         type="button"
         aria-pressed={picked}
         title={`${item.folder ? `${item.folder}/` : ''}${item.name}`}
-        onClick={onToggle}
+        onClick={(e) => onToggle(e.metaKey || e.ctrlKey)}
         onDoubleClick={onInsert}
-        className={`relative flex w-full flex-col overflow-hidden rounded-lg border text-left ${picked ? 'border-teal-500 ring-2 ring-teal-500/40' : 'border-neutral-200 hover:border-neutral-400 dark:border-neutral-700 dark:hover:border-neutral-500'}`}
+        className={`relative flex w-full cursor-pointer flex-col overflow-hidden rounded-lg border text-left ${picked ? 'border-teal-500 ring-2 ring-teal-500/40' : 'border-neutral-200 hover:border-neutral-400 dark:border-neutral-700 dark:hover:border-neutral-500'}`}
       >
         <span className="flex aspect-[4/3] items-center justify-center bg-neutral-100 dark:bg-neutral-800">
-          {item.isImage ? <Thumb href={item.href} /> : <FileIcon size={28} className="text-neutral-400" />}
+          {item.isImage ? <Thumb href={item.href} /> : <FileIcon size={22} className="text-neutral-400" />}
         </span>
-        <span className="px-2 py-1.5">
+        <span className="px-1.5 py-1">
           <span className="block truncate text-xs font-medium">{item.name}</span>
           <span className="block truncate text-[11px] text-neutral-500">
-            {[item.folder, item.size !== undefined && formatSize(item.size)].filter(Boolean).join(' · ') || ' '}
+            {detail || ' '}
           </span>
         </span>
         {picked && (
-          <span className="absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded-full bg-teal-600 text-white">
-            <Check size={13} />
+          <span className="absolute top-1 right-1 flex size-4 items-center justify-center rounded-full bg-teal-600 text-white">
+            <Check size={11} />
           </span>
         )}
       </button>
@@ -251,8 +409,193 @@ function Tile(props: { item: Attachment; picked: boolean; onToggle: () => void; 
   )
 }
 
+type TreeNode = { name: string; path: string; folders: TreeNode[]; items: Attachment[] }
+
+/** Attachments arranged in their folders (newest folder first, like "2026/12" before "2026/11"). */
+function buildTree(items: Attachment[]): TreeNode {
+  const root: TreeNode = { name: '', path: '', folders: [], items: [] }
+  for (const item of items) {
+    let node = root
+    for (const part of item.folder ? item.folder.split('/') : []) {
+      const path = node.path ? `${node.path}/${part}` : part
+      let child = node.folders.find((f) => f.name === part)
+      if (!child) node.folders.push((child = { name: part, path, folders: [], items: [] }))
+      node = child
+    }
+    node.items.push(item)
+  }
+  const sort = (node: TreeNode) => {
+    node.folders.sort((a, b) => b.name.localeCompare(a.name, undefined, { numeric: true }))
+    node.folders.forEach(sort)
+  }
+  sort(root)
+  return root
+}
+
+const countItems = (node: TreeNode): number => node.items.length + node.folders.reduce((n, f) => n + countItems(f), 0)
+
+function FolderTreeView(props: {
+  node: TreeNode
+  renderItems: (items: Attachment[], showFolder: boolean) => React.ReactNode
+  collapsed: string[]
+  onToggle: (path: string) => void
+  forceOpen: boolean
+}) {
+  const { node, renderItems, collapsed, onToggle, forceOpen } = props
+  return (
+    <div className="flex flex-col gap-1">
+      {node.folders.map((f) => {
+        const open = forceOpen || !collapsed.includes(f.path)
+        return (
+          <section key={f.path}>
+            <button
+              type="button"
+              aria-expanded={open}
+              onClick={() => onToggle(f.path)}
+              className="flex w-full cursor-pointer items-center gap-1.5 rounded-md px-1 py-1 text-left text-sm font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
+            >
+              <ChevronRight size={14} className={`shrink-0 text-neutral-400 transition-transform ${open ? 'rotate-90' : ''}`} />
+              <Folder size={15} className="shrink-0 text-neutral-500" />
+              <span className="min-w-0 truncate">{f.name}</span>
+              <span className="text-xs font-normal text-neutral-500">{countItems(f)}</span>
+            </button>
+            {open && (
+              <div className="mt-1 pl-5">
+                <FolderTreeView {...props} node={f} />
+              </div>
+            )}
+          </section>
+        )
+      })}
+      {node.items.length > 0 && <div className={node.folders.length ? 'mt-1' : ''}>{renderItems(node.items, false)}</div>}
+    </div>
+  )
+}
+
+const fileType = (name: string) => {
+  const dot = name.lastIndexOf('.')
+  return dot > 0 ? name.slice(dot + 1).toUpperCase() : '—'
+}
+
+type Row = { kind: 'folder'; node: TreeNode; open: boolean; depth: number } | { kind: 'file'; item: Attachment; depth: number }
+
+/** The folder tree as table rows: each folder, then (when open) its subfolders and files, indented. */
+function treeRows(node: TreeNode, collapsed: string[], forceOpen: boolean, depth = 0): Row[] {
+  const rows: Row[] = []
+  for (const f of node.folders) {
+    const open = forceOpen || !collapsed.includes(f.path)
+    rows.push({ kind: 'folder', node: f, open, depth })
+    if (open) rows.push(...treeRows(f, collapsed, forceOpen, depth + 1))
+  }
+  for (const item of node.items) rows.push({ kind: 'file', item, depth })
+  return rows
+}
+
+/** Attachments as rows (name, type, size, modified, folder), folders among them in the folder view.
+ * It fills the dialog's height and scrolls both ways, its header staying on top. */
+function AttachmentTable(props: {
+  rows: Row[]
+  showFolder: boolean
+  picked: string[]
+  onToggle: (item: Attachment, add: boolean) => void
+  onInsert: (item: Attachment) => void
+  onToggleFolder: (path: string) => void
+}) {
+  const { rows, showFolder, picked, onToggle, onInsert, onToggleFolder } = props
+  const t = useT()
+  const th = 'sticky top-0 z-10 border-b border-neutral-200 bg-white px-1.5 py-1 font-medium dark:border-neutral-800 dark:bg-neutral-900'
+  const td = 'px-1.5 py-1'
+  const indent = (depth: number) => ({ paddingLeft: `calc(${depth * 1.25}rem + 0.375rem)` })
+  const keys = (act: () => void) => (e: KeyboardEvent<HTMLTableRowElement>) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return
+    e.preventDefault()
+    act()
+  }
+  const cols = showFolder ? 6 : 5
+  return (
+    <div className="min-h-0 flex-1 overflow-auto">
+      <table className="w-full min-w-160 border-collapse text-sm whitespace-nowrap" aria-label={t('Attachments')}>
+        <thead className="text-left text-xs text-neutral-500">
+          <tr>
+            <th className={`${th} w-6`}>
+              <span className="sr-only">{t('Selected')}</span>
+            </th>
+            <th className={`${th} w-full`}>{t('Name')}</th>
+            <th className={th}>{t('Type')}</th>
+            <th className={`${th} text-right`}>{t('Size')}</th>
+            <th className={th}>{t('Modified')}</th>
+            {showFolder && <th className={th}>{t('Folder')}</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => {
+            if (row.kind === 'folder') {
+              const { node, open, depth } = row
+              return (
+                <tr
+                  key={`folder:${node.path}`}
+                  tabIndex={0}
+                  aria-expanded={open}
+                  onClick={() => onToggleFolder(node.path)}
+                  onKeyDown={keys(() => onToggleFolder(node.path))}
+                  className="cursor-pointer border-b border-neutral-100 hover:bg-neutral-50 dark:border-neutral-800/60 dark:hover:bg-neutral-800/50"
+                >
+                  <td className={td} />
+                  <td className={`${td} font-medium`} style={indent(depth)} colSpan={cols - 1}>
+                    <span className="flex items-center gap-1.5">
+                      <ChevronRight size={14} className={`shrink-0 text-neutral-400 transition-transform ${open ? 'rotate-90' : ''}`} />
+                      <Folder size={15} className="shrink-0 text-neutral-500" />
+                      <span className="truncate">{node.name}</span>
+                      <span className="text-xs font-normal text-neutral-500">{countItems(node)}</span>
+                    </span>
+                  </td>
+                </tr>
+              )
+            }
+            const { item, depth } = row
+            const on = picked.includes(item.href)
+            return (
+              <tr
+                key={item.href}
+                tabIndex={0}
+                aria-selected={on}
+                title={`${item.folder ? `${item.folder}/` : ''}${item.name}`}
+                onClick={(e) => onToggle(item, e.metaKey || e.ctrlKey)}
+                onDoubleClick={() => onInsert(item)}
+                onKeyDown={keys(() => onToggle(item, false))}
+                className={`cursor-pointer border-b border-neutral-100 dark:border-neutral-800/60 ${on ? 'bg-teal-50 dark:bg-teal-950/40' : 'hover:bg-neutral-50 dark:hover:bg-neutral-800/50'}`}
+              >
+                <td className={td}>
+                  <span
+                    className={`flex size-4 items-center justify-center rounded-full border ${on ? 'border-teal-600 bg-teal-600 text-white' : 'border-neutral-300 text-transparent dark:border-neutral-600'}`}
+                  >
+                    <Check size={11} />
+                  </span>
+                </td>
+                {/* Under a folder, lined up past its chevron. */}
+                <td className={td} style={depth ? indent(depth) : undefined}>
+                  <span className="flex items-center gap-1.5">
+                    <span className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded bg-neutral-100 dark:bg-neutral-800">
+                      {item.isImage ? <Thumb href={item.href} size={14} /> : <FileIcon size={14} className="text-neutral-400" />}
+                    </span>
+                    <span className="truncate">{item.name}</span>
+                  </span>
+                </td>
+                <td className={`${td} text-xs text-neutral-500`}>{fileType(item.name)}</td>
+                <td className={`${td} text-right text-xs text-neutral-500 tabular-nums`}>{item.size !== undefined ? formatSize(item.size) : '—'}</td>
+                <td className={`${td} text-xs text-neutral-500`}>{formatTime(item.modifiedTime)}</td>
+                {showFolder && <td className={`${td} text-xs text-neutral-500`}>{item.folder || '—'}</td>}
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 /** An image preview, loaded only once its tile scrolls into view. */
-function Thumb({ href }: { href: string }) {
+function Thumb({ href, size = 22 }: { href: string; size?: number }) {
   const ref = useRef<HTMLSpanElement>(null)
   const [url, setUrl] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
@@ -281,7 +624,7 @@ function Thumb({ href }: { href: string }) {
       {url ? (
         <img src={url} alt="" className="size-full object-cover" />
       ) : (
-        <FileIcon size={28} className={failed ? 'text-red-400' : 'text-neutral-300 dark:text-neutral-600'} />
+        <FileIcon size={size} className={failed ? 'text-red-400' : 'text-neutral-300 dark:text-neutral-600'} />
       )}
     </span>
   )
