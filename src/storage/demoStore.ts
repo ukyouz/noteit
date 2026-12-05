@@ -223,6 +223,20 @@ export function createDemoStore(): NoteStore {
       }
       return files
     },
+    async renameAttachment(rootId, path, name) {
+      await delay()
+      const from = [rootId, ...path].join('/')
+      const to = [rootId, ...path.slice(0, -1), name].join('/')
+      const entry = attachments.get(from)
+      if (!entry) throw new Error(`Attachment not found: ${path.join('/')}`)
+      if (from !== to && attachments.has(to)) throw new Error(`Something called “${name}” is already there.`)
+      attachments.delete(from)
+      attachments.set(to, entry)
+    },
+    async deleteAttachment(rootId, path) {
+      await delay()
+      attachments.delete([rootId, ...path].join('/'))
+    },
     async createNote(folderId, name, markdown) {
       await delay()
       const e: Entry = {

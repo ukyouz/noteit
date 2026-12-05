@@ -356,6 +356,14 @@ export async function openLocalStore(root: Dir): Promise<{ store: NoteStore; roo
       }
     },
 
+    async renameAttachment(_rootId, path, name) {
+      await move(path, [...path.slice(0, -1), name])
+    },
+
+    async deleteAttachment(_rootId, path) {
+      await (await dirAt(path.slice(0, -1))).removeEntry(path[path.length - 1])
+    },
+
     async listAttachments(_rootId, dirName) {
       const files: AttachmentFile[] = []
       const walk = async (dir: Dir, path: string[]) => {

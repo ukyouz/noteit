@@ -171,6 +171,16 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
     return id
   }
 
+  /** The Drive id of the file at `path` under the root. */
+  async function attachmentId(rootId: string, path: string[]): Promise<string> {
+    const cached = fileIds.get([rootId, ...path].join('/'))
+    if (cached) return cached
+    const parent = await resolveFolder(rootId, path.slice(0, -1), false)
+    const id = parent && (await findChild(parent, path[path.length - 1], false))
+    if (!id) throw new Error(`Attachment not found: ${path.join('/')}`)
+    return id
+  }
+
   function readNoteParts(file: DriveItem) {
     const markdown = request(`${API}/files/${file.id}?alt=media`).then((r) => r.text())
     const meta = getMeta(file.id).then((m) => ({
@@ -350,6 +360,30 @@ export function createDriveStore(getToken: () => Promise<string>): NoteStore {
       if (!id) return this.writeAttachment(rootId, path, file)
       await overwrite(id)
       rememberFileId(key, id)
+    },
+
+    async renameAttachment(rootId, path, name) {
+      const id = await attachmentId(rootId, path)
+      const parent = await resolveFolder(rootId, path.slice(0, -1), false)
+      if (name.toLowerCase() !== path[path.length - 1].toLowerCase() && parent && (await findChild(parent, name, false)))
+        throw new Error(`Something called “${name}” is already there.`)
+      await request(`${API}/files/${id}?fields=id`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json; charset=UTF-8' },
+        body: JSON.stringify({ name }),
+      })
+      rememberFileId([rootId, ...path].join('/'), undefined)
+    },
+
+    async deleteAttachment(rootId, path) {
+      // To Drive's own trash, where it can still be restored.
+      const id = await attachmentId(rootId, path)
+      await request(`${API}/files/${id}?fields=id`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json; charset=UTF-8' },
+        body: JSON.stringify({ trashed: true }),
+      })
+      rememberFileId([rootId, ...path].join('/'), undefined)
     },
 
     async readAttachment(rootId, path) {

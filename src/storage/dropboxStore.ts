@@ -237,6 +237,16 @@ export function createDropboxStore(getToken: () => Promise<string>): NoteStore {
       }
     },
 
+    async renameAttachment(rootId, path, name) {
+      const dir = `${await pathOf(rootId)}/${path.slice(0, -1).join('/')}`
+      await move(`${dir}/${path[path.length - 1]}`, `${dir}/${name}`, false)
+    },
+
+    async deleteAttachment(rootId, path) {
+      // Dropbox keeps deleted files for a while, restorable from its website.
+      await call('files/delete_v2', { path: `${await pathOf(rootId)}/${path.join('/')}` })
+    },
+
     async listAttachments(rootId, dir) {
       const base = await pathOf(rootId)
       let entries: Metadata[]
