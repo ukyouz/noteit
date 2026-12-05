@@ -6,7 +6,7 @@ import { pathOf, readNoteCached, useApp } from '../state'
 import { tagNotes, tagOfItem } from '../notes/tagTree'
 import { pendingFor, useJournal } from '../notes/tagIndex'
 import type { DriveItem } from '../backends/types'
-import { displayName } from './editor/noteMatch'
+import { displayName } from '../editor/noteMatch'
 import { useT } from '../i18n'
 
 /**

@@ -21,10 +21,10 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useApp } from '../../state'
 import { useT } from '../../i18n'
-import { insertImageFromUrl, openAttachmentBrowser } from './imageExtension'
+import { insertImageFromUrl, openAttachmentBrowser } from '../../editor/imageExtension'
 import { insertImageUpload } from './imageUpload'
-import { canRun, columnAlign, inlineTools, insertTable, listTools, setColumnAlign, toggleList, type Align, type Tool } from './editorTools'
-import { FoldTriangle } from './foldIcon'
+import { canRun, columnAlign, inlineTools, insertTable, listTools, setColumnAlign, toggleList, type Align, type Tool } from '../../editor/editorTools'
+import { FoldTriangle } from '../../editor/foldIcon'
 
 const SUB_SUP = ['Subscript', 'Superscript']
 

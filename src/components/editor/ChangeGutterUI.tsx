@@ -1,6 +1,6 @@
 import type { Editor } from '@tiptap/core'
 import { useEffect, useState, type RefObject } from 'react'
-import { changeTrackerKey, type ChangeKind } from './changeGutter'
+import { changeTrackerKey, type ChangeKind } from '../../editor/changeGutter'
 
 type Bar = { kind: ChangeKind; top: number; height: number }
 

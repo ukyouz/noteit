@@ -2,7 +2,7 @@ import type { Editor } from '@tiptap/core'
 import { CellSelection } from '@tiptap/pm/tables'
 import { useEditorState } from '@tiptap/react'
 import { BubbleMenu } from '@tiptap/react/menus'
-import { canRun } from './editorTools'
+import { canRun } from '../../editor/editorTools'
 import { useT } from '../../i18n'
 import {
   BetweenHorizontalEnd,

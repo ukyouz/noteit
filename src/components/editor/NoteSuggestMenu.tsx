@@ -1,7 +1,7 @@
 import { FileSymlink } from 'lucide-react'
 import { useMemo } from 'react'
 import { useApp } from '../../state'
-import { noteSuggestions, useNoteSuggest } from './noteSuggest'
+import { noteSuggestions, useNoteSuggest } from '../../editor/noteSuggest'
 import { NoteLabel } from '../SearchBox'
 import { useT } from '../../i18n'
 import { CaretListbox } from './CaretListbox'
