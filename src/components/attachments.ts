@@ -11,19 +11,44 @@ import { attachmentUrl, openAttachment, uploadAttachment } from '../attachments'
  * files aren't public), while the document keeps the path for the markdown.
  */
 export const AttachmentImage = Image.extend({
+  // Not draggable by itself: a press on an image (or a broken one's box) then
+  // starts a text selection instead of a drag. Blocks move by their handle.
+  draggable: false,
   addNodeView() {
     return ({ node: initial }) => {
+      // The image, and in its place when it can't load, its alt text and source
+      // as real text (a broken <img> only paints them, so they can't be selected).
+      const dom = document.createElement('span')
+      dom.className = 'image-node'
       const img = document.createElement('img')
+      img.draggable = false
+      const missing = document.createElement('span')
+      missing.className = 'image-missing'
+      missing.hidden = true
+      dom.append(img, missing)
       let src: string | null = null
+      let alt = ''
+      const fail = (message: string) => {
+        img.hidden = true
+        missing.hidden = false
+        missing.textContent = message
+      }
+      // A plain web address that doesn't load (an attachment is handled below).
+      img.addEventListener('error', () => {
+        if (src && !parseAttachmentHref(src)) fail(alt ? `${alt} (${src})` : src)
+      })
       const show = (node: typeof initial) => {
-        img.alt = node.attrs.alt ?? ''
+        alt = node.attrs.alt ?? ''
+        img.alt = alt
         if (node.attrs.title) img.title = node.attrs.title
         else img.removeAttribute('title')
         if (node.attrs.src === src) return
         src = node.attrs.src
-        img.classList.remove('attachment-missing')
+        img.hidden = false
+        missing.hidden = true
         if (!src || !parseAttachmentHref(src)) {
           if (src) img.src = src
+          else fail(alt || t('Image'))
           return
         }
         const wanted = src
@@ -31,15 +56,13 @@ export const AttachmentImage = Image.extend({
         attachmentUrl(wanted).then(
           (url) => src === wanted && (img.src = url),
           () => {
-            if (src !== wanted) return
-            img.classList.add('attachment-missing')
-            img.alt = `Couldn't load ${wanted}`
+            if (src === wanted) fail(`Couldn't load ${wanted}`)
           },
         )
       }
       show(initial)
       return {
-        dom: img,
+        dom,
         update: (node) => {
           if (node.type !== initial.type) return false
           show(node)

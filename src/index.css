@@ -127,14 +127,19 @@ body {
    trailing separator + <br> onto an extra empty line below the image. vertical-align: bottom
    removes the descender gap an inline image would otherwise leave under itself. */
 .ProseMirror p img {
+  -webkit-user-drag: none;
   display: inline-block;
   vertical-align: bottom;
   margin-top: 0;
   margin-bottom: 0;
 }
 
-/* An attachment image that couldn't be loaded: show its alt text in a box. */
-.ProseMirror img.attachment-missing {
+/* An image that couldn't be loaded: its alt text and source in a box, as text
+   that can be selected and copied. */
+.ProseMirror .image-missing {
+  user-select: text;
+  cursor: text;
+  word-break: break-all;
   display: inline-block;
   min-width: 8rem;
   padding: 0.5rem 0.75rem;
@@ -143,7 +148,7 @@ body {
   font-size: 0.8125rem;
   color: var(--color-neutral-500);
 }
-.ProseMirror img.ProseMirror-selectednode {
+.ProseMirror .image-node.ProseMirror-selectednode > :not([hidden]) {
   outline: 2px solid var(--color-teal-500);
 }
 

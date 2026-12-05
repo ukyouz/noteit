@@ -223,6 +223,7 @@ const ja: Record<string, string> = {
   "Close search": "検索を閉じる",
   "Fixed top": "上部に固定",
   "At the top, scrolling away with the note.": "上部に表示し、ノートと一緒にスクロールして隠れます。",
+  "Image": "画像",
   "Keep deleted notes": "削除したノートの保管期間",
   "{n} days": "{n} 日",
   "Always": "無期限",

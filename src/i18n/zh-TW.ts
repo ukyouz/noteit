@@ -223,6 +223,7 @@ const zhTW: Record<string, string> = {
   "Close search": "關閉搜尋",
   "Fixed top": "置頂",
   "At the top, scrolling away with the note.": "位於頂部，隨筆記一起捲動隱藏。",
+  "Image": "圖片",
   "Keep deleted notes": "保留已刪除的筆記",
   "{n} days": "{n} 天",
   "Always": "永久",
