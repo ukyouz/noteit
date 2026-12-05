@@ -1,12 +1,13 @@
 import type { Editor } from '@tiptap/core'
 import { Check, ChevronRight, ExternalLink, File as FileIcon, Images, Link, FileUp, Folder, FolderTree, LayoutGrid, Search, Table2, TextCursorInput, Trash2, TriangleAlert } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { attachmentUrl, deleteAttachments, listAttachments, openAttachment, renameAttachment, uploadAttachment, type Attachment } from '../notes/attachments'
 import { insertAttachments, insertImageUrl, pickFiles, useAttachmentBrowser as useBrowser } from '../editorExtensions/imageExtension'
 import { SegmentedGroup } from './SegmentedGroup'
 import { useT } from '../i18n'
 import { useSettings } from '../settings'
 import { formatTime } from '../utils/formatTime'
+import { SelectMark, SelectableTable, rowKeys, selectableRow, td, th } from './SelectableTable'
 import { Modal, modalButton, modalDangerButton, modalDangerIconButton, modalIconButton, modalPrimaryButton } from './Modal'
 import { isCloud, providers } from '../backends/cloud'
 import { useApp } from '../state'
@@ -292,7 +293,7 @@ function BrowserDialog({ editor }: { editor: Editor | null }) {
               onClick={() => (byUrl ? insertUrl() : insert(picked))}
               className={modalPrimaryButton}
             >
-              Insert{!byUrl && picked.length > 1 ? ` ${picked.length}` : ''}
+              {t('Insert')}{!byUrl && picked.length > 1 ? ` ${picked.length}` : ''}
             </button>
           </>
           )}
@@ -558,31 +559,21 @@ function AttachmentTable(props: {
 }) {
   const { rows, showFolder, picked, onToggle, onInsert, onToggleFolder } = props
   const t = useT()
-  const th = 'sticky top-0 z-10 border-b border-neutral-200 bg-white px-1.5 py-1 font-medium dark:border-neutral-800 dark:bg-neutral-900'
-  const td = 'px-1.5 py-1'
   const indent = (depth: number) => ({ paddingLeft: `calc(${depth * 1.25}rem + 0.375rem)` })
-  const keys = (act: () => void) => (e: KeyboardEvent<HTMLTableRowElement>) => {
-    if (e.key !== 'Enter' && e.key !== ' ') return
-    e.preventDefault()
-    act()
-  }
   const cols = showFolder ? 6 : 5
   return (
-    <div className="min-h-0 flex-1 overflow-auto">
-      <table className="w-full min-w-160 border-collapse text-sm whitespace-nowrap" aria-label={t('Attachments')}>
-        <thead className="text-left text-xs text-neutral-500">
-          <tr>
-            <th className={`${th} w-6`}>
-              <span className="sr-only">{t('Selected')}</span>
-            </th>
-            <th className={`${th} w-full`}>{t('Name')}</th>
-            <th className={th}>{t('Type')}</th>
-            <th className={`${th} text-right`}>{t('Size')}</th>
-            <th className={th}>{t('Modified')}</th>
-            {showFolder && <th className={th}>{t('Folder')}</th>}
-          </tr>
-        </thead>
-        <tbody>
+    <SelectableTable
+      label={t('Attachments')}
+      headers={
+        <>
+          <th className={`${th} w-full`}>{t('Name')}</th>
+          <th className={th}>{t('Type')}</th>
+          <th className={`${th} text-right`}>{t('Size')}</th>
+          <th className={th}>{t('Modified')}</th>
+          {showFolder && <th className={th}>{t('Folder')}</th>}
+        </>
+      }
+    >
           {rows.map((row) => {
             if (row.kind === 'folder') {
               const { node, open, depth } = row
@@ -592,7 +583,7 @@ function AttachmentTable(props: {
                   tabIndex={0}
                   aria-expanded={open}
                   onClick={() => onToggleFolder(node.path)}
-                  onKeyDown={keys(() => onToggleFolder(node.path))}
+                  onKeyDown={rowKeys(() => onToggleFolder(node.path))}
                   className="cursor-pointer border-b border-neutral-100 hover:bg-neutral-50 dark:border-neutral-800/60 dark:hover:bg-neutral-800/50"
                 >
                   <td className={td} />
@@ -617,15 +608,11 @@ function AttachmentTable(props: {
                 title={`${item.folder ? `${item.folder}/` : ''}${item.name}`}
                 onClick={(e) => onToggle(item, e.metaKey || e.ctrlKey)}
                 onDoubleClick={() => onInsert(item)}
-                onKeyDown={keys(() => onToggle(item, false))}
-                className={`cursor-pointer border-b border-neutral-100 dark:border-neutral-800/60 ${on ? 'bg-teal-50 dark:bg-teal-950/40' : 'hover:bg-neutral-50 dark:hover:bg-neutral-800/50'}`}
+                onKeyDown={rowKeys(() => onToggle(item, false))}
+                className={selectableRow(on)}
               >
                 <td className={td}>
-                  <span
-                    className={`flex size-4 items-center justify-center rounded-full border ${on ? 'border-teal-600 bg-teal-600 text-white' : 'border-neutral-300 text-transparent dark:border-neutral-600'}`}
-                  >
-                    <Check size={11} />
-                  </span>
+                  <SelectMark on={on} />
                 </td>
                 {/* Under a folder, lined up past its chevron. */}
                 <td className={td} style={depth ? indent(depth) : undefined}>
@@ -643,9 +630,7 @@ function AttachmentTable(props: {
               </tr>
             )
           })}
-        </tbody>
-      </table>
-    </div>
+    </SelectableTable>
   )
 }
 
