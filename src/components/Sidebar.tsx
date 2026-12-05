@@ -23,7 +23,7 @@ import { create } from 'zustand'
 import { usePins, type PinnedItem } from '../pins'
 import { TrashButton } from './Trash'
 import { browseAttachments } from './attachments'
-import { TAGS_DIR, TEMP_PREFIX, useApp } from '../state'
+import { loadFolderOnce, TAGS_DIR, TEMP_PREFIX, useApp } from '../state'
 import type { DriveItem } from '../storage/types'
 import { t, useT } from '../i18n'
 
@@ -275,6 +275,9 @@ function menuEntries(id: string | null): MenuEntry[] {
       'separator',
     )
   }
+  if (!id.startsWith(TEMP_PREFIX) && findItem(id)) {
+    entries.push({ label: t('Move to…'), icon: FolderInput, run: () => useMoveDialog.setState({ id }) })
+  }
   if (!id.startsWith(TEMP_PREFIX)) {
     entries.push(
       pin
@@ -285,6 +288,152 @@ function menuEntries(id: string | null): MenuEntry[] {
   }
   entries.push({ label: t('Delete'), icon: Trash2, danger: true, run: () => void deleteById(id) })
   return entries
+}
+
+/** The item being moved with the Move to… dialog. */
+const useMoveDialog = create<{ id: string | null }>(() => ({ id: null }))
+
+/** Picks a folder to move an item to: the workspace's folders as a tree, opened on the item's own. */
+function MoveDialog() {
+  const id = useMoveDialog((s) => s.id)
+  const close = () => useMoveDialog.setState({ id: null })
+  const item = findItem(id)
+  useEffect(() => {
+    if (!id) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [id])
+  if (!id || !item) return null
+  return <MoveDialogBody key={id} id={id} name={item.name} onClose={close} />
+}
+
+function MoveDialogBody({ id, name, onClose }: { id: string; name: string; onClose: () => void }) {
+  const t = useT()
+  const root = useApp((s) => s.folder)
+  const parentOf = useApp((s) => s.parentOf)
+  const from = parentOf[id]
+  // The folders opened in the picker: at first, those down to the item's own.
+  const [open, setOpen] = useState<Record<string, boolean>>(() => {
+    const chain: Record<string, boolean> = {}
+    for (let cur: string | undefined = from; cur; cur = parentOf[cur]) chain[cur] = true
+    return chain
+  })
+  const [target, setTarget] = useState<string | null>(null)
+  if (!root) return null
+  const move = () => {
+    if (!target) return
+    useApp.getState().moveItem(id, target)
+    onClose()
+  }
+  const toggle = (folderId: string) => {
+    if (!open[folderId]) void loadFolderOnce(folderId)
+    setOpen((o) => ({ ...o, [folderId]: !o[folderId] }))
+  }
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 max-[400px]:p-1.5"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="move-title"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div className="flex max-h-[80vh] w-full max-w-sm flex-col rounded-xl bg-white shadow-xl dark:bg-neutral-900">
+        <h2 id="move-title" className="truncate border-b border-neutral-200 px-4 py-3 text-base font-semibold max-[400px]:px-2.5 dark:border-neutral-800">
+          {t('Move “{name}” to', { name })}
+        </h2>
+        <ul role="tree" aria-label={t('Folders')} className="min-h-32 flex-1 overflow-y-auto p-2 text-sm">
+          <MoveFolderRow
+            folder={root}
+            isRoot
+            depth={0}
+            {...{ id, from, open, toggle, target, setTarget }}
+          />
+        </ul>
+        <div className="flex justify-end gap-2 border-t border-neutral-200 px-4 py-3 max-[400px]:px-2.5 dark:border-neutral-800">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800"
+          >
+            {t('Cancel')}
+          </button>
+          <button
+            type="button"
+            disabled={!target}
+            onClick={move}
+            className="rounded-md bg-teal-600 px-3 py-1.5 text-sm text-white hover:bg-teal-700 disabled:opacity-40 dark:bg-teal-600 dark:hover:bg-teal-500"
+          >
+            {t('Move')}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+/** A folder in the Move to… picker, with its subfolders when opened. */
+function MoveFolderRow({ folder, isRoot = false, depth, id, from, open, toggle, target, setTarget }: {
+  folder: { id: string; name: string }
+  isRoot?: boolean
+  depth: number
+  id: string
+  from: string | undefined
+  open: Record<string, boolean>
+  toggle: (folderId: string) => void
+  target: string | null
+  setTarget: (folderId: string) => void
+}) {
+  const t = useT()
+  const children = useApp((s) => s.children[folder.id])
+  const canMove = useApp((s) => s.canMove)
+  // The folder being moved, and anything in it, can't be picked or opened.
+  if (folder.id === id) return null
+  const expanded = !!open[folder.id]
+  const subfolders = children?.filter((i) => i.isFolder && !i.id.startsWith(TEMP_PREFIX) && !(isRoot && i.name.toLowerCase() === TAGS_DIR))
+  const here = folder.id === from
+  const allowed = !here && canMove(id, folder.id)
+  const picked = target === folder.id
+  return (
+    <li role="treeitem" aria-expanded={expanded} aria-selected={picked}>
+      <div
+        style={{ paddingLeft: `${depth * 1}rem` }}
+        className={`flex items-center gap-1 rounded-md ${picked ? 'bg-teal-50 text-teal-900 dark:bg-teal-950 dark:text-teal-100' : ''}`}
+      >
+        <button
+          type="button"
+          onClick={() => toggle(folder.id)}
+          aria-label={expanded ? t('Collapse') : t('Expand')}
+          className={`flex size-6 shrink-0 items-center justify-center rounded text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 ${children && !subfolders?.length ? 'invisible' : ''}`}
+        >
+          <ChevronRight size={14} className={`transition-transform ${expanded ? 'rotate-90' : ''}`} />
+        </button>
+        <button
+          type="button"
+          disabled={!allowed}
+          onClick={() => setTarget(folder.id)}
+          onDoubleClick={() => allowed && toggle(folder.id)}
+          title={here ? t('Already in this folder') : undefined}
+          className="flex min-w-0 flex-1 items-center gap-1.5 rounded px-1 py-1 text-left enabled:hover:bg-neutral-100 disabled:opacity-50 dark:enabled:hover:bg-neutral-800"
+        >
+          {isRoot ? <HardDrive size={14} className="shrink-0" /> : expanded ? <FolderOpen size={14} className="shrink-0" /> : <Folder size={14} className="shrink-0" />}
+          <span className="truncate">{folder.name}</span>
+        </button>
+      </div>
+      {expanded && (
+        children ? (
+          <ul role="group">
+            {subfolders!.map((f) => (
+              <MoveFolderRow key={f.id} folder={f} depth={depth + 1} {...{ id, from, open, toggle, target, setTarget }} />
+            ))}
+          </ul>
+        ) : (
+          <p style={{ paddingLeft: `${(depth + 1) * 1 + 1.75}rem` }} className="py-1 text-xs text-neutral-500">{t('Loading…')}</p>
+        )
+      )}
+    </li>
+  )
 }
 
 /** The explorer's context menu, at the pointer and kept on screen. */
@@ -978,6 +1127,7 @@ export function Sidebar() {
       <TrashButton />
       <ContextMenu />
       <ActionSheet />
+      <MoveDialog />
     </nav>
   )
 }
