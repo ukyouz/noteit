@@ -9,6 +9,12 @@
   --radius-popup: 5px;
 }
 
+/* Japanese system fonts (Hiragino) have no medium weight, so `font-medium`
+   draws as regular; use their next weight up. Chinese (PingFang) has one. */
+:lang(ja) {
+  --font-weight-medium: 600;
+}
+
 /* The dark theme's greys lean blue and stop short of black: every neutral-*
    colour is swapped for a slate-tinted one while dark mode is on. */
 .dark {
