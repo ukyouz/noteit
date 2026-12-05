@@ -1,4 +1,4 @@
-import { FileCode, History as HistoryIcon, Pencil, TextCursorInput, type LucideIcon } from 'lucide-react'
+import { Columns2, FileCode, History as HistoryIcon, TextCursorInput, type LucideIcon } from 'lucide-react'
 import { create } from 'zustand'
 import { useHistory } from '../notes/history'
 import { useSettings } from '../settings'
@@ -13,6 +13,22 @@ import { useT } from '../i18n'
 export const useNoteMenu = create<{ open: boolean }>(() => ({ open: false }))
 export const closeNoteMenu = () => useNoteMenu.setState({ open: false })
 
+/** Side by side: whether the preview (not the markdown text) was focused last, so the toolbar applies. */
+export const useSplitFocus = create<{ preview: boolean }>(() => ({ preview: false }))
+
+/**
+ * Side by side shows the markdown text beside the formatted note, over either
+ * mode: turned off, the editor is back in the mode Plaintext selects.
+ */
+export function toggleSideBySide() {
+  const settings = useSettings.getState()
+  settings.setSideBySide(!settings.sideBySide)
+}
+export function togglePlaintext() {
+  const app = useApp.getState()
+  app.setRawMode(!app.rawMode)
+}
+
 /** Counts Rename picks in the note menu; the note's title opens its rename popup on each. */
 export const useRenameRequest = create<{ n: number }>(() => ({ n: 0 }))
 
@@ -20,18 +36,17 @@ export const useRenameRequest = create<{ n: number }>(() => ({ n: 0 }))
 export function NoteMenuItems({ noteId }: { noteId: string }) {
   const t = useT()
   const editing = useApp((s) => s.editing)
-  const noteLoading = useApp((s) => s.noteLoading)
-  const noteReadOnly = useApp((s) => s.noteReadOnly)
   const rawMode = useApp((s) => s.rawMode)
   const historySupported = useApp((s) => !!s.store.listRevisions)
   const headerRawSwitch = useSettings((s) => s.editorStyle === 'blocks')
+  const sideBySide = useSettings((s) => s.sideBySide)
 
   const items: { label: string; icon: LucideIcon; run: () => void; disabled?: boolean; pressed?: boolean; separated?: boolean }[] = []
   if (!editing) {
-    items.push({ label: t('Edit'), icon: Pencil, run: () => useApp.getState().setEditing(true), disabled: noteLoading || noteReadOnly })
     if (historySupported) items.push({ label: t('History'), icon: HistoryIcon, run: () => void useHistory.getState().open(noteId) })
   } else if (headerRawSwitch) {
-    items.push({ label: t('Plaintext mode'), icon: FileCode, run: () => useApp.getState().setRawMode(!rawMode), pressed: rawMode })
+    items.push({ label: t('Side by side'), icon: Columns2, run: toggleSideBySide, pressed: sideBySide })
+    items.push({ label: t('Plaintext mode'), icon: FileCode, run: togglePlaintext, pressed: rawMode })
   }
   items.push({ label: t('Rename note'), icon: TextCursorInput, separated: items.length > 0, run: () => useRenameRequest.setState((s) => ({ n: s.n + 1 })) })
 

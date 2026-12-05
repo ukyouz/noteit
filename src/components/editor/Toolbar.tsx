@@ -17,6 +17,7 @@ import {
   TextAlignStart,
   Undo2,
   type LucideIcon,
+  ListCollapse,
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useApp } from '../../state'
@@ -24,7 +25,6 @@ import { useT } from '../../i18n'
 import { insertImageFromUrl, openAttachmentBrowser } from '../../editorExtensions/imageExtension'
 import { insertImageUpload } from './imageUpload'
 import { canRun, columnAlign, inlineTools, insertTable, listTools, setColumnAlign, toggleList, type Align, type Tool } from '../../editorExtensions/editorTools'
-import { FoldTriangle } from '../../editorExtensions/foldIcon'
 
 const SUB_SUP = ['Subscript', 'Superscript']
 
@@ -40,7 +40,7 @@ const tools: Tool[][] = [
   [
     { label: 'Quote', icon: Quote, isActive: (e) => e.isActive('blockquote'), run: (e) => e.chain().focus().toggleBlockquote().run() },
     { label: 'Code block', icon: SquareCode, isActive: (e) => e.isActive('codeBlock'), run: (e) => e.chain().focus().toggleCodeBlock().run() },
-    { label: 'Collapsible section', icon: FoldTriangle, isActive: (e) => e.isActive('details'), run: (e) => (e.isActive('details') ? e.chain().focus().unsetDetails().run() : e.chain().focus().setDetails().run()) },
+    { label: 'Collapsible section', icon: ListCollapse, isActive: (e) => e.isActive('details'), run: (e) => (e.isActive('details') ? e.chain().focus().unsetDetails().run() : e.chain().focus().setDetails().run()) },
     { label: 'Table', icon: Table, isActive: (e) => e.isActive('table'), run: insertTable },
   ],
   [

@@ -1,4 +1,5 @@
 import {
+  TextCursorInput,
   ArrowDownNarrowWide,
   ArrowDownWideNarrow,
   ChevronRight,
@@ -283,6 +284,7 @@ function menuEntries(id: string | null): MenuEntry[] {
     )
   }
   if (!id.startsWith(TEMP_PREFIX) && findItem(id)) {
+    entries.push({ label: t('Rename'), icon: TextCursorInput, run: () => useRenameDialog.setState({ id }) })
     entries.push({ label: t('Move to…'), icon: FolderInput, run: () => useMoveDialog.setState({ id }) })
   }
   if (!id.startsWith(TEMP_PREFIX)) {
@@ -295,6 +297,49 @@ function menuEntries(id: string | null): MenuEntry[] {
   }
   entries.push({ label: t('Delete'), icon: Trash2, danger: true, run: () => void deleteById(id) })
   return entries
+}
+
+/** The item being renamed with the Rename dialog. */
+const useRenameDialog = create<{ id: string | null }>(() => ({ id: null }))
+
+function RenameDialog() {
+  const id = useRenameDialog((s) => s.id)
+  const item = findItem(id)
+  if (!id || !item) return null
+  return <RenameDialogBody key={id} id={id} item={item} onClose={() => useRenameDialog.setState({ id: null })} />
+}
+
+function RenameDialogBody({ id, item, onClose }: { id: string; item: DriveItem; onClose: () => void }) {
+  const t = useT()
+  const shown = item.isFolder ? item.name : item.name.replace(/\.(md|markdown)$/i, '')
+  const [name, setName] = useState(shown)
+  const trimmed = name.trim()
+  const submit = () => {
+    if (!trimmed) return
+    if (trimmed === shown || useApp.getState().renameNote(trimmed, id)) onClose()
+  }
+  return (
+    <Modal
+      title={t(item.isFolder ? 'Rename folder' : 'Rename note')}
+      onClose={onClose}
+      onSubmit={submit}
+      footer={
+        <>
+          <button type="button" onClick={onClose} className={modalButton}>{t('Cancel')}</button>
+          <button type="submit" disabled={!trimmed} className={modalPrimaryButton}>{t('Rename')}</button>
+        </>
+      }
+    >
+      <input
+        autoFocus
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        onFocus={(e) => e.currentTarget.select()}
+        aria-label={t('New name')}
+        className="w-full rounded-md border border-neutral-300 bg-transparent px-2.5 py-1.5 text-sm outline-none focus:border-teal-500 dark:border-neutral-700"
+      />
+    </Modal>
+  )
 }
 
 /** The item being moved with the Move to… dialog. */
@@ -1161,6 +1206,7 @@ export function Sidebar() {
       <ContextMenu />
       <ActionSheet />
       <MoveDialog />
+      <RenameDialog />
       <NamePrompt />
     </nav>
   )

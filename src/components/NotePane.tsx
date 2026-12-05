@@ -1,7 +1,7 @@
-import { FileCode, FileText, Loader2, ListTree, Info, MoreHorizontal, Pencil, Save, TextCursorInput, X } from 'lucide-react'
+import { Columns2, FileCode, FileText, Loader2, ListTree, Info, MoreHorizontal, Pencil, Save, TextCursorInput, X } from 'lucide-react'
 import { atBarEnd, atBarStart, barPadding, iconButton, iconOnlyBelowLarge, iconOnlyOnMobile } from './barStyles'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { useNoteMenu, useRenameRequest } from './noteMenu'
+import { togglePlaintext, toggleSideBySide, useNoteMenu, useRenameRequest } from './noteMenu'
 import { useShallow } from 'zustand/react/shallow'
 import { isModKey, modLabel } from '../utils/shortcuts'
 import { useSettings } from '../settings'
@@ -29,9 +29,10 @@ export function NotePane() {
   const setEditing = useApp((s) => s.setEditing)
   const cancelEditing = useApp((s) => s.cancelEditing)
   const rawMode = useApp((s) => s.rawMode)
-  const setRawMode = useApp((s) => s.setRawMode)
   // The toolbar has its own Markdown switch; block style has no toolbar, so it goes here.
   const headerRawSwitch = useSettings((s) => s.editorStyle === 'blocks')
+  const split = useSettings((s) => s.sideBySide)
+  const plain = rawMode
   const path = useApp(useShallow((s) => (s.note ? pathOf(s.note.id, s) : [])))
   const hasNote = !!note
   const historyOpen = useHistory((s) => !!note && s.noteId === note.id)
@@ -101,15 +102,27 @@ export function NotePane() {
             Cancel switches back without saving. */}
         {tiny && <NoteMenu />}
         {editing && headerRawSwitch && !tiny && (
+          <button
+            type="button"
+            onClick={toggleSideBySide}
+            aria-pressed={split}
+            title={t('Show the preview beside the markdown text')}
+            className={`flex shrink-0 items-center gap-1.5 rounded-md border border-transparent px-2 h-8 text-sm ${iconOnlyOnMobile.button} ${split ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'}`}
+          >
+            <Columns2 size={16} />
+            <span className={iconOnlyOnMobile.label}>{t('Side by side')}</span>
+          </button>
+        )}
+        {editing && headerRawSwitch && !tiny && (
           // 32px tall, like every button of the bar.
           // 8px padding, like the icon buttons, so its text sits as far from Cancel as the
           // page info icon from Save. On mobile (below md, where the sidebar becomes a drawer), only its icon.
           <button
             type="button"
-            onClick={() => setRawMode(!rawMode)}
-            aria-pressed={rawMode}
-            title={rawMode ? t('Back to the formatted editor') : t('Edit the markdown text')}
-            className={`flex shrink-0 items-center gap-1.5 rounded-md border border-transparent px-2 h-8 text-sm ${iconOnlyOnMobile.button} ${rawMode ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'}`}
+            onClick={togglePlaintext}
+            aria-pressed={plain}
+            title={plain ? t('Back to the formatted editor') : t('Edit the markdown text')}
+            className={`flex shrink-0 items-center gap-1.5 rounded-md border border-transparent px-2 h-8 text-sm ${iconOnlyOnMobile.button} ${plain ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'}`}
           >
             <FileCode size={16} />
             <span className={iconOnlyOnMobile.label}>{t('Plaintext mode')}</span>
@@ -118,10 +131,10 @@ export function NotePane() {
         {/* History and Edit (Save then Cancel while editing, when History hides) sit close
             together, apart from the page info toggle; below lg (1024px) Cancel and Save
             show only their icons, in buttons the size of the panel toggles (32px). */}
-        {(editing || !tiny) && <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
         {/* Bordered like Cancel: a button of the Edit group, not a panel toggle. */}
         {!tiny && <HistoryToggle noteId={note.id} className={outlineButton} labelClassName={iconOnlyBelowLarge.label} />}
-        {(editing || !tiny) && <button
+        <button
           type="button"
           onClick={() => setEditing(!editing)}
           // Saves need the note's version, which loads after its text.
@@ -132,7 +145,7 @@ export function NotePane() {
         >
           {editing ? <Save size={16} /> : <Pencil size={16} />}
           <span className={iconOnlyBelowLarge.label}>{editing ? t('Save') : t('Edit')}</span>
-        </button>}
+        </button>
         {editing && (
           <button
             type="button"
@@ -144,7 +157,7 @@ export function NotePane() {
             <span className={iconOnlyBelowLarge.label}>{t('Cancel')}</span>
           </button>
         )}
-        </div>}
+        </div>
         <PanelToggle />
       </div>
       {/* Keyed by load, not id: a new note's temporary id becomes its real id
@@ -341,9 +354,9 @@ function NoteTitle({ path, name }: { path: string[]; name: string }) {
           onClick={() => setDraft(name.replace(NOTE_EXT, ''))}
           title={t('Rename note')}
           aria-label={t('Rename note')}
-          // As big a target as the bar's other buttons (32px), the icon still small beside the name;
-          // below 400px pulled 8px towards the name, the icon then about 6px from it.
-          className={`${iconButton} max-[400px]:-ml-2 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-200`}
+          // Phones only (desktop renames from the explorer's menu). As big a target as the bar's other buttons (32px),
+          // the icon still small beside the name; below 400px pulled 8px towards the name.
+          className={`${iconButton} md:hidden max-[400px]:-ml-2 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-200`}
         >
           <TextCursorInput size={13} />
         </button>

@@ -35,7 +35,7 @@ export function NoteInfo({ noteId, words }: { noteId: string; words: number }) {
         className="flex w-full items-center gap-1 rounded-md py-1 pr-2 text-xs font-medium tracking-wide text-neutral-500 uppercase hover:text-neutral-800 dark:hover:text-neutral-200"
       >
         <ChevronRight size={14} className={`transition-transform ${open ? 'rotate-90' : ''}`} />
-        {t('Info')}
+        {t('File info')}
       </button>
       {open && (
         <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">

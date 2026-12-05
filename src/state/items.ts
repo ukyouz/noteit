@@ -47,11 +47,11 @@ export type ItemsSlice = {
   /** Bring a note or folder back from the trash into its folder. Resolves true once restored. */
   restoreItem: (item: TrashedItem) => Promise<boolean>
   /**
-   * Rename the open note, keeping its extension (".md" is added when `name`
-   * has none). Shown at once, done in the background; false (with an error
+   * Rename the open note (or the note or folder `id`), keeping a note's extension
+   * (".md" is added when `name` has none). Shown at once, done in the background; false (with an error
    * shown) when the name can't be used.
    */
-  renameNote: (name: string) => boolean
+  renameNote: (name: string, id?: string) => boolean
   /**
    * Show and open a new note at once, then create the file in the background.
    * The note has a temporary id until storage returns the real one.
@@ -154,23 +154,28 @@ export function createItemsSlice(set: SetState, get: GetState): ItemsSlice {
       }
       return true
     },
-    renameNote(name) {
+    renameNote(name, id) {
       const { note, selectedId, parentOf, children } = get()
-      if (!note || !selectedId) return false
-      const ext = note.name.match(/\.(md|markdown)$/i)?.[0] ?? '.md'
-      const base = name.trim().replace(/\.(md|markdown)$/i, '').trim()
+      const targetId = id ?? selectedId
+      if (!targetId) return false
+      const inTree = parentOf[targetId] ? children[parentOf[targetId]]?.find((i) => i.id === targetId) : undefined
+      const target = inTree ?? (note?.id === targetId ? note : undefined)
+      if (!target) return false
+      const isFolder = !!inTree?.isFolder
+      const ext = isFolder ? '' : (target.name.match(/\.(md|markdown)$/i)?.[0] ?? '.md')
+      const base = isFolder ? name.trim() : name.trim().replace(/\.(md|markdown)$/i, '').trim()
       const wanted = `${base}${ext}`
-      if (wanted === note.name) return true
+      if (wanted === target.name) return true
       if (!base || /[/\\]/.test(base)) {
-        set({ error: t('A note name can’t be empty or contain “/” or “\\”.') })
+        set({ error: t(isFolder ? 'A folder name can’t be empty or contain “/” or “\\”.' : 'A note name can’t be empty or contain “/” or “\\”.') })
         return false
       }
-      const folderId = parentOf[selectedId]
+      const folderId = parentOf[targetId]
       // Addresses find notes by name, so a clash gets "name 2" instead.
-      const fileName = freeName(folderId ? children[folderId] : undefined, wanted, selectedId)
-      if (fileName === note.name) return true
+      const fileName = freeName(folderId ? children[folderId] : undefined, wanted, targetId)
+      if (fileName === target.name) return true
       if (fileName !== wanted) set({ notice: renamedNotice(wanted, fileName, 'renamed') })
-      const oldName = note.name
+      const oldName = target.name
       const show = (id: string, newName: string) =>
         set((s) => {
           const parent = s.parentOf[id]
@@ -184,19 +189,19 @@ export function createItemsSlice(set: SetState, get: GetState): ItemsSlice {
 
       const before = snapshot(get())
       // 1. Show the new name right away.
-      show(selectedId, fileName)
+      show(targetId, fileName)
       set((s) => ({ pendingWrites: s.pendingWrites + 1 }))
 
       // 2. Rename it in storage (it may still be being created).
-      void resolveId(selectedId)
+      void resolveId(targetId)
         .then(async (id) => {
           await get().store.renameItem(id, fileName)
           pathsChanged?.(before, id)
         })
         .catch(async (e: unknown) => {
           // Put the old name back, under whichever id the note has by now.
-          const id = await resolveId(selectedId).catch(() => selectedId)
-          show(get().parentOf[id] ? id : selectedId, oldName)
+          const id = await resolveId(targetId).catch(() => targetId)
+          show(get().parentOf[id] ? id : targetId, oldName)
           set({ error: t("Couldn't rename “{name}”: {message}", { name: oldName, message: message(e) }) })
         })
         .finally(() => set((s) => ({ pendingWrites: s.pendingWrites - 1 })))

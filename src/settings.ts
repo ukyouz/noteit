@@ -116,6 +116,9 @@ type Settings = {
   /** Show notes across all the room beside the sidebar, not in a column sized for reading. Off by default. */
   fullWidth: boolean
   setFullWidth: (on: boolean) => void
+  /** While editing, show the markdown text beside the formatted note. Off each time editing starts; not saved. */
+  sideBySide: boolean
+  setSideBySide: (on: boolean) => void
   /** Show the panel of tags and attributes beside (or above) the note. On by default. */
   panelOpen: boolean
   setPanelOpen: (open: boolean) => void
@@ -223,6 +226,10 @@ export const useSettings = create<Settings>((set) => ({
   setFullWidth(fullWidth) {
     keep(FULL_WIDTH_KEY, fullWidth, false, flag)
     set({ fullWidth })
+  },
+  sideBySide: false,
+  setSideBySide(sideBySide) {
+    set({ sideBySide })
   },
   infoOpen: loadFlag(INFO_OPEN_KEY, false),
   setInfoOpen(infoOpen) {

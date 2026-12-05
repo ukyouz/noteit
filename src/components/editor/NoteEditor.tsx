@@ -21,7 +21,7 @@ import { tagOfItem } from '../../notes/tagTree'
 import type { LoadedNote } from '../../backends/types'
 import { Backlinks } from '../Backlinks'
 import { FloatingPanel } from '../FloatingPanel'
-import { closeNoteMenu, NoteMenuItems, useNoteMenu } from '../noteMenu'
+import { closeNoteMenu, NoteMenuItems, useNoteMenu, useSplitFocus } from '../noteMenu'
 import { Toc } from '../Toc'
 import { AttachmentImage, Attachments } from '../../editorExtensions/imageExtension'
 import { ImageUpload } from './imageUpload'
@@ -38,6 +38,7 @@ import { closeNoteSuggest, NoteSuggest } from '../../editorExtensions/noteSugges
 import { NoteSuggestMenu } from './NoteSuggestMenu'
 import { PasteLinkOnSelection } from '../../editorExtensions/pasteLink'
 import { repairDocument } from '../../editorExtensions/repairDocument'
+import { ListItemSameNumber } from '../../editorExtensions/orderedListOnes'
 import { TableMenu } from './TableMenu'
 import { TabKeys } from '../../editorExtensions/tabKeys'
 import { SubscriptMd, SuperscriptMd } from '../../editorExtensions/subSup'
@@ -101,7 +102,18 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
   const editorStyle = useSettings((s) => s.editorStyle)
   const fullWidth = useSettings((s) => s.fullWidth)
   // Markdown mode: the note's text in a plain text box, saved exactly as typed.
-  const raw = useApp((s) => s.editing && s.rawMode)
+  // Side by side: the markdown text with the formatted note beside it, both
+  // editable, over either mode (turned off, the editor is back in that mode).
+  const split = useSettings((s) => s.sideBySide) && editing
+  const raw = useApp((s) => s.editing && s.rawMode) || split
+  // Plaintext mode alone: only the text box shows, without the side panels.
+  const textOnly = raw && !split
+  const splitRef = useRef(split)
+  splitRef.current = split
+  const previewTimer = useRef<number | undefined>(undefined)
+  /** Side by side below md: the half showing. */
+  const [pane, setPane] = useState<'preview' | 'text'>('text')
+  const textBox = useRef<HTMLTextAreaElement>(null)
   const [rawText, setRawText] = useState('')
   const rawStart = useRef('')
   /** The text of the latest edits made in markdown mode, until rich edits replace them. */
@@ -139,7 +151,8 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
 
   const editor = useEditor({
     extensions: [
-      StarterKit.configure({ code: false, codeBlock: false, link: false }),
+      StarterKit.configure({ code: false, codeBlock: false, link: false, listItem: false }),
+      ListItemSameNumber,
       FirefoxBreakCaret,
       // Links open on click in view mode only (the browser follows them); in
       // edit mode a click puts the cursor in the link and LinkMenu shows.
@@ -203,6 +216,11 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
       // Only user edits count; loading content or toggling modes doesn't.
       if (!editor.isEditable) return
       rawEdits.current = null
+      // Side by side, edits in the preview show in the markdown text too.
+      if (splitRef.current) {
+        window.clearTimeout(previewTimer.current)
+        setRawText(frontRef.current + editor.getMarkdown())
+      }
       dirty.current = true
       markUnsaved()
       window.clearTimeout(timer.current)
@@ -298,11 +316,30 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
     }
   }, [editor, raw, note])
 
+  // Side by side, the toolbar applies while the preview has focus.
+  useEffect(() => {
+    if (!editor || !split) return
+    const onFocus = () => useSplitFocus.setState({ preview: true })
+    editor.on('focus', onFocus)
+    return () => {
+      editor.off('focus', onFocus)
+      useSplitFocus.setState({ preview: false })
+    }
+  }, [editor, split])
+
   // Tags and field values changed in the tag bar: an edit, like typing.
   const onFrontChange = (next: string) => {
     frontRef.current = next
     setFront(next)
     if (rawEdits.current !== null) rawEdits.current = withFront(rawEdits.current, () => next)
+    // Side by side, the text box shows the new tags and fields too.
+    if (split) {
+      setRawText((text) => {
+        const updated = withFront(text, () => next)
+        rawEdits.current = updated
+        return updated
+      })
+    }
     dirty.current = true
     markUnsaved()
     window.clearTimeout(timer.current)
@@ -327,6 +364,22 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
 
   const onRawChange = (text: string) => {
     setRawText(text)
+    // Side by side, tags and fields typed in the text show in the tag panel.
+    if (split) {
+      const nextFront = splitFrontmatter(text).front
+      if (nextFront !== frontRef.current) {
+        frontRef.current = nextFront
+        setFront(nextFront)
+      }
+    }
+    // Side by side, the preview shows the text shortly after each change (not as an edit of its own).
+    if (split && editor) {
+      window.clearTimeout(previewTimer.current)
+      previewTimer.current = window.setTimeout(() => {
+        editor.commands.setContent(splitFrontmatter(text).body, { contentType: 'markdown', emitUpdate: false })
+        repairDocument(editor)
+      }, 150)
+    }
     rawEdits.current = text
     dirty.current = true
     markUnsaved()
@@ -419,6 +472,12 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
 
   // In edit mode, a click on blank space around the text (margins, below the
   // last line) puts the cursor at the nearest spot instead of doing nothing.
+  // Show a half (below md) and put the cursor in it, once it's no longer hidden.
+  const showPane = (p: 'preview' | 'text') => {
+    setPane(p)
+    requestAnimationFrame(() => (p === 'text' ? textBox.current?.focus() : editor?.commands.focus()))
+  }
+
   const focusFromBlank = (e: MouseEvent) => {
     if (!editing || !editor || e.button !== 0) return
     const dom = editor.view.dom
@@ -431,6 +490,9 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
     const area = e.currentTarget
     if (e.clientX - area.getBoundingClientRect().left >= area.clientWidth) return
     e.preventDefault() // Keep focus from leaving the editor.
+    // Side by side, focus may be in the markdown text: move it now, not a frame later
+    // (Tiptap's focus() waits one), so the click always lands in the note.
+    if (!editor.view.hasFocus()) editor.view.focus()
     const rect = dom.getBoundingClientRect()
     if (e.clientY >= rect.bottom) {
       editor.commands.focus('end')
@@ -453,13 +515,13 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
   return (
     <div data-note-col data-toolbar={editing && editorStyle === 'toolbar' ? '' : undefined} className="flex min-h-0 flex-1 flex-col">
       {editing && editor && editorStyle === 'toolbar' && <Toolbar editor={editor} />}
-      {editing && !raw && editor && editorStyle === 'blocks' && <BlockEditorUI editor={editor} />}
+      {editing && (!raw || split) && editor && editorStyle === 'blocks' && <BlockEditorUI editor={editor} />}
       {/* Always mounted (they show only while editing): a bubble menu mounted with
           the cursor already in a table or link is shown, then detached by Tiptap's
           cleanup of the previous mount, and stays hidden until the cursor leaves. */}
       {editor && <TableMenu editor={editor} />}
       {editor && <LinkMenu editor={editor} />}
-      {editing && !raw && <NoteSuggestMenu />}
+      {editing && (!raw || split) && <NoteSuggestMenu />}
       <div className="relative flex min-h-0 flex-1 flex-col">
       {find && !raw && editor && (
         <FindBar
@@ -472,12 +534,12 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
         />
       )}
       {/* Narrow panes: the contents, and the tags and attributes, float over the note. */}
-      {!side && tocFloating && !raw && editor && (
+      {!side && tocFloating && !textOnly && editor && (
         <FloatingPanel name="toc" label={t('Contents')} side="left" editing={editing} onClose={closeToc}>
           <Toc editor={editor} onPick={closeToc} />
         </FloatingPanel>
       )}
-      {!side && panelFloating && !raw && (
+      {!side && panelFloating && !textOnly && (
         <FloatingPanel name="panel" label={t('Tag & attributes')} side="right" editing={editing} onClose={closePanel}>
           {(front || editing || isTagNote) && (
             <TagBar noteId={note.id} front={front} editing={editing} onChange={onFrontChange} side />
@@ -491,14 +553,14 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
         </FloatingPanel>
       )}
       {/* A darker ground behind the note (also seen when scrolling past its ends), which sits on it like a sheet of paper. */}
-      <div className={`note-scroller min-h-0 flex-1 overflow-y-auto bg-neutral-50 dark:bg-neutral-950 ${editing ? 'cursor-text' : ''}`} onMouseDown={raw ? undefined : focusFromBlank}>
+      <div className={`note-scroller min-h-0 flex-1 overflow-y-auto bg-neutral-50 dark:bg-neutral-950 ${editing ? 'cursor-text' : ''} ${split ? 'md:overflow-hidden' : ''}`} onMouseDown={raw ? undefined : focusFromBlank}>
         {/* Three columns, the note in the middle: the side columns share the free space
             equally, so the note keeps its place when a panel opens or closes, and only
             moves over when a panel needs more room than its half of the space. */}
-        <div className={`grid min-h-full ${fullWidth ? 'grid-cols-[auto_minmax(0,1fr)_auto]' : 'grid-cols-[1fr_minmax(0,48rem)_1fr]'}`}>
+        <div className={`grid min-h-full ${split ? 'md:h-full md:grid-rows-[minmax(0,1fr)]' : ''} ${fullWidth ? 'grid-cols-[auto_minmax(0,1fr)_auto]' : split ? 'grid-cols-[1fr_minmax(0,96rem)_1fr]' : 'grid-cols-[1fr_minmax(0,48rem)_1fr]'}`}>
         {/* Wide panes: the contents in a column left of the note, staying in view.
             Kept mounted while closed so it can slide shut (its width goes to 0). */}
-        {side && !raw && editor && (
+        {side && !textOnly && editor && (
           <aside
             aria-label={t('Contents')}
             aria-hidden={!tocOpen}
@@ -518,13 +580,44 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
           </aside>
         )}
         {/* Small screens: room on the left only for the block style's drag grip (20px, centred in it). */}
-        <div ref={content} className={`relative col-start-2 flex min-w-0 flex-col bg-white shadow-sm dark:bg-neutral-900 py-8 pr-4 max-[400px]:pr-3 md:pr-10 md:pl-14 ${editing && editorStyle === 'blocks' && !raw ? 'blocks-gutter pl-10' : 'pl-4 max-[400px]:pl-3'}`}>
+        <div ref={content} className={`relative col-start-2 flex min-w-0 flex-col bg-white shadow-sm dark:bg-neutral-900 ${
+          split
+            ? // Side by side (md and up), each half scrolls on its own, the full height of the pane.
+              // Below md, one half at a time, picked by the headers.
+              'md:grid md:h-full md:grid-cols-2 md:grid-rows-[auto_minmax(0,1fr)]'
+            : `py-8 pr-4 max-[400px]:pr-3 md:pr-10 md:pl-14 ${editing && editorStyle === 'blocks' && !raw ? 'blocks-gutter pl-10' : 'pl-4 max-[400px]:pl-3'}`
+        }`}>
           {/* The bars sit on the note's left edge, clear of the drag grip dots. */}
           {editing && !raw && editor && (
             <ChangeGutter editor={editor} container={content} />
           )}
+          {split && (
+            // Side by side, each half's header; below md they're tabs showing one half at a time.
+            <div role="tablist" aria-label={t('Side by side')} className="sticky top-0 z-10 flex shrink-0 items-end gap-0.5 border-b border-neutral-200 bg-neutral-50 px-2 pt-1 md:static md:col-span-2 md:grid md:grid-cols-2 md:gap-0 md:px-0 dark:border-neutral-800 dark:bg-neutral-950">
+              {(['preview', 'text'] as const).map((p) => (
+                // Wide, each tab sits over its own half, both showing as selected.
+                <div key={p} className="contents md:flex md:items-end md:px-2">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={pane === p}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => showPane(p)}
+                    className={`relative top-px flex-1 rounded-t-md border border-b-0 px-3 py-1 text-xs md:flex-none md:pointer-events-none md:border-neutral-200 md:bg-white md:text-neutral-800 dark:md:border-neutral-800 dark:md:bg-neutral-900 dark:md:text-neutral-200 ${
+                      pane === p
+                        ? 'border-neutral-200 bg-white text-neutral-800 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-200'
+                        : 'border-transparent text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300'
+                    }`}
+                  >
+                    {p === 'preview' ? t('Preview') : t('Plaintext')}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
           {raw && (
             <textarea
+              ref={textBox}
               autoFocus
               data-raw-markdown
               aria-label={t('Markdown text')}
@@ -532,13 +625,26 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
               value={rawText}
               onChange={(e) => onRawChange(e.target.value)}
               onKeyDown={onRawKey}
+              onFocus={() => useSplitFocus.setState({ preview: false })}
               style={{ fieldSizing: 'content' } as CSSProperties}
-              className="block min-h-[60vh] w-full resize-none bg-transparent font-mono text-sm leading-6 text-neutral-800 outline-none dark:text-neutral-200"
+              className={`block min-h-[60vh] w-full resize-none bg-transparent font-mono text-sm leading-6 text-neutral-800 outline-none dark:text-neutral-200 ${split ? `order-2 px-4 pt-4 pb-6 max-[400px]:px-3 md:h-full md:min-h-0 md:overflow-y-auto md:pb-8 md:pr-10 md:pl-10 md:[field-sizing:fixed] ${pane === 'text' ? '' : 'max-md:hidden'}` : ''}`}
             />
           )}
           {/* In view mode, hide the empty paragraph Tiptap keeps at the end of the
               document (after a heading, say) so it leaves no gap below the text. */}
-          <div hidden={raw} className={editing ? '' : '[&_.ProseMirror>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:hidden'}>
+          <div
+            hidden={raw && !split}
+            // Side by side, a click on blank space in this half focuses the formatted note.
+            onMouseDown={split ? focusFromBlank : undefined}
+            aria-label={split ? t('Preview') : undefined}
+            className={
+              split
+                ? `order-1 min-w-0 pt-4 pb-6 pr-4 max-[400px]:pr-3 md:h-full md:overflow-y-auto md:border-r md:border-neutral-200 md:pb-8 md:pr-10 md:pl-14 dark:border-neutral-800 ${editing && editorStyle === 'blocks' ? 'blocks-gutter pl-10' : 'pl-4 max-[400px]:pl-3'} ${pane === 'preview' ? '' : 'max-md:hidden'} [&_.ProseMirror>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:hidden`
+                : editing
+                  ? ''
+                  : '[&_.ProseMirror>p:last-child:has(>br.ProseMirror-trailingBreak:only-child)]:hidden'
+            }
+          >
             <EditorContent editor={editor} />
           </div>
           {!editing && isTagNote && <TagNotes noteId={note.id} front={front} />}
@@ -553,7 +659,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
         </div>
         {/* Wide panes: tags and attributes in a column beside the note, staying in view.
             Kept mounted while closed so it can slide shut. */}
-        {side && !raw && (
+        {side && !textOnly && (
           <aside
             data-tagbar
             aria-label={t('Tags and attributes')}
@@ -565,12 +671,15 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
             {panelOpen && <PanelResizeHandle tag={isTagNote} />}
             <div className="flex flex-1 justify-end overflow-x-clip">
               <div style={{ width: panelWidth }} className="flex shrink-0 flex-col">
-                {(front || editing || isTagNote) && (
-                  <div className="sticky top-0 py-8 pr-6 pl-5">
-                    <h2 className="mb-3 text-xs font-medium tracking-wide text-neutral-500 uppercase">{t('Tag & attributes')}</h2>
+                {/* Always headed, so the panel reads the same with or without tags. */}
+                <div className="sticky top-0 py-8 pr-6 pl-5">
+                  <h2 className="mb-3 text-xs font-medium tracking-wide text-neutral-500 uppercase">{t('Tag & attributes')}</h2>
+                  {front || editing || isTagNote ? (
                     <TagBar noteId={note.id} front={front} editing={editing} onChange={onFrontChange} side visible={panelOpen} />
-                  </div>
-                )}
+                  ) : (
+                    <p className="text-sm text-neutral-400">{t('No tags or attributes')}</p>
+                  )}
+                </div>
                 {/* Kept at the bottom of the panel, in view while the note scrolls. */}
                 <div className="sticky bottom-0 mt-auto pr-6 pb-4 pl-5">
                   <NoteInfo noteId={note.id} words={words} />

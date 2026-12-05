@@ -17,12 +17,12 @@ import {
   SquareCode,
   Table,
   type LucideIcon,
+  ListCollapse,
 } from 'lucide-react'
 import { create } from 'zustand'
 import { useSettings } from '../settings'
 import { insertImageFromUrl, openAttachmentBrowser } from './imageExtension'
 import { insertTable, toggleList } from './editorTools'
-import { FoldTriangle } from './foldIcon'
 
 /* The "/" command menu's commands and plugin. SlashMenu in BlockEditor draws it. */
 
@@ -44,7 +44,7 @@ const commands: Command[] = [
   { title: 'Bullet list', hint: 'Simple list', icon: List, keywords: 'ul unordered', run: (e, r) => { chain(e, r).run(); toggleList(e, 'bulletList') } },
   { title: 'Numbered list', hint: 'List with numbers', icon: ListOrdered, keywords: 'ol ordered', run: (e, r) => { chain(e, r).run(); toggleList(e, 'orderedList') } },
   { title: 'To-do list', hint: 'Track tasks', icon: ListChecks, keywords: 'task todo checkbox', run: (e, r) => { chain(e, r).run(); toggleList(e, 'taskList') } },
-  { title: 'Collapsible', hint: 'Section that folds away', icon: FoldTriangle, keywords: 'toggle fold details expand collapse', run: (e, r) => chain(e, r).setDetails().run() },
+  { title: 'Collapsible', hint: 'Section that folds away', icon: ListCollapse, keywords: 'toggle fold details expand collapse', run: (e, r) => chain(e, r).setDetails().run() },
   { title: 'Quote', hint: 'Quoted text', icon: Quote, keywords: 'blockquote', run: (e, r) => chain(e, r).setBlockquote().run() },
   { title: 'Code block', hint: 'Code snippet', icon: SquareCode, keywords: 'pre', run: (e, r) => chain(e, r).setCodeBlock().run() },
   { title: 'Image or file', hint: 'Upload or drag and drop', icon: Paperclip, keywords: 'image picture photo file attachment upload', run: (e, r) => chain(e, r).insertContent({ type: 'imageUpload' }).run() },

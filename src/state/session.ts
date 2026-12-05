@@ -242,6 +242,7 @@ export function createSessionSlice(set: SetState, get: GetState): SessionSlice {
         }
       }
       set({ editing, rawMode: false })
+      useSettings.getState().setSideBySide(false)
     },
     setRawMode: (rawMode) => set({ rawMode }),
     async cancelEditing() {
