@@ -152,10 +152,10 @@ const themes: { value: Theme; label: string; icon: LucideIcon }[] = [
   { value: 'dark', label: 'Dark', icon: Moon },
 ]
 
-const navPositions: { value: NavPosition; label: string; icon: LucideIcon; desc: string }[] = [
-  { value: 'top', label: 'Top', icon: PanelTopDashed, desc: 'At the top, scrolling away with the note.' },
-  { value: 'fixedTop', label: 'Fixed top', icon: PanelTop, desc: 'Always at the top.' },
-  { value: 'bottom', label: 'Bottom', icon: PanelBottom, desc: 'Always at the bottom.' },
+const navPositions: { value: NavPosition; label: string; icon: LucideIcon }[] = [
+  { value: 'top', label: 'Top', icon: PanelTopDashed },
+  { value: 'fixedTop', label: 'Fixed top', icon: PanelTop },
+  { value: 'bottom', label: 'Bottom', icon: PanelBottom },
 ]
 
 const editorStyles: { value: EditorStyle; label: string; icon: LucideIcon; desc: string }[] = [
@@ -278,7 +278,6 @@ function SettingsMenu() {
             <div
               role="radiogroup"
               aria-labelledby="nav-position-label"
-              aria-describedby="nav-position-desc"
               className="flex shrink-0 gap-1 rounded-md bg-neutral-100 p-1 dark:bg-neutral-800"
             >
               {navPositions.map(({ value, label, icon: Icon }) => (
@@ -296,9 +295,6 @@ function SettingsMenu() {
               ))}
             </div>
           </div>
-          <p id="nav-position-desc" className="mt-1.5 text-xs text-neutral-500">
-            {t(navPositions.find((p) => p.value === navPosition)?.desc ?? '')}
-          </p>
           <div className="-mx-3 my-3 border-t border-neutral-200 dark:border-neutral-800" />
           <p className="mb-2 text-xs font-semibold text-neutral-500">{t('Notes')}</p>
           <div className="flex items-center justify-between gap-3">
