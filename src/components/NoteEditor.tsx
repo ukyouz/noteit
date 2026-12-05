@@ -503,7 +503,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
             <div className="flex flex-1 overflow-x-clip">
               <div style={{ width: tocWidth }} className="shrink-0">
                 <div className="toc-sticky sticky top-0 max-h-[calc(100dvh-6rem)] overflow-y-auto py-8 pr-3 pl-4">
-                  <h2 className="mb-2 pl-2 text-xs font-medium tracking-wide text-neutral-500 uppercase">{t('Contents')}</h2>
+                  <h2 className="mb-2 text-xs font-medium tracking-wide text-neutral-500 uppercase">{t('Contents')}</h2>
                   <Toc editor={editor} />
                 </div>
               </div>
