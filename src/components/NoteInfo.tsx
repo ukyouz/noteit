@@ -40,13 +40,13 @@ export function NoteInfo({ noteId, words }: { noteId: string; words: number }) {
       {open && (
         <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 px-1 text-xs">
           <dt className="text-neutral-500">{t('Created')}</dt>
-          <dd className="text-neutral-800 dark:text-neutral-200">{format(item?.createdTime)}</dd>
+          <dd className="text-neutral-900 dark:text-neutral-100">{format(item?.createdTime)}</dd>
           <dt className="text-neutral-500">{t('Modified')}</dt>
-          <dd className="text-neutral-800 dark:text-neutral-200">{format(modifiedTime)}</dd>
+          <dd className="text-neutral-900 dark:text-neutral-100">{format(modifiedTime)}</dd>
           <dt className="text-neutral-500">{t('Size')}</dt>
-          <dd className="text-neutral-800 dark:text-neutral-200">{size === undefined ? '—' : formatSize(size)}</dd>
+          <dd className="text-neutral-900 dark:text-neutral-100">{size === undefined ? '—' : formatSize(size)}</dd>
           <dt className="text-neutral-500">{t('Words')}</dt>
-          <dd className="text-neutral-800 dark:text-neutral-200">{words.toLocaleString()}</dd>
+          <dd className="text-neutral-900 dark:text-neutral-100">{words.toLocaleString()}</dd>
         </dl>
       )}
     </section>
