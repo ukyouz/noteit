@@ -1,12 +1,12 @@
 import { FileCode, FileText, Loader2, ListTree, Info, MoreHorizontal, Pencil, Save, TextCursorInput, X } from 'lucide-react'
 import { atBarEnd, atBarStart, barPadding, iconButton, iconOnlyBelowLarge, iconOnlyOnMobile } from './barStyles'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useNoteMenu, useRenameRequest } from './noteMenu'
 import { createPortal } from 'react-dom'
 import { useShallow } from 'zustand/react/shallow'
 import { isModKey, modLabel } from '../shortcuts'
 import { useSettings } from '../settings'
-import { allNotes, pathOf, tagNotes, TAGS_DIR, useApp } from '../state'
+import { allNotes, loadFolderOnce, pathOf, tagNotes, TAGS_DIR, useApp } from '../state'
 import { openTag } from '../tagIndex'
 import { useWide } from '../useWide'
 import { useHistory } from '../history'
@@ -395,14 +395,33 @@ function NoteTitle({ path, name }: { path: string[]; name: string }) {
 function RecentNotesAndTags() {
   const t = useT()
   const openNote = useApp((s) => s.openNote)
-  const recent = useApp(
-    useShallow((s) =>
-      allNotes(s)
+  // Computed from the tree, which only changes when it loads or is edited. (A selector
+  // building new { item, path } objects on every read never compares equal, and loops.)
+  const children = useApp((s) => s.children)
+  const folder = useApp((s) => s.folder)
+  // Folders load lazily and the tags folder is usually closed, so read it (and its
+  // subfolders, for tags like project/noteit) once; nothing else is fetched here.
+  const tagsFolderId = useApp((s) =>
+    s.folder ? s.children[s.folder.id]?.find((i) => i.isFolder && i.name.toLowerCase() === TAGS_DIR)?.id : undefined,
+  )
+  useEffect(() => {
+    if (!tagsFolderId) return
+    const load = async (id: string): Promise<void> => {
+      await loadFolderOnce(id)
+      const subfolders = (useApp.getState().children[id] ?? []).filter((i) => i.isFolder)
+      await Promise.all(subfolders.map((f) => load(f.id)))
+    }
+    void load(tagsFolderId).catch(() => {})
+  }, [tagsFolderId])
+  const recent = useMemo(
+    () =>
+      allNotes({ children, folder })
         .filter((n) => n.path[0]?.toLowerCase() !== TAGS_DIR)
         .sort((a, b) => (b.item.modifiedTime ?? '').localeCompare(a.item.modifiedTime ?? ''))
         .slice(0, 8),
-    ),
+    [children, folder],
   )
+  // Strings compare equal between reads, so this one can be a shallow selector.
   const tags = useApp(useShallow((s) => tagNotes(s).map((n) => n.tag).sort((a, b) => a.localeCompare(b)).slice(0, 20)))
   if (!recent.length && !tags.length) return null
   return (
