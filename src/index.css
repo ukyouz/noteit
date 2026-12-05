@@ -57,6 +57,7 @@ html:has(.nav-top) #root {
    it) stick to the top. The note's own scroller stops scrolling, and whatever
    stuck to its top now sticks under those bars. */
 .nav-top {
+  --safe-bot: env(safe-area-inset-bottom); /* Home-indicator inset, unless the bottom navbar covers it. */
   --nav-bot: 0px; /* Height of a navbar stuck to the bottom (.nav-bottom). */
   --nav-off: 0px; /* Height of a navbar that stays at the top (.nav-fixed). */
   --note-head: calc(var(--nav-off) + var(--note-bar-h));
@@ -65,6 +66,7 @@ html:has(.nav-top) #root {
   --nav-off: var(--nav-h);
 }
 .nav-bottom {
+  --safe-bot: 0px;
   --nav-bot: calc(var(--nav-h) + 1px + env(safe-area-inset-bottom));
 }
 .nav-top [data-note-col][data-toolbar] {

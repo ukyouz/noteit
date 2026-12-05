@@ -85,7 +85,7 @@ export function Modal(props: ModalProps) {
   const Panel = onSubmit ? 'form' : 'div'
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 backdrop-blur-sm backdrop-in"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 pt-[max(0.75rem,env(safe-area-inset-top))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] backdrop-blur-sm backdrop-in"
       role={role}
       aria-modal="true"
       aria-labelledby={titleId}

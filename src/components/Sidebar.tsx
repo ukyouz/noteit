@@ -1155,7 +1155,7 @@ export function Sidebar() {
   if (!folder) return null
 
   return (
-    <nav ref={nav} {...root.props} {...menuTrigger(null)} className="sidebar-grid @container flex h-full flex-col gap-1 overflow-y-auto px-1.5 py-2 min-[400px]:px-2" aria-label={t('Notes')}>
+    <nav ref={nav} {...root.props} {...menuTrigger(null)} className="sidebar-grid @container flex h-full flex-col gap-1 overflow-y-auto px-1.5 pt-2 pb-[calc(0.5rem+var(--safe-bot))] min-[400px]:px-2" aria-label={t('Notes')}>
       <div
         title={folder.name}
         className="flex items-center gap-1.5 rounded-md px-1.5 min-[400px]:px-2 py-1 text-xs text-neutral-500"
