@@ -148,7 +148,7 @@ function SyncStatus() {
 
 /** One option of the settings menu's segmented controls (color theme, navigation bar, editor style). */
 const segment = (on: boolean) =>
-  `flex items-center justify-center gap-1.5 rounded px-1 py-1 text-[11px] ${on ? 'bg-white text-neutral-900 shadow-sm dark:bg-neutral-950 dark:text-white' : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'}`
+  `flex items-center justify-center gap-1.5 rounded px-1 text-[11px] ${on ? 'bg-white text-neutral-900 shadow-sm dark:bg-neutral-950 dark:text-white' : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'}`
 
 const themes: { value: Theme; label: string; icon: LucideIcon }[] = [
   { value: 'system', label: 'System', icon: Monitor },
@@ -258,7 +258,7 @@ function SettingsMenu() {
             <div
               role="radiogroup"
               aria-labelledby="theme-label"
-              className="flex shrink-0 gap-1 rounded-md bg-neutral-100 p-1 dark:bg-neutral-800"
+              className="flex shrink-0 gap-1 rounded-md bg-neutral-100 p-0.5 dark:bg-neutral-800"
             >
               {themes.map(({ value, label, icon: Icon }) => (
                 <button
@@ -282,7 +282,7 @@ function SettingsMenu() {
             <div
               role="radiogroup"
               aria-labelledby="nav-position-label"
-              className="flex shrink-0 gap-1 rounded-md bg-neutral-100 p-1 dark:bg-neutral-800"
+              className="flex shrink-0 gap-1 rounded-md bg-neutral-100 p-0.5 dark:bg-neutral-800"
             >
               {navPositions.map(({ value, label, icon: Icon }) => (
                 <button
@@ -309,7 +309,7 @@ function SettingsMenu() {
               role="radiogroup"
               aria-labelledby="editor-style-label"
               aria-describedby="editor-style-desc"
-              className="flex shrink-0 gap-1 rounded-md bg-neutral-100 p-1 dark:bg-neutral-800"
+              className="flex shrink-0 gap-1 rounded-md bg-neutral-100 p-0.5 dark:bg-neutral-800"
             >
               {editorStyles.map(({ value, label, icon: Icon }) => (
                 <button
