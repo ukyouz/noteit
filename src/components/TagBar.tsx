@@ -12,7 +12,8 @@ import {
   type FieldKind,
   type Fields,
 } from '../notes/frontmatter'
-import { tagNotes, tagOfItem, useApp } from '../state'
+import { useApp } from '../state'
+import { tagNotes, tagOfItem } from '../notes/tagTree'
 import { addField, fieldsOf, openTag, removeField, renameField } from '../notes/tagIndex'
 import type { DriveItem } from '../storage/types'
 import { useT } from '../i18n'

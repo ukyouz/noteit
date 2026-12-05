@@ -16,7 +16,7 @@
         window.stop()
         document.documentElement.replaceChildren()
       }
-      // Apply the saved color theme before the app loads (see src/theme.ts).
+      // Apply the saved color theme before the app loads (see src/utils/theme.ts).
       ;(() => {
         const t = localStorage.getItem('noteit.theme')
         const dark = t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)

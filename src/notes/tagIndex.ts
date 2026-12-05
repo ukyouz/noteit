@@ -23,24 +23,8 @@ import {
 } from './frontmatter'
 import { isOffline, outbox } from '../offline'
 import { t } from '../i18n'
-import {
-  afterSaves,
-  findTagNote,
-  flushOutbox,
-  inTree,
-  heldNote,
-  loadFolderOnce,
-  onPathsChanged,
-  patchFront,
-  readNoteCached,
-  showCreated,
-  TAGS_DIR,
-  tagHooks,
-  tagNotes,
-  tagOfItem,
-  useApp,
-  type TreeSnapshot,
-} from '../state'
+import { afterSaves, flushOutbox, inTree, heldNote, loadFolderOnce, onPathsChanged, patchFront, readNoteCached, showCreated, useApp, type TreeSnapshot } from '../state'
+import { findTagNote, TAGS_DIR, tagHooks, tagNotes, tagOfItem } from './tagTree'
 import type { DriveItem, LoadedNote } from '../storage/types'
 
 type Base = { id: string; noteId: string; at: number }
