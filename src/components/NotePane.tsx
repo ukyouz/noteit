@@ -351,7 +351,7 @@ function NoteTitle({ path, name }: { path: string[]; name: string }) {
       )}
       {tiny && draft !== null && createPortal(
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 max-[400px]:p-1.5"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm backdrop-in p-4 max-[400px]:p-1.5"
           role="dialog"
           aria-modal="true"
           aria-label={t('Rename note')}

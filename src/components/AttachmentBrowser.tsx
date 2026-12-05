@@ -1,5 +1,6 @@
 import type { Editor } from '@tiptap/core'
-import { Check, File as FileIcon, Search, Upload } from 'lucide-react'
+import { Check, File as FileIcon, Search, Upload, X } from 'lucide-react'
+import { closeButton } from './barStyles'
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { attachmentUrl, listAttachments, openAttachment, uploadAttachment, type Attachment } from '../attachments'
 import { insertAttachments, pickFiles, useAttachmentBrowser as useBrowser } from './attachments'
@@ -107,7 +108,7 @@ function BrowserDialog({ editor }: { editor: Editor | null }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 max-[400px]:p-1.5"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm backdrop-in p-4 max-[400px]:p-1.5"
       role="dialog"
       aria-modal="true"
       aria-labelledby="attachments-title"
@@ -126,8 +127,11 @@ function BrowserDialog({ editor }: { editor: Editor | null }) {
         onDrop={onDrop}
         className={`flex max-h-[80vh] w-full max-w-2xl flex-col rounded-xl bg-white shadow-xl dark:bg-neutral-900 ${dragOver ? 'ring-2 ring-teal-500' : ''}`}
       >
-        <div className="border-b border-neutral-200 px-4 py-3 max-[400px]:px-2.5 dark:border-neutral-800">
-          <h2 id="attachments-title" className="text-base font-semibold">{editor ? t('Insert from attachments') : t('Attachments')}</h2>
+        <div className="flex items-center justify-between gap-2 border-b border-neutral-200 px-4 py-3 max-[400px]:px-2.5 dark:border-neutral-800">
+          <h2 id="attachments-title" className="truncate text-base font-semibold">{editor ? t('Insert from attachments') : t('Attachments')}</h2>
+          <button type="button" onClick={cancel} aria-label={t('Close')} title={t('Close')} className={`-my-1 -mr-2 shrink-0 ${closeButton}`}>
+            <X size={16} />
+          </button>
         </div>
         <div className="px-4 pt-3 max-[400px]:px-2.5">
           <label className="flex items-center gap-2 rounded-md border border-neutral-300 px-2.5 py-1.5 focus-within:border-teal-500 dark:border-neutral-700">

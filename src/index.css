@@ -597,3 +597,18 @@ body {
     --indent-step: 12px;
   }
 }
+
+/* Dimmed, blurred backdrops (modals, sheets, the explorer on phones) fade in. */
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+.backdrop-in {
+  animation: backdrop-in 150ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .backdrop-in {
+    animation: none;
+  }
+}

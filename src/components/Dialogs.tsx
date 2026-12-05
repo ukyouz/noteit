@@ -15,7 +15,7 @@ export function ConflictDialog() {
   if (!conflict) return null
   const btn = 'rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800'
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="conflict-title">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm backdrop-in p-4" role="dialog" aria-modal="true" aria-labelledby="conflict-title">
       <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl dark:bg-neutral-900">
         <h2 id="conflict-title" className="text-base font-semibold">{t('This note changed on another device')}</h2>
         <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">
@@ -108,7 +108,7 @@ export function UnsavedChangesDialog() {
   const btn = 'rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800'
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm backdrop-in p-4"
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="unsaved-title"
@@ -158,7 +158,7 @@ export function DiscardChangesDialog() {
   if (!prompt) return null
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm backdrop-in p-4"
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="discard-title"
@@ -225,7 +225,7 @@ export function WorkspaceChooser() {
   if (!choosing) return null
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm backdrop-in p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="workspaces-title"

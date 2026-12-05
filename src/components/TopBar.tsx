@@ -67,14 +67,14 @@ const dialogOnSmall =
 
 /** The dimmed page behind a menu shown as a dialog; a tap on it closes the menu. */
 function SmallScreenBackdrop({ onClose }: { onClose: () => void }) {
-  return <div className="fixed inset-0 z-40 bg-black/30 min-[400px]:hidden" onClick={onClose} />
+  return <div className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm backdrop-in min-[400px]:hidden" onClick={onClose} />
 }
 
 /** A menu's title and close button, shown only while it is a dialog (see dialogOnSmall). */
 function SmallScreenHeader({ title, onClose, className = '' }: { title: string; onClose: () => void; className?: string }) {
   const t = useT()
   return (
-    <div className={`flex items-center justify-between border-b border-neutral-200 px-3 py-1 min-[400px]:hidden dark:border-neutral-800 ${className}`}>
+    <div className={`sticky top-0 z-10 flex items-center justify-between border-b border-neutral-200 bg-white px-3 py-1 min-[400px]:hidden dark:border-neutral-800 dark:bg-neutral-900 ${className}`}>
       <h2 className="text-sm font-semibold">{title}</h2>
       <button
         type="button"
@@ -243,8 +243,9 @@ function SettingsMenu() {
         >
           <MenuPointer right="right-[9px]" />
           {/* Scrolls when the window is too short for it; the pointer stays outside. */}
-          <div className="max-h-[calc(100dvh-4.5rem)] overflow-y-auto p-3 max-[400px]:max-h-[calc(100dvh-1.5rem)]">
-          <SmallScreenHeader title={t('Settings')} onClose={() => setOpen(false)} className="-mx-3 -mt-3 mb-3" />
+          {/* No top padding below 400px: a sticky header sticks inside the padding, so it would stop short of the top. */}
+          <div className="max-h-[calc(100dvh-4.5rem)] overflow-y-auto p-3 max-[400px]:max-h-[calc(100dvh-1.5rem)] max-[400px]:pt-0">
+          <SmallScreenHeader title={t('Settings')} onClose={() => setOpen(false)} className="-mx-3 mb-3" />
           <p className="mb-2 text-xs font-semibold text-neutral-500">{t('Interface')}</p>
           <div className="flex min-h-8 items-center justify-between gap-3">
             <label htmlFor="ui-lang" className="text-sm font-medium">{t('Language')}</label>

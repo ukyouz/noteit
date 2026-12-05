@@ -29,12 +29,15 @@ function MainLayout() {
         <TopBar />
       </div>
       <div className={`relative flex ${pageScroll ? 'min-h-full shrink-0 grow' : 'min-h-0 flex-1'}`}>
-        {sidebarOpen && (
-          <div className="app-sidebar-backdrop absolute inset-0 z-10 bg-black/30 md:hidden" onClick={() => setSidebarOpen(false)} />
-        )}
+        {/* Always there, so it fades out as well as in, in step with the sidebar's slide. */}
+        <div
+          aria-hidden
+          className={`app-sidebar-backdrop absolute inset-0 z-10 bg-black/30 transition-[opacity,visibility] duration-250 ease-out max-[400px]:bg-black/60 max-[400px]:backdrop-blur-sm motion-reduce:transition-none md:hidden ${sidebarOpen ? 'opacity-100' : 'invisible opacity-0'}`}
+          onClick={() => setSidebarOpen(false)}
+        />
         <aside
           style={{ '--sidebar-w': `${sidebarWidth}px` } as CSSProperties}
-          className={`app-sidebar absolute inset-y-0 left-0 z-20 w-64 shrink-0 border-r border-neutral-200 bg-neutral-50 transition-transform md:relative md:w-(--sidebar-w) md:translate-x-0 dark:border-neutral-800 dark:bg-neutral-950 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} ${sidebarHidden ? 'md:hidden' : ''}`}
+          className={`app-sidebar absolute inset-y-0 left-0 z-20 w-64 max-[400px]:w-[calc(100%-3rem)] shrink-0 border-r border-neutral-200 bg-neutral-50 transition-transform duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none md:relative md:w-(--sidebar-w) md:translate-x-0 dark:border-neutral-800 dark:bg-neutral-950 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} ${sidebarHidden ? 'md:hidden' : ''}`}
         >
           <Sidebar />
           <SidebarResizeHandle />

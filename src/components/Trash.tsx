@@ -120,7 +120,7 @@ function TrashDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm backdrop-in p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="trash-title"

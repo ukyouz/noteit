@@ -16,7 +16,9 @@ import {
   Trash2,
   type LucideIcon,
   Paperclip,
+  X,
 } from 'lucide-react'
+import { closeButton } from './barStyles'
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode, useId, type MouseEvent as ReactMouseEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { create } from 'zustand'
@@ -26,6 +28,10 @@ import { browseAttachments } from './attachments'
 import { loadFolderOnce, TAGS_DIR, TEMP_PREFIX, useApp } from '../state'
 import type { DriveItem } from '../storage/types'
 import { t, useT } from '../i18n'
+import { useWide } from '../useWide'
+
+/** Very small screens, where the name form is a prompt instead of a row in the tree. */
+const TINY = '(max-width: 399.98px)'
 
 type Creating = { parentId: string; kind: 'note' | 'folder' }
 /** The open context menu: where it is and the row it's for (null: the empty space, i.e. the top level). */
@@ -333,7 +339,7 @@ function MoveDialogBody({ id, name, onClose }: { id: string; name: string; onClo
   }
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 max-[400px]:p-1.5"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm backdrop-in p-4 max-[400px]:p-1.5"
       role="dialog"
       aria-modal="true"
       aria-labelledby="move-title"
@@ -655,7 +661,7 @@ function ActionSheet() {
   const item = findItem(id) ?? usePins.getState().pins.find((p) => p.id === id)
   const entries = menuEntries(id)
   return createPortal(
-    <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/30" onClick={close}>
+    <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/60 backdrop-blur-sm backdrop-in" onClick={close}>
       <div
         role="dialog"
         aria-label={item ? t('Actions for {name}', { name: item.name }) : t('Actions')}
@@ -863,8 +869,9 @@ function Tree({ folderId, depth }: { folderId: string; depth: number }) {
   const sort = useSort()
   const visible = loaded?.filter((i) => !(isRoot && i.isFolder && i.name.toLowerCase() === TAGS_DIR && pins.some((p) => p.id === i.id)))
   const items = visible && sortItems(visible, sort)
+  const tiny = useWide(TINY)
   const creatingHere = useSidebarUi((s) => (s.creating?.parentId === folderId ? s.creating : null))
-  const form = creatingHere && <NameForm creating={creatingHere} depth={depth} />
+  const form = creatingHere && !tiny && <NameForm creating={creatingHere} depth={depth} />
   if (!items) {
     return (
       <>
@@ -1028,13 +1035,13 @@ function NotesHeader() {
   )
 }
 
-function NameForm({ creating, depth }: { creating: Creating; depth: number }) {
+/** Name state and submit for a new note or folder, shared by the inline form and the prompt. */
+function useNameForm(creating: Creating) {
   const createNote = useApp((s) => s.createNote)
   const createFolder = useApp((s) => s.createFolder)
   const close = () => useSidebarUi.getState().setCreating(null)
   const [name, setName] = useState('')
   const isFolder = creating.kind === 'folder'
-  const t = useT()
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const trimmed = name.trim()
@@ -1047,6 +1054,14 @@ function NameForm({ creating, depth }: { creating: Creating; depth: number }) {
       createNote(creating.parentId, trimmed)
     }
   }
+  return { name, setName, isFolder, close, submit }
+}
+
+const nameInputClass = 'min-w-0 flex-1 rounded-md border border-neutral-300 bg-transparent px-2 py-0.5 text-sm outline-none focus:border-teal-500 dark:border-neutral-700'
+
+function NameForm({ creating, depth }: { creating: Creating; depth: number }) {
+  const { name, setName, isFolder, close, submit } = useNameForm(creating)
+  const t = useT()
   const Icon = isFolder ? Folder : FileText
   return (
     <form onSubmit={submit} className="flex items-center gap-1.5 py-0.5 pr-1.5 min-[400px]:pr-2" style={indent(depth)}>
@@ -1060,9 +1075,67 @@ function NameForm({ creating, depth }: { creating: Creating; depth: number }) {
         onKeyDown={(e) => e.key === 'Escape' && close()}
         placeholder={isFolder ? t('Folder name') : t('Note name')}
         aria-label={isFolder ? t('New folder name') : t('New note name')}
-        className="min-w-0 flex-1 rounded-md border border-neutral-300 bg-transparent px-2 py-0.5 text-sm outline-none focus:border-teal-500 dark:border-neutral-700"
+        className={nameInputClass}
       />
     </form>
+  )
+}
+
+/** On very small screens: one prompt, for a new note and a new folder alike, in place of the inline form. */
+function NamePrompt() {
+  const tiny = useWide(TINY)
+  const creating = useSidebarUi((s) => s.creating)
+  if (!tiny || !creating) return null
+  return <NamePromptDialog key={`${creating.kind}:${creating.parentId}`} creating={creating} />
+}
+
+function NamePromptDialog({ creating }: { creating: Creating }) {
+  const { name, setName, isFolder, close, submit } = useNameForm(creating)
+  const t = useT()
+  const label = isFolder ? t('New folder name') : t('New note name')
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-1.5 backdrop-blur-sm backdrop-in"
+      role="dialog"
+      aria-modal="true"
+      aria-label={label}
+      onMouseDown={(e) => e.target === e.currentTarget && close()}
+    >
+      <form onSubmit={submit} className="w-full max-w-sm rounded-xl bg-white p-2.5 shadow-xl dark:bg-neutral-900">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h2 className="text-base font-semibold">{isFolder ? t('New folder') : t('New note')}</h2>
+          <button type="button" onClick={close} aria-label={t('Close')} title={t('Close')} className={`-my-1 -mr-1.5 ${closeButton}`}>
+            <X size={16} />
+          </button>
+        </div>
+        <input
+          autoFocus
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => e.key === 'Escape' && close()}
+          placeholder={isFolder ? t('Folder name') : t('Note name')}
+          aria-label={label}
+          className={`${nameInputClass} w-full py-1.5`}
+        />
+        <div className="mt-3 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={close}
+            className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800"
+          >
+            {t('Cancel')}
+          </button>
+          <button
+            type="submit"
+            disabled={!name.trim()}
+            className="rounded-md bg-teal-600 px-3 py-1.5 text-sm text-white hover:bg-teal-700 disabled:opacity-40 dark:bg-teal-600 dark:hover:bg-teal-500"
+          >
+            {t('Create')}
+          </button>
+        </div>
+      </form>
+    </div>,
+    document.body,
   )
 }
 
@@ -1079,7 +1152,7 @@ export function Sidebar() {
   if (!folder) return null
 
   return (
-    <nav ref={nav} {...root.props} {...menuTrigger(null)} className="sidebar-grid @container flex h-full flex-col gap-1 overflow-y-auto p-1.5 min-[400px]:p-2" aria-label={t('Notes')}>
+    <nav ref={nav} {...root.props} {...menuTrigger(null)} className="sidebar-grid @container flex h-full flex-col gap-1 overflow-y-auto px-1.5 py-2 min-[400px]:px-2" aria-label={t('Notes')}>
       <div
         title={folder.name}
         className="flex items-center gap-1.5 rounded-md px-1.5 min-[400px]:px-2 py-1 text-xs text-neutral-500"
@@ -1130,6 +1203,7 @@ export function Sidebar() {
       <ContextMenu />
       <ActionSheet />
       <MoveDialog />
+      <NamePrompt />
     </nav>
   )
 }
