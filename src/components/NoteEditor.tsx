@@ -485,7 +485,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
         </FloatingPanel>
       )}
       {menuOpen && (
-        <FloatingPanel name="menu" label={t('Actions')} side="right" editing={editing} onClose={closeNoteMenu}>
+        <FloatingPanel name="menu" label={t('Actions')} hideLabel side="right" editing={editing} onClose={closeNoteMenu}>
           <NoteMenuItems noteId={note.id} />
         </FloatingPanel>
       )}

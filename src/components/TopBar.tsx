@@ -59,11 +59,11 @@ function useDismiss(ref: RefObject<HTMLElement | null>, open: boolean, close: ()
 
 /**
  * On screens narrower than the Settings menu (23rem, plus a margin), a navbar
- * menu is a dialog with an even 0.75rem margin from the screen's edges, over a
- * dimmed page.
+ * menu is a dialog over a dimmed page: 0.75rem from the screen's sides, centred
+ * in its height.
  */
 const dialogOnSmall =
-  'max-[400px]:fixed max-[400px]:inset-x-3 max-[400px]:top-3 max-[400px]:bottom-auto max-[400px]:z-50 max-[400px]:m-0 max-[400px]:w-auto max-[400px]:max-w-none'
+  'max-[400px]:fixed max-[400px]:inset-x-3 max-[400px]:top-1/2 max-[400px]:bottom-auto max-[400px]:-translate-y-1/2 max-[400px]:z-50 max-[400px]:m-0 max-[400px]:w-auto max-[400px]:max-w-none'
 
 /** The dimmed page behind a menu shown as a dialog; a tap on it closes the menu. */
 function SmallScreenBackdrop({ onClose }: { onClose: () => void }) {
@@ -722,9 +722,9 @@ export function TopBar({ minimal = false }: { minimal?: boolean }) {
         <button
           type="button"
           // A 32px target like the note bar's buttons; pulled left so the icon stays where it was.
-          // 2px further out than atBarStart: an optical nudge, so its panel icon lines up by eye
-          // with the sidebar's (smaller) workspace icon below.
-          className={`-ml-1.5 max-[400px]:-ml-2.5 ${iconButton} text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800`}
+          // Pulled 8.5px into the bar's padding, so its panel icon's drawing starts where the
+          // sidebar's workspace icon's does below (measured: about 13px from the edge).
+          className={`-ml-[8.5px] ${iconButton} text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800`}
           onClick={toggleSidebar}
           aria-label={t('Toggle sidebar')}
         >

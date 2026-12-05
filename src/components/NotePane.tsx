@@ -352,7 +352,7 @@ function NoteTitle({ path, name }: { path: string[]; name: string }) {
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 max-[400px]:p-1.5"
           role="dialog"
           aria-modal="true"
-          aria-labelledby="rename-title"
+          aria-label={t('Rename note')}
           onMouseDown={(e) => e.target === e.currentTarget && setDraft(null)}
         >
           <form
@@ -362,8 +362,7 @@ function NoteTitle({ path, name }: { path: string[]; name: string }) {
               commit()
             }}
           >
-            <h2 id="rename-title" className="text-base font-semibold">{t('Rename note')}</h2>
-            <div className="mt-3 flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5">
               {nameInput}
               <span className="shrink-0 text-sm text-neutral-400">{ext}</span>
             </div>

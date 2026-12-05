@@ -1,10 +1,10 @@
 /* Shared looks for the two bars along the top: the site navbar and a note's name bar. */
 
 /**
- * Padding at each end of a bar (12px). With the end buttons pulled into it, their
- * icons sit 16px from the edge, in line with the note's text (12px below 400px wide).
+ * Padding at each end of a bar: 16px, or 12px below 400px wide, matching the
+ * sidebar's 8px / 6px rhythm.
  */
-export const barPadding = 'px-3'
+export const barPadding = 'px-4 max-[400px]:px-3'
 
 /** A bar's icon button: a 32px square target with its icon centred. */
 export const iconButton = 'flex size-8 shrink-0 items-center justify-center rounded-md'

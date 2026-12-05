@@ -5,7 +5,7 @@ import { allNotes, searchNoteText, useApp, type NoteEntry, type TextHit } from '
 import { displayName, matchNames, recentNotes } from './noteMatch'
 import { useT } from '../i18n'
 import { menuSide, useNavAtBottom } from './navPlacement'
-import { closeButton } from './barStyles'
+import { iconButton } from './barStyles'
 
 type TextSearchState =
   | { status: 'loading'; query: string }
@@ -180,21 +180,22 @@ export function SearchBox() {
   return (
     <div
       ref={box}
-      // On small screens the open box covers the whole navbar, so it has room to type.
-      className={`relative z-30 -ml-1 max-w-md flex-1 ${
+      // Open, it fills the navbar's free space; on small screens it covers the whole navbar,
+      // reaching the grid's outer edge (8px, 6px below 400px wide, like the sidebar's rows).
+      className={`relative z-30 -ml-1 flex-1 ${
         expanded
-          ? 'max-md:absolute max-md:inset-0 max-md:ml-0 max-md:flex max-md:max-w-none max-md:items-center max-md:gap-2 max-md:bg-(--navbar-bg) max-md:px-3'
+          ? 'max-md:absolute max-md:inset-0 max-md:ml-0 max-md:flex max-md:items-center max-md:bg-(--navbar-bg) max-md:px-2 max-[400px]:px-1.5!'
           : ''
       }`}
     >
       {/* Collapsed, the box is just its icon; expanding slides the input out to the right. */}
-      {/* The input and its list: on small screens the list hangs from the input itself. */}
+      {/* The input and its list, which opens just past the navbar's border like its other menus. */}
       <div className="relative min-w-0 flex-1">
         <label
           title={expanded ? undefined : `${t('Search notes')} (${modLabel}P)`}
           className={`flex h-8 items-center gap-2 overflow-hidden rounded-md px-2 text-sm transition-[width,background-color] duration-200 ease-out ${
             expanded
-              ? `w-full bg-neutral-100 dark:bg-neutral-900 ${showList ? (atBottom ? 'max-md:rounded-t-none' : 'max-md:rounded-b-none') : ''}`
+              ? 'w-full bg-neutral-100 dark:bg-neutral-900'
               : 'w-8 cursor-pointer hover:bg-neutral-100 dark:hover:bg-neutral-800'
           }`}
         >
@@ -236,6 +237,24 @@ export function SearchBox() {
             aria-activedescendant={showList && optionCount > 0 ? `${listId}-${activeIndex}` : undefined}
             className={`w-full min-w-0 bg-transparent outline-none placeholder:text-neutral-400 ${expanded ? '' : 'cursor-pointer'}`}
           />
+          {/* Small screens: closes the open search, at the box's right end (flush with its edge). */}
+          {expanded && (
+            <button
+              type="button"
+              // Keep focus in the input until the click lands, so the box doesn't fold first.
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={(e) => {
+                e.preventDefault()
+                collapse()
+                input.current?.blur()
+              }}
+              aria-label={t('Close search')}
+              // A shade darker than the box on hover (the box itself is neutral-100 / 900).
+              className={`-mr-2 ${iconButton} text-neutral-500 hover:bg-neutral-200 md:hidden dark:hover:bg-neutral-800`}
+            >
+              <X size={17} />
+            </button>
+          )}
         </label>
         {showList && (
           <div
@@ -246,7 +265,7 @@ export function SearchBox() {
             // Keep focus in the input while clicking options.
             onMouseDown={(e) => e.preventDefault()}
             // On small screens the list joins the input's edge, at the input's width.
-            className={`navbar-popup absolute left-0 z-20 ${menuSide(atBottom)} max-h-[min(28rem,70vh)] w-full min-w-72 overflow-y-auto rounded-popup border border-neutral-200 bg-white p-1 text-sm shadow-lg max-md:my-0 max-md:min-w-0 ${atBottom ? 'max-md:rounded-b-none' : 'max-md:rounded-t-none'} dark:border-neutral-800 dark:bg-neutral-900`}
+            className={`navbar-popup absolute left-0 z-20 ${menuSide(atBottom, 'icon')} max-h-[min(28rem,70vh)] w-full min-w-72 overflow-y-auto rounded-popup border border-neutral-200 bg-white p-1 text-sm shadow-lg max-md:min-w-0 ${atBottom ? 'rounded-b-none border-b-0' : 'rounded-t-none border-t-0'} dark:border-neutral-800 dark:bg-neutral-900`}
           >
             {textSearch ? (
               <>
@@ -331,22 +350,6 @@ export function SearchBox() {
           </div>
         )}
       </div>
-      {expanded && (
-        <button
-          type="button"
-          // Keep focus in the input until the click lands, so the box doesn't fold first.
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => {
-            collapse()
-            input.current?.blur()
-          }}
-          aria-label={t('Close search')}
-          className={`${closeButton} md:hidden`}
-        >
-          {/* 17px, like the navbar's other icons. */}
-          <X size={17} />
-        </button>
-      )}
     </div>
   )
 }

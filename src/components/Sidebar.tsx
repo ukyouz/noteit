@@ -115,10 +115,11 @@ function sortItems(items: DriveItem[], { by, foldersFirst }: SortPrefs): DriveIt
 
 const DRAG_TYPE = 'application/x-noteit-item'
 const EXPAND_ON_HOVER_MS = 600
-const indent = (depth: number) => ({ paddingLeft: 8 + depth * 14 })
-/** Under the icons: past the arrow slot (16px) and its gap (6px). */
-const indentText = (depth: number) => ({ paddingLeft: indent(depth).paddingLeft + 22 })
-const rowClass = 'flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-left text-sm'
+// The sidebar's rhythm: 8px (16px a level), or 6px (12px a level) below 400px wide; see .sidebar-grid.
+const indent = (depth: number) => ({ paddingLeft: `calc(var(--row-pad) + ${depth} * var(--indent-step))` })
+/** Under the icons: past the arrow slot (14px, the arrow's own size) and its gap (6px). */
+const indentText = (depth: number) => ({ paddingLeft: `calc(var(--row-pad) + ${depth} * var(--indent-step) + 20px)` })
+const rowClass = 'flex w-full items-center gap-1.5 rounded-md px-1.5 min-[400px]:px-2 py-1 text-left text-sm'
 
 /**
  * Where "New note" and "New folder" create: inside the active folder, else
@@ -784,7 +785,7 @@ function FileRow({ item, depth }: { item: DriveItem; depth: number }) {
       className={`${rowClass} ${dragging ? 'opacity-40' : ''} ${deleting ? deletingClass : ''} ${selected ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-800 dark:text-white' : 'text-neutral-900 hover:bg-neutral-100 dark:text-neutral-100 dark:hover:bg-neutral-900'}`}
     >
       {/* Lines the icon up with folders', which have an arrow here. */}
-      <span className="w-4 shrink-0" />
+      <span className="w-3.5 shrink-0" />
       <FileText size={15} className="shrink-0" />
       <span className="truncate">{item.name.replace(/\.(md|markdown)$/i, '')}</span>
     </button>
@@ -811,7 +812,7 @@ function FolderRow({ item, depth }: { item: DriveItem; depth: number }) {
         {...menuTrigger(item.id)}
         // The row's hover shade comes from the name only: over the arrow, just the arrow changes.
         aria-disabled={deleting || undefined}
-        className={`flex items-center gap-1.5 rounded-md pr-2 ${dragging ? 'opacity-40' : ''} ${deleting ? deletingClass : ''} ${active ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-800 dark:text-white' : 'text-neutral-900 has-[[data-folder-name]:hover]:bg-neutral-100 dark:text-neutral-100 dark:has-[[data-folder-name]:hover]:bg-neutral-900'}`}
+        className={`flex items-center gap-1.5 rounded-md pr-1.5 min-[400px]:pr-2 ${dragging ? 'opacity-40' : ''} ${deleting ? deletingClass : ''} ${active ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-800 dark:text-white' : 'text-neutral-900 has-[[data-folder-name]:hover]:bg-neutral-100 dark:text-neutral-100 dark:has-[[data-folder-name]:hover]:bg-neutral-900'}`}
       >
         {/* The arrow opens and closes the folder; clicking the name selects it,
             and double-clicking it opens or closes it too. The arrow's button
@@ -826,7 +827,7 @@ function FolderRow({ item, depth }: { item: DriveItem; depth: number }) {
           // Hovering darkens the arrow only, no background.
           className="flex shrink-0 items-center self-stretch text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200"
         >
-          <span className="flex h-6 w-4 items-center justify-center">
+          <span className="flex h-6 w-3.5 items-center justify-center">
             <ChevronRight size={14} className={`transition-transform ${open ? 'rotate-90' : ''}`} />
           </span>
         </button>
@@ -868,11 +869,11 @@ function Tree({ folderId, depth }: { folderId: string; depth: number }) {
     return (
       <>
         {form}
-        <p className="px-2 py-1 text-xs text-neutral-400" style={indentText(depth)}>{t('Loading…')}</p>
+        <p className="px-1.5 min-[400px]:px-2 py-1 text-xs text-neutral-400" style={indentText(depth)}>{t('Loading…')}</p>
       </>
     )
   }
-  if (items.length === 0 && !form) return <p className="px-2 py-1 text-xs text-neutral-400" style={indentText(depth)}>{t('Empty')}</p>
+  if (items.length === 0 && !form) return <p className="px-1.5 min-[400px]:px-2 py-1 text-xs text-neutral-400" style={indentText(depth)}>{t('Empty')}</p>
   return (
     <>
       {form}
@@ -925,7 +926,7 @@ function PinnedRow({ pin, nextId }: { pin: PinnedItem; nextId: string | null }) 
         placePin(id, before)
       }}
     >
-      {lineBefore && <div className="pointer-events-none absolute inset-x-1 -top-px h-0.5 rounded bg-teal-500" />}
+      {lineBefore && <div className="pointer-events-none absolute inset-x-1.5 min-[400px]:inset-x-2 -top-px h-0.5 rounded bg-teal-500" />}
       {item.isFolder ? <FolderRow item={item} depth={0} /> : <FileRow item={item} depth={0} />}
       {/* Shown on hover (always on touch screens, which have none), but not over the swiped-open actions. */}
       <button
@@ -933,7 +934,7 @@ function PinnedRow({ pin, nextId }: { pin: PinnedItem; nextId: string | null }) 
         onClick={() => usePins.getState().unpin(pin.id)}
         title={t('Unpin {name}', { name })}
         aria-label={t('Unpin {name}', { name })}
-        className="absolute top-0 right-1 flex h-7 items-center px-1 text-neutral-400 opacity-0 group-hover:opacity-100 group-has-[[data-swiped]]:hidden hover:text-neutral-700 focus:opacity-100 pointer-coarse:opacity-100 dark:hover:text-neutral-200"
+        className="absolute top-0 right-1.5 min-[400px]:right-2 flex h-7 items-center px-1 text-neutral-400 opacity-0 group-hover:opacity-100 group-has-[[data-swiped]]:hidden hover:text-neutral-700 focus:opacity-100 pointer-coarse:opacity-100 dark:hover:text-neutral-200"
       >
         <PinOff size={13} />
       </button>
@@ -976,16 +977,17 @@ function PinnedSection() {
         if (canPin(id)) placePin(id, null)
       }}
       // A dashed outline only while a drag is over it; otherwise just a line under it, above the tree.
-      className={`relative flex flex-col border pb-1 ${over ? 'rounded-md border-dashed border-teal-400' : 'border-transparent border-b-neutral-200 dark:border-b-neutral-800'} ${over ? 'bg-teal-50/50 dark:bg-teal-950/30' : ''}`}
+      // -mx-px: its (drop-target) border sits in the sidebar's padding, so its rows line up with the tree's.
+      className={`relative -mx-px flex flex-col border pb-1 ${over ? 'rounded-md border-dashed border-teal-400' : 'border-transparent border-b-neutral-200 dark:border-b-neutral-800'} ${over ? 'bg-teal-50/50 dark:bg-teal-950/30' : ''}`}
     >
-      <h2 className="mb-1 flex items-center gap-1.5 px-2 py-1 text-xs text-neutral-500">
+      <h2 className="mb-1 flex items-center gap-1.5 px-1.5 min-[400px]:px-2 py-1 text-xs text-neutral-500">
         <Pin size={12} className="shrink-0" /> {t('Pinned')}
       </h2>
-      {pins.length === 0 && <p className="px-2 pb-1 text-xs text-neutral-400">{t('Drag notes or folders here')}</p>}
+      {pins.length === 0 && <p className="px-1.5 min-[400px]:px-2 pb-1 text-xs text-neutral-400">{t('Drag notes or folders here')}</p>}
       {pins.map((pin, i) => (
         <PinnedRow key={pin.id} pin={pin} nextId={pins[i + 1]?.id ?? null} />
       ))}
-      {before === null && pins.length > 0 && <div className="pointer-events-none mx-1 h-0.5 rounded bg-teal-500" />}
+      {before === null && pins.length > 0 && <div className="pointer-events-none mx-1.5 min-[400px]:mx-2 h-0.5 rounded bg-teal-500" />}
     </section>
   )
 }
@@ -996,7 +998,7 @@ function NotesHeader() {
   const t = useT()
   return (
     <div className="mb-1 flex items-center gap-1 pt-1 text-xs text-neutral-500">
-      <h2 className="flex min-w-0 flex-1 items-center gap-1.5 px-2 py-1">
+      <h2 className="flex min-w-0 flex-1 items-center gap-1.5 px-1.5 min-[400px]:px-2 py-1">
         <FileText size={12} className="shrink-0" /> {t('Notes')}
       </h2>
       <label className="flex h-5.5 min-w-0 items-center gap-1 rounded-md px-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-900" title={t('Sort by')}>
@@ -1047,8 +1049,8 @@ function NameForm({ creating, depth }: { creating: Creating; depth: number }) {
   }
   const Icon = isFolder ? Folder : FileText
   return (
-    <form onSubmit={submit} className="flex items-center gap-1.5 py-0.5 pr-1" style={indent(depth)}>
-      <span className="w-4 shrink-0" />
+    <form onSubmit={submit} className="flex items-center gap-1.5 py-0.5 pr-1.5 min-[400px]:pr-2" style={indent(depth)}>
+      <span className="w-3.5 shrink-0" />
       <Icon size={15} className="shrink-0 text-neutral-400" />
       <input
         autoFocus
@@ -1077,21 +1079,21 @@ export function Sidebar() {
   if (!folder) return null
 
   return (
-    <nav ref={nav} {...root.props} {...menuTrigger(null)} className="@container flex h-full flex-col gap-1 overflow-y-auto p-2" aria-label={t('Notes')}>
+    <nav ref={nav} {...root.props} {...menuTrigger(null)} className="sidebar-grid @container flex h-full flex-col gap-1 overflow-y-auto p-1.5 min-[400px]:p-2" aria-label={t('Notes')}>
       <div
         title={folder.name}
-        className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-neutral-500"
+        className="flex items-center gap-1.5 rounded-md px-1.5 min-[400px]:px-2 py-1 text-xs text-neutral-500"
       >
         <HardDrive size={14} className="shrink-0" />
         <span className="truncate">{folder.name}</span>
       </div>
-      <div className="flex gap-1">
+      <div className="flex gap-1.5 min-[400px]:gap-2">
         <button
           type="button"
           onClick={() => startCreating('note')}
           title={t('New note in the selected folder')}
           aria-label={t('New note')}
-          className="flex h-6.5 flex-1 items-center justify-center gap-1.5 rounded-md border border-neutral-300 bg-white px-2 py-1 text-xs text-neutral-900 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800"
+          className="flex h-6.5 flex-1 items-center justify-center gap-1.5 rounded-md border border-neutral-300 bg-white px-1.5 min-[400px]:px-2 py-1 text-xs text-neutral-900 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800"
         >
           <Plus size={14} className="shrink-0" /> <span className={narrowHidden}>{t('New note')}</span>
         </button>
@@ -1100,7 +1102,7 @@ export function Sidebar() {
           onClick={() => startCreating('folder')}
           title={t('New folder in the selected folder')}
           aria-label={t('New folder')}
-          className="flex h-6.5 flex-1 items-center justify-center gap-1.5 rounded-md border border-neutral-300 bg-white px-2 py-1 text-xs text-neutral-900 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800"
+          className="flex h-6.5 flex-1 items-center justify-center gap-1.5 rounded-md border border-neutral-300 bg-white px-1.5 min-[400px]:px-2 py-1 text-xs text-neutral-900 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800"
         >
           <FolderPlus size={14} className="shrink-0" /> <span className={narrowHidden}>{t('New folder')}</span>
         </button>
@@ -1109,7 +1111,7 @@ export function Sidebar() {
           onClick={browseAttachments}
           title={t('Browse and upload attachments')}
           aria-label={t('Attachments')}
-          className="flex h-6.5 shrink-0 items-center justify-center rounded-md border border-neutral-300 bg-white px-2 py-1 text-xs text-neutral-900 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800"
+          className="flex h-6.5 shrink-0 items-center justify-center rounded-md border border-neutral-300 bg-white px-1.5 min-[400px]:px-2 py-1 text-xs text-neutral-900 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800"
         >
           <Paperclip size={14} className="shrink-0" />
         </button>

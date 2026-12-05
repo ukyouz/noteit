@@ -121,7 +121,7 @@ const zhTW: Record<string, string> = {
   "Show tags and attributes": "顯示標籤與屬性",
   "Loading note": "正在載入筆記",
   "Note name": "筆記名稱",
-  "Rename note": "重新命名筆記",
+  "Rename note": "重新命名",
   "Link to a note": "連結到筆記",
   "No matching notes": "沒有符合的筆記",
   "Search notes": "搜尋筆記",

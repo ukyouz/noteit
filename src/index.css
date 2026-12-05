@@ -584,3 +584,16 @@ body {
 .dark .app-navbar .navbar-popup {
   color: var(--color-neutral-100);
 }
+
+/* The sidebar's spacing: 8px steps (rows 8px in, 16px a folder level), or 6px
+   steps below 400px wide, where the bars' padding is 12px. */
+.sidebar-grid {
+  --row-pad: 8px;
+  --indent-step: 16px;
+}
+@media (width < 400px) {
+  .sidebar-grid {
+    --row-pad: 6px;
+    --indent-step: 12px;
+  }
+}

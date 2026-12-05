@@ -11,6 +11,7 @@ export function FloatingPanel({
   side,
   editing,
   onClose,
+  hideLabel = false,
   children,
 }: {
   name: string
@@ -18,6 +19,8 @@ export function FloatingPanel({
   side: 'left' | 'right'
   editing: boolean
   onClose: () => void
+  /** Name it only for screen readers (a menu needs no visible title). */
+  hideLabel?: boolean
   children: ReactNode
 }) {
   const box = useRef<HTMLElement>(null)
@@ -86,9 +89,9 @@ export function FloatingPanel({
   return (
     // A layer over the note: the panel sits just below its top edge, at the left or
     // right, and (when the page scrolls as a whole) sticks below the note's bars.
-    // Its side gap lines up with the end toggles' backgrounds: 8px from the pane edge
-    // (the bar's 12px padding less 4px), 4px below 400px wide.
-    <div className={`pointer-events-none absolute inset-0 z-20 flex flex-col px-2 py-2 max-[400px]:px-1 ${side === 'left' ? 'items-start' : 'items-end'}`}>
+    // Its side gap lines up with the end toggles' backgrounds: 12px from the pane edge
+    // (the bar's 16px padding less 4px), 4px below 400px wide.
+    <div className={`pointer-events-none absolute inset-0 z-20 flex flex-col px-3 py-2 max-[400px]:px-1 ${side === 'left' ? 'items-start' : 'items-end'}`}>
     <section
       ref={box}
       aria-label={label}
@@ -100,8 +103,8 @@ export function FloatingPanel({
         aria-hidden
         className="absolute -top-1.5 size-3 rotate-45 border-t border-l border-neutral-200 bg-white dark:border-neutral-700 dark:bg-neutral-900"
       />
-      <h2 className="shrink-0 px-4 pt-3 max-[400px]:px-3 text-xs font-medium tracking-wide text-neutral-500 uppercase">{label}</h2>
-      <div className="min-h-0 overflow-y-auto px-4 pt-2 pb-3 max-[400px]:px-3">{children}</div>
+      {!hideLabel && <h2 className="shrink-0 px-4 pt-3 max-[400px]:px-3 text-xs font-medium tracking-wide text-neutral-500 uppercase">{label}</h2>}
+      <div className={`min-h-0 overflow-y-auto px-4 max-[400px]:px-3 ${hideLabel ? 'py-1.5' : 'pt-2 pb-3'}`}>{children}</div>
     </section>
     </div>
   )
