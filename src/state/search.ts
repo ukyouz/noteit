@@ -1,6 +1,6 @@
 import { type NoteEntry } from './tree'
 import { TEMP_PREFIX, noteCache } from './shared'
-import { useApp } from './store'
+import { useApp } from './useApp'
 
 export type TextHit = NoteEntry & { before: string; match: string; after: string }
 

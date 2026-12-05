@@ -1,10 +1,10 @@
-import type { State } from './store'
+import type { State } from './useApp'
 import { ATTACHMENTS_DIR } from '../notes/attachmentPaths'
 import { type DriveItem } from '../backends/types'
 import * as offline from '../offline'
 import { isOffline } from '../offline'
 import { type GetState, type SetState, TEMP_PREFIX, folderLoads, message } from './shared'
-import { useApp } from './store'
+import { useApp } from './useApp'
 
 /**
  * Load a folder's contents unless they're loaded or being loaded already.

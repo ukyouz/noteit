@@ -4,7 +4,7 @@ import { isOffline } from '../offline'
 import { t } from '../i18n'
 import { useSettings } from '../settings'
 import { type GetState, type SetState, TEMP_PREFIX, editorRef, message, noteCache, resolveId, savingIds, versions } from './shared'
-import { useApp } from './store'
+import { useApp } from './useApp'
 
 export type LeaveChoice = 'save' | 'discard' | 'cancel'
 

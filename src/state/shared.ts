@@ -1,4 +1,4 @@
-import type { State } from './store'
+import type { State } from './useApp'
 import { type LinkMap } from '../notes/noteLinks'
 import { type LoadedNote } from '../backends/types'
 import { isOffline } from '../offline'

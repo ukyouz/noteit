@@ -7,7 +7,7 @@ import { t } from '../i18n'
 import { type GetState, type SetState, TEMP_PREFIX, bump, editorRef, message, noteCache, resolveId, versions } from './shared'
 import { showCreated, touchInTree } from './tree'
 import { tagHooks, tagOfItem } from '../notes/tagTree'
-import { useApp } from './store'
+import { useApp } from './useApp'
 
 /** 'offline': the latest save is kept on this device until it can reach storage. */
 export type SaveStatus = 'idle' | 'unsaved' | 'saving' | 'saved' | 'offline' | 'error'

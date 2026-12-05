@@ -15,7 +15,7 @@ import { useSettings } from '../settings'
 import { type GetState, type SetState, forgetNotes, message } from './shared'
 import { type SaveStatus, settlePendingSaves } from './save'
 import { confirmLeave } from './session'
-import { useApp } from './store'
+import { useApp } from './useApp'
 
 export const FOLDER_KEY = 'noteit.folder'
 
