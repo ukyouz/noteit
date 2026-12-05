@@ -705,7 +705,7 @@ export function TopBar({ minimal = false }: { minimal?: boolean }) {
           onClick={toggleSidebar}
           aria-label={t('Toggle sidebar')}
         >
-          <PanelLeft size={18} />
+          <PanelLeft size={18} className="text-neutral-600 dark:text-neutral-300" />
         </button>
       )}
       {/* The brand, in the accent color (teal), like the tab icon. Beside the sidebar
