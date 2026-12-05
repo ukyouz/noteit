@@ -330,13 +330,6 @@ function SettingsMenu() {
           <p id="editor-style-desc" className="mt-1.5 text-xs text-neutral-500">
             {t(editorStyles.find((s) => s.value === editorStyle)?.desc ?? '')}
           </p>
-          <SettingSwitch
-            id="full-width"
-            label={t('Full-width notes')}
-            desc={fullWidth ? t('Notes use all the room beside the sidebar.') : t('Notes stay in a column sized for easy reading.')}
-            on={fullWidth}
-            onChange={setFullWidth}
-          />
           <div className="mt-3">
             <div className="flex items-center justify-between gap-3">
               <label htmlFor="toc-depth" className="text-sm font-medium">{t('Contents depth')}</label>
@@ -356,6 +349,13 @@ function SettingsMenu() {
               {tocDepth === 1 ? t('The table of contents lists H1 headings only.') : t('The table of contents lists headings from H1 to H{n}.', { n: tocDepth })}
             </p>
           </div>
+          <SettingSwitch
+            id="full-width"
+            label={t('Full-width notes')}
+            desc={fullWidth ? t('Notes use all the room beside the sidebar.') : t('Notes stay in a column sized for easy reading.')}
+            on={fullWidth}
+            onChange={setFullWidth}
+          />
           <SettingSwitch
             id="autosave"
             label={t('Auto save')}
