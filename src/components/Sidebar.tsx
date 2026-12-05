@@ -825,7 +825,7 @@ function PinnedSection() {
       // A dashed outline only while a drag is over it; otherwise just a line under it, above the tree.
       className={`relative flex flex-col border pb-1 ${over ? 'rounded-md border-dashed border-teal-400' : 'border-transparent border-b-neutral-200 dark:border-b-neutral-800'} ${over ? 'bg-teal-50/50 dark:bg-teal-950/30' : ''}`}
     >
-      <h2 className="flex items-center gap-1.5 px-2 py-1 text-xs text-neutral-500">
+      <h2 className="mb-1 flex items-center gap-1.5 px-2 py-1 text-xs text-neutral-500">
         <Pin size={12} className="shrink-0" /> {t('Pinned')}
       </h2>
       {pins.length === 0 && <p className="px-2 pb-1 text-xs text-neutral-400">{t('Drag notes or folders here')}</p>}
@@ -842,7 +842,7 @@ function NotesHeader() {
   const { by, foldersFirst, set } = useSort()
   const t = useT()
   return (
-    <div className="flex items-center gap-1 pt-1 text-xs text-neutral-500">
+    <div className="mb-1 flex items-center gap-1 pt-1 text-xs text-neutral-500">
       <h2 className="flex min-w-0 flex-1 items-center gap-1.5 px-2 py-1">
         <FileText size={12} className="shrink-0" /> {t('Notes')}
       </h2>
