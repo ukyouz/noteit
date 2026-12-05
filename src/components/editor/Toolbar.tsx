@@ -306,11 +306,11 @@ export function Toolbar({ editor, className = '' }: { editor: Editor; className?
   return (
     <div className={`note-toolbar ${className} flex h-(--toolbar-h) shrink-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-neutral-200 bg-white px-3 dark:border-neutral-800 dark:bg-neutral-950`}>
       <div className={group}>{tools[0].map(button)}</div>
+      <div className={group}>{tools[1].map(button)}</div>
       <div className={group}>
         <HeadingSelect editor={editor} disabled={false} text={ta} />
         {tools[3].map(button)}
       </div>
-      <div className={group}>{tools[1].map(button)}</div>
       <div className={group}>
         <ListSelect editor={editor} disabled={false} text={ta} />
         {tools[2].map(button)}
