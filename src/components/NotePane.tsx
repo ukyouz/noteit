@@ -1,8 +1,8 @@
-import { Columns2, FileCode, FileText, ImagePlus, Loader2, Info, MoreHorizontal, Pencil, Save, TextCursorInput, X } from 'lucide-react'
+import { FileText, ImagePlus, Loader2, Info, MoreHorizontal, Pencil, Save, TextCursorInput, X } from 'lucide-react'
 import { activeEditor, openAttachmentBrowser } from '../editorExtensions/imageExtension'
 import { atBarEnd, atBarStart, barPadding, iconButton, iconOnlyBelowLarge, iconOnlyOnMobile } from './barStyles'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { togglePlaintext, toggleSideBySide, useNoteMenu, useRenameRequest } from './noteMenu'
+import { useNoteMenu, useRenameRequest, ViewModeSelect } from './noteMenu'
 import { useShallow } from 'zustand/react/shallow'
 import { isModKey, modLabel } from '../utils/shortcuts'
 import { useSettings } from '../settings'
@@ -31,10 +31,7 @@ export function NotePane() {
   const noteReadOnly = useApp((s) => s.noteReadOnly)
   const setEditing = useApp((s) => s.setEditing)
   const cancelEditing = useApp((s) => s.cancelEditing)
-  const rawMode = useApp((s) => s.rawMode)
   // The toolbar has its own Markdown switch; block style has no toolbar, so it goes here.
-  const split = useSettings((s) => s.sideBySide)
-  const plain = rawMode
   const path = useApp(useShallow((s) => (s.note ? pathOf(s.note.id, s) : [])))
   const hasNote = !!note
   const historyOpen = useHistory((s) => !!note && s.noteId === note.id)
@@ -116,33 +113,7 @@ export function NotePane() {
         {/* Edit switches to edit mode; Save saves and switches back to view mode;
             Cancel switches back without saving. */}
         {tiny && <NoteMenu />}
-        {editing && !tiny && (
-          <button
-            type="button"
-            onClick={toggleSideBySide}
-            aria-pressed={split}
-            title={t('Show the preview beside the markdown text')}
-            className={`flex shrink-0 items-center gap-1.5 rounded-md border border-transparent px-2 h-8 text-sm ${iconOnlyOnMobile.button} ${split ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'}`}
-          >
-            <Columns2 size={16} />
-            <span className={iconOnlyOnMobile.label}>{t('Side by side')}</span>
-          </button>
-        )}
-        {editing && !tiny && (
-          // 32px tall, like every button of the bar.
-          // 8px padding, like the icon buttons, so its text sits as far from Cancel as the
-          // page info icon from Save. On mobile (below md, where the sidebar becomes a drawer), only its icon.
-          <button
-            type="button"
-            onClick={togglePlaintext}
-            aria-pressed={plain}
-            title={plain ? t('Back to the formatted editor') : t('Edit the markdown text')}
-            className={`-ml-1.5 flex shrink-0 items-center gap-1.5 rounded-md border border-transparent px-2 h-8 text-sm ${iconOnlyOnMobile.button} ${plain ? 'bg-neutral-200 text-neutral-900 dark:bg-neutral-700 dark:text-white' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'}`}
-          >
-            <FileCode size={16} />
-            <span className={iconOnlyOnMobile.label}>{t('Plaintext mode')}</span>
-          </button>
-        )}
+        {editing && !tiny && <ViewModeSelect labelClassName={iconOnlyBelowLarge.label} />}
         {/* History and Edit (Save then Cancel while editing, when History hides) sit close
             together, apart from the page info toggle; below lg (1024px) Cancel and Save
             show only their icons, in buttons the size of the panel toggles (32px). */}
