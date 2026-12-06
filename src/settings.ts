@@ -9,7 +9,6 @@ const FULL_WIDTH_KEY = 'noteit.fullWidth'
 const PANEL_WIDTH_KEY = 'noteit.panelWidth'
 const PANEL_OPEN_KEY = 'noteit.panelOpen'
 const TAG_PANEL_WIDTH_KEY = 'noteit.tagPanelWidth'
-const INFO_OPEN_KEY = 'noteit.infoOpen'
 const SIDE_DIFF_KEY = 'noteit.sideBySideDiff'
 const SIDE_BY_SIDE_KEY = 'noteit.sideBySide'
 const PLAIN_TEXT_KEY = 'noteit.plainText'
@@ -133,9 +132,6 @@ type Settings = {
   /** Width in px of that panel beside a tag note, kept apart from other notes'. */
   tagPanelWidth: number
   setTagPanelWidth: (width: number) => void
-  /** Show the note's info (created and modified times) at the bottom of the panel. Folded by default. */
-  infoOpen: boolean
-  setInfoOpen: (open: boolean) => void
   /** Show a version's changes in two columns (before, after) instead of one. Off by default. */
   sideBySideDiff: boolean
   setSideBySideDiff: (on: boolean) => void
@@ -241,11 +237,6 @@ export const useSettings = create<Settings>((set) => ({
   setPlainText(plainText) {
     keep(PLAIN_TEXT_KEY, plainText, false, flag)
     set({ plainText })
-  },
-  infoOpen: loadFlag(INFO_OPEN_KEY, false),
-  setInfoOpen(infoOpen) {
-    keep(INFO_OPEN_KEY, infoOpen, false, flag)
-    set({ infoOpen })
   },
   sideBySideDiff: loadFlag(SIDE_DIFF_KEY, false),
   setSideBySideDiff(sideBySideDiff) {
