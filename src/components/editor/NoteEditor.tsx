@@ -264,6 +264,20 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
     flushRef.current = flush
   }, [flush])
 
+  // Leaving the app (switching away, closing the installed app) saves at once instead of
+  // waiting for the timer; if the upload fails, the edit is kept on this device.
+  useEffect(() => {
+    const leave = () => {
+      if (document.visibilityState === 'hidden' && dirty.current && useSettings.getState().autoSave) flushRef.current()
+    }
+    document.addEventListener('visibilitychange', leave)
+    window.addEventListener('pagehide', leave)
+    return () => {
+      document.removeEventListener('visibilitychange', leave)
+      window.removeEventListener('pagehide', leave)
+    }
+  }, [])
+
   // Give links new addresses (a linked note moved): an edit while editing; in
   // view mode only what's shown changes, and the app saves the file itself.
   const relink = useCallback(

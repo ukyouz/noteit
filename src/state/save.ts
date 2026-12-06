@@ -258,8 +258,8 @@ export function createSaveSlice(set: SetState, get: GetState): SaveSlice {
             conflict: null,
           })
         } catch (e) {
-          if (isOffline(e)) {
-            // Keep it on this device; it goes to storage when back online.
+          if (!(e instanceof ConflictError)) {
+            // Keep it on this device whatever went wrong (offline, signed out, a server error), so closing the app loses nothing; it goes to storage when it can.
             const root = get().folder?.id
             const cachedNote = noteCache.get(id)
             if (root) {
@@ -273,7 +273,8 @@ export function createSaveSlice(set: SetState, get: GetState): SaveSlice {
               await countOffline()
             }
             if (cachedNote) void offline.keepNote({ ...cachedNote, markdown: text })
-            if (isOpen()) set({ saveStatus: get().saveStatus === 'saving' ? 'offline' : get().saveStatus })
+            if (!isOffline(e)) set({ error: message(e), ...(isOpen() ? { saveStatus: 'error' as const } : {}) })
+            else if (isOpen()) set({ saveStatus: get().saveStatus === 'saving' ? 'offline' : get().saveStatus })
           } else if (!isOpen()) set({ error: message(e) })
           else if (e instanceof ConflictError) set({ conflict: { markdown: text }, saveStatus: 'error' })
           else set({ error: message(e), saveStatus: 'error' })
