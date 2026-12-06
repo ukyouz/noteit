@@ -31,7 +31,8 @@ import { ServiceIcon } from './ServiceIcons'
 import { supportsLocalFolders } from '../backends/local/localFolder'
 import { TOC_DEPTH_CHOICES, TRASH_DAYS_CHOICES, useSettings, type EditorStyle, type NavPosition, type TocDepth, type TrashDays } from '../settings'
 import { NavAtBottom, menuSide, useNavAtBottom } from './navPlacement'
-import { useApp } from '../state'
+import { useApp, flushOutbox } from '../state'
+import { useSignInNeeded } from '../backends/google/auth'
 import { SearchBox } from './SearchBox'
 import { Logo } from './Logo'
 import { useTheme, type Theme } from '../utils/theme'
@@ -95,6 +96,15 @@ const syncLook: Record<Sync, { icon: LucideIcon; label: string; title: string; c
   error: { icon: CloudAlert, label: 'Not saved', title: 'Your latest changes couldn’t be saved', className: 'text-red-200' },
 }
 
+async function signInAgain(source: keyof typeof providers) {
+  try {
+    await providers[source].signIn()
+    await flushOutbox()
+  } catch {
+    // Cancelled or failed: the button stays for another try.
+  }
+}
+
 function SyncStatus() {
   const sync = useApp((s): Sync => {
     if (s.saveStatus === 'error' || s.conflict) return 'error'
@@ -126,6 +136,21 @@ function SyncStatus() {
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [sync])
+
+  const signInNeeded = useSignInNeeded((s) => s.needed)
+  // The sign-in ran out and renewing it needs a click: this button is that click, then the kept saves upload.
+  if (signInNeeded && isCloud(source))
+    return (
+      <button
+        type="button"
+        onClick={() => void signInAgain(source)}
+        title={t('Your Google sign-in has expired. Sign in again to keep saving.')}
+        className="flex items-center gap-1 rounded-md bg-white/15 px-2 py-1 text-xs font-semibold text-amber-200 hover:bg-white/25"
+      >
+        <CloudAlert size={17} />
+        <span>{t('Sign in again')}</span>
+      </button>
+    )
 
   return (
     <span

@@ -44,6 +44,27 @@ reproduces how it behaves.
 The first sign-in opens a folder called **noteit** at the top of My Drive (made if missing).
 Rename it, pick another folder or start a new one from the account menu.
 
+### Staying signed in (hosted)
+
+In the browser alone, Google's sign-in expires after about an hour and can't renew itself
+in an installed app. On Cloudflare Pages, the functions in `functions/api/auth/google` keep
+a refresh token in an HttpOnly cookie instead, so a user signs in once and stays signed in
+across relaunches and updates. Without them (the dev server) the popup sign-in is used.
+
+1. In the OAuth client, add `https://<your-domain>/api/auth/google/callback` to
+   *Authorized redirect URIs* (and `http://localhost:8788/...` to try it with
+   `npx wrangler pages dev dist`).
+2. Set the server's settings on the Pages project (the secret is never in the app):
+
+```bash
+npx wrangler pages secret put GOOGLE_CLIENT_ID --project-name noteit
+npx wrangler pages secret put GOOGLE_CLIENT_SECRET --project-name noteit
+```
+
+   If you set `VITE_GOOGLE_SCOPE`, also set `GOOGLE_SCOPE` to the same value.
+3. Deploy. While the consent screen is in *Testing*, Google ends refresh tokens after
+   7 days; publish it (drive.file needs no review) for them to last.
+
 ### About the Drive scope
 
 The app requests `drive.file` by default. Google treats it as non-sensitive, so a public

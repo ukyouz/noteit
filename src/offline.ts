@@ -2,6 +2,7 @@
 // notes and folder lists last seen, and an outbox of saves that couldn't
 // reach storage yet. One small IndexedDB key-value store.
 
+import { SignInNeeded } from './backends/google/auth'
 import { ConflictError, LocalFileError, type DriveItem, type LoadedNote } from './backends/types'
 
 const DB = 'noteit'
@@ -47,9 +48,9 @@ export const toOutbox = (root: string, e: OutboxEntry) => put(`outbox:${root}:${
 export const outbox = (root: string) => allWith<OutboxEntry>(`outbox:${root}:`)
 export const fromOutbox = (root: string, id: string) => del(`outbox:${root}:${id}`)
 
-/** A request that failed because there's no connection (rather than an answer from storage). */
+/** A request that failed because there's no connection, or no sign-in to use it with (rather than an answer from storage). */
 export const isOffline = (e: unknown) =>
-  !(e instanceof ConflictError || e instanceof LocalFileError) && (!navigator.onLine || e instanceof TypeError)
+  !(e instanceof ConflictError || e instanceof LocalFileError) && (!navigator.onLine || e instanceof TypeError || e instanceof SignInNeeded)
 
 /** A folder on this computer opened as the workspace, kept so it opens again next time. */
 export type KeptLocalFolder = { handle: FileSystemDirectoryHandle }

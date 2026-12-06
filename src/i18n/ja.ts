@@ -138,6 +138,8 @@ const ja: Record<string, string> = {
   "Plaintext": "プレーンテキスト",
   "No tags or attributes": "タグや属性はありません",
   "View mode": "表示モード",
+  "Sign in again": "再ログイン",
+  "Your Google sign-in has expired. Sign in again to keep saving.": "Google のログインが期限切れです。保存を続けるには再ログインしてください。",
   "Edit mode": "編集モード",
   "Side by side": "並べて表示",
   "Show the preview beside the markdown text": "マークダウンの横にプレビューを表示",

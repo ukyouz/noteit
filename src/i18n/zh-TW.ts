@@ -138,6 +138,8 @@ const zhTW: Record<string, string> = {
   "Plaintext": "純文字",
   "No tags or attributes": "沒有標籤或屬性",
   "View mode": "檢視模式",
+  "Sign in again": "重新登入",
+  "Your Google sign-in has expired. Sign in again to keep saving.": "Google 登入已過期，請重新登入以繼續儲存。",
   "Edit mode": "編輯模式",
   "Side by side": "並排",
   "Show the preview beside the markdown text": "在 Markdown 文字旁顯示預覽",

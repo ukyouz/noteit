@@ -107,6 +107,8 @@ export default defineConfig(({ command }) => ({
         // The app is one large script.
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallback: 'index.html',
+        // The sign-in functions answer on the server, never from the cached app.
+        navigateFallbackDenylist: [/^\/api\//],
         skipWaiting: true,
         clientsClaim: true,
         cleanupOutdatedCaches: true,
