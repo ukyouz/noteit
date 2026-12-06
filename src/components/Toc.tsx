@@ -1,6 +1,6 @@
 import type { Editor } from '@tiptap/react'
 import { useEditorState } from '@tiptap/react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type RefObject } from 'react'
 import { useT } from '../i18n'
 import { useSettings } from '../settings'
 
@@ -13,7 +13,7 @@ const domOf = (editor: Editor, pos: number) => {
 
 /** The note's headings, as links that scroll to them. */
 /** `onPick` runs after a heading is picked (a floating list closes then). */
-export function Toc({ editor, onPick }: { editor: Editor; onPick?: () => void }) {
+export function Toc({ editor, text, onPick }: { editor: Editor; text?: RefObject<HTMLTextAreaElement | null>; onPick?: () => void }) {
   const t = useT()
   const allHeadings = useEditorState({
     editor,
@@ -54,6 +54,17 @@ export function Toc({ editor, onPick }: { editor: Editor; onPick?: () => void })
   }, [editor, headings, navPosition])
 
   const go = (h: Heading) => {
+    // Markdown text mode: the formatted note is hidden, so move the text box's cursor to the heading.
+    const box = text?.current
+    if (box) {
+      const at = headingOffset(box.value, allHeadings.indexOf(h))
+      if (at >= 0) {
+        box.focus()
+        box.setSelectionRange(at, at)
+      }
+      onPick?.()
+      return
+    }
     domOf(editor, h.pos)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
     onPick?.()
   }
@@ -95,4 +106,20 @@ function scrollerOf(el: Element): Element | null {
     if (/auto|scroll/.test(getComputedStyle(node).overflowY)) return node
   }
   return null
+}
+
+/** Where the n-th heading line starts in markdown text (code fences skipped), or -1. */
+function headingOffset(md: string, n: number): number {
+  let fence = ''
+  let count = 0
+  let at = 0
+  for (const line of md.split('\n')) {
+    const f = /^ {0,3}(`{3,}|~{3,})/.exec(line)
+    if (f) {
+      if (!fence) fence = f[1][0]
+      else if (f[1][0] === fence) fence = ''
+    } else if (!fence && /^ {0,3}#{1,6}\s+\S/.test(line) && count++ === n) return at
+    at += line.length + 1
+  }
+  return -1
 }

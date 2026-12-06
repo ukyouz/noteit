@@ -144,7 +144,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
   const tocOpen = useSettings((s) => s.tocOpen)
   const tocFloating = useSettings((s) => s.tocFloating)
   const tocWidth = useSettings((s) => s.tocWidth)
-  const showToc = side && !textOnly && tocOpen
+  const showToc = side && tocOpen
   const panelFloating = useSettings((s) => s.panelFloating)
   const closeToc = useCallback(() => useSettings.getState().setTocFloating(false), [])
   const closePanel = useCallback(() => useSettings.getState().setPanelFloating(false), [])
@@ -355,8 +355,8 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
     frontRef.current = next
     setFront(next)
     if (rawEdits.current !== null) rawEdits.current = withFront(rawEdits.current, () => next)
-    // Side by side, the text box shows the new tags and fields too.
-    if (split) {
+    // In markdown mode, the text box shows the new tags and fields too.
+    if (raw) {
       setRawText((text) => {
         const updated = withFront(text, () => next)
         rawEdits.current = updated
@@ -387,16 +387,16 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
 
   const onRawChange = (text: string) => {
     setRawText(text)
-    // Side by side, tags and fields typed in the text show in the tag panel.
-    if (split) {
+    // Tags and fields typed in the text show in the tag panel.
+    if (raw) {
       const nextFront = splitFrontmatter(text).front
       if (nextFront !== frontRef.current) {
         frontRef.current = nextFront
         setFront(nextFront)
       }
     }
-    // Side by side, the preview shows the text shortly after each change (not as an edit of its own).
-    if (split && editor) {
+    // The preview, the contents and the word count follow the text shortly after each change (not as an edit of its own).
+    if (raw && editor) {
       window.clearTimeout(previewTimer.current)
       previewTimer.current = window.setTimeout(() => {
         editor.commands.setContent(splitFrontmatter(text).body, { contentType: 'markdown', emitUpdate: false })
@@ -538,7 +538,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
 
   // Wide panes: the toolbar tops the note's column only, so the contents and the
   // tags/attributes columns run up to the header beside it.
-  const inCenter = side && !textOnly
+  const inCenter = side
   const barInGrid = !!(editing && editor && editorStyle === 'toolbar' && inCenter)
   return (
     <div data-note-col data-toolbar={editing && editorStyle === 'toolbar' && !inCenter ? '' : undefined} className="flex min-h-0 flex-1 flex-col">
@@ -562,12 +562,12 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
         />
       )}
       {/* Narrow panes: the contents, and the tags and attributes, float over the note. */}
-      {!side && tocFloating && !textOnly && editor && (
+      {!side && tocFloating && editor && (
         <FloatingPanel name="toc" label={t('Contents')} side="left" editing={editing} onClose={closeToc}>
-          <Toc editor={editor} onPick={closeToc} />
+          <Toc editor={editor} text={textOnly ? textBox : undefined} onPick={closeToc} />
         </FloatingPanel>
       )}
-      {!side && panelFloating && !textOnly && (
+      {!side && panelFloating && (
         <FloatingPanel name="panel" label={t('Tag & attributes')} side="right" editing={editing} onClose={closePanel}>
           {(front || editing || isTagNote) && (
             <TagBar noteId={note.id} front={front} editing={editing} onChange={onFrontChange} side />
@@ -601,12 +601,12 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
           style={{ minWidth: showToc ? tocWidth : 0 }}
           className={`relative min-w-0 overflow-x-clip transition-[min-width] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none [body[data-resizing]_&]:transition-none ${fullWidth ? 'flex-none' : 'flex-1'}`}
         >
-          {side && !textOnly && editor && (
+          {side && editor && (
             <aside aria-label={t('Contents')} style={{ width: tocWidth }} className={`absolute inset-y-0 left-0 transition-[translate,opacity] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none [body[data-resizing]_&]:transition-none ${showToc ? 'translate-x-0 border-r border-neutral-200 bg-neutral-50 opacity-100 dark:border-neutral-800 dark:bg-neutral-950' : 'pointer-events-none -translate-x-full opacity-0'}`}>
               {showToc && <TocResizeHandle />}
               <div className={`toc-sticky sticky max-h-[calc(100dvh-6rem)] overflow-y-auto pt-[calc((var(--note-bar-h)-2rem)/2)] pb-8 pr-3 pl-4 ${barInGrid ? 'top-(--toolbar-h) tabs-under-toolbar' : 'top-0'}`}>
                 <h2 className="mb-2 flex h-8 items-center pl-8 text-xs font-medium tracking-wide text-neutral-500 uppercase">{t('Contents')}</h2>
-                <Toc editor={editor} />
+                <Toc editor={editor} text={textOnly ? textBox : undefined} />
               </div>
             </aside>
           )}
@@ -694,7 +694,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
         </div>
         {/* Wide panes: tags and attributes in a column beside the note, staying in view.
             Kept mounted while closed so it can slide shut. */}
-        {side && !textOnly && (
+        {side && (
           <aside
             data-tagbar
             aria-label={t('Tags and attributes')}
