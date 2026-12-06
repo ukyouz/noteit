@@ -1,6 +1,6 @@
 import { FileText, ImagePlus, Loader2, Info, MoreHorizontal, Pencil, Save, TextCursorInput, X } from 'lucide-react'
 import { activeEditor, openAttachmentBrowser } from '../editorExtensions/imageExtension'
-import { atBarEnd, atBarStart, barPadding, iconButton, iconOnlyBelowLarge, iconOnlyOnMobile } from './barStyles'
+import { atBarEnd, atBarStart, barPadding, iconButton, iconOnlyBelowLarge } from './barStyles'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useNoteMenu, useRenameRequest, ViewModeSelect } from './noteMenu'
 import { useShallow } from 'zustand/react/shallow'
