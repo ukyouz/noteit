@@ -498,7 +498,7 @@ function MoveFolderRow({ folder, isRoot = false, depth, id, from, open, toggle, 
           type="button"
           onClick={() => toggle(folder.id)}
           aria-label={expanded ? t('Collapse') : t('Expand')}
-          className={`flex size-6 shrink-0 items-center justify-center rounded text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 ${children && !subfolders?.length ? 'invisible' : ''}`}
+          className={`flex size-6 shrink-0 items-center justify-center rounded text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800`}
         >
           <ChevronRight size={14} className={`transition-transform ${expanded ? 'rotate-90' : ''}`} />
         </button>
@@ -509,7 +509,7 @@ function MoveFolderRow({ folder, isRoot = false, depth, id, from, open, toggle, 
           onDoubleClick={() => allowed && toggle(folder.id)}
           className="flex min-w-0 flex-1 items-center gap-1.5 rounded px-1 py-1 text-left enabled:hover:bg-neutral-100 disabled:opacity-50 dark:enabled:hover:bg-neutral-800"
         >
-          {isRoot ? <HardDrive size={14} className="shrink-0" /> : expanded ? <FolderOpen size={14} className="shrink-0" /> : <Folder size={14} className="shrink-0" />}
+          {expanded ? <FolderOpen size={14} className="shrink-0" /> : <Folder size={14} className="shrink-0" />}
           <span className="truncate">{folder.name}</span>
         </button>
       </div>
