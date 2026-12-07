@@ -394,9 +394,19 @@ function MoveDialogBody({ id, name, onClose }: { id: string; name: string; onClo
     return chain
   })
   const [target, setTarget] = useState<string | null>(null)
+  const [naming, setNaming] = useState<string | null>(null)
   if (!root) return null
+  const parent = target ?? from ?? root.id
+  const addFolder = () => {
+    const name = naming?.trim()
+    if (!name) return
+    if (!open[parent]) void loadFolderOnce(parent)
+    setOpen((o) => ({ ...o, [parent]: true }))
+    useApp.getState().createFolder(parent, name)
+    setNaming(null)
+  }
   const move = () => {
-    if (!target) return
+    if (!target || target === from) return
     useApp.getState().moveItem(id, target)
     onClose()
   }
@@ -411,10 +421,38 @@ function MoveDialogBody({ id, name, onClose }: { id: string; name: string; onClo
       footer={
         <>
           <button type="button" onClick={onClose} className={modalButton}>{t('Cancel')}</button>
-          <button type="button" disabled={!target} onClick={move} className={modalPrimaryButton}>{t('Move')}</button>
+          <button type="button" disabled={!target || target === from} onClick={move} className={modalPrimaryButton}>{t('Move')}</button>
         </>
       }
     >
+      {naming === null ? (
+        <button type="button" onClick={() => setNaming('')} className="mb-2 flex items-center gap-1.5 rounded px-1 py-1 text-sm text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800">
+          <FolderPlus size={14} /> {t('New folder')}
+        </button>
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            addFolder()
+          }}
+          className="mb-2"
+        >
+          <input
+            autoFocus
+            value={naming}
+            onChange={(e) => setNaming(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.stopPropagation()
+                setNaming(null)
+              }
+            }}
+            placeholder={t('New folder')}
+            aria-label={t('New folder')}
+            className="w-full rounded-md border border-neutral-300 bg-transparent px-2.5 py-1.5 text-sm outline-none focus:border-teal-500 dark:border-neutral-700"
+          />
+        </form>
+      )}
       <ul role="tree" aria-label={t('Folders')}>
         <MoveFolderRow
           folder={root}
@@ -447,7 +485,7 @@ function MoveFolderRow({ folder, isRoot = false, depth, id, from, open, toggle, 
   const expanded = !!open[folder.id]
   const subfolders = children?.filter((i) => i.isFolder && !i.id.startsWith(TEMP_PREFIX) && !(isRoot && i.name.toLowerCase() === TAGS_DIR))
   const here = folder.id === from
-  const allowed = !here && canMove(id, folder.id)
+  const allowed = here || canMove(id, folder.id)
   const picked = target === folder.id
   return (
     <li role="treeitem" aria-expanded={expanded} aria-selected={picked}>
@@ -468,7 +506,6 @@ function MoveFolderRow({ folder, isRoot = false, depth, id, from, open, toggle, 
           disabled={!allowed}
           onClick={() => setTarget(folder.id)}
           onDoubleClick={() => allowed && toggle(folder.id)}
-          title={here ? t('Already in this folder') : undefined}
           className="flex min-w-0 flex-1 items-center gap-1.5 rounded px-1 py-1 text-left enabled:hover:bg-neutral-100 disabled:opacity-50 dark:enabled:hover:bg-neutral-800"
         >
           {isRoot ? <HardDrive size={14} className="shrink-0" /> : expanded ? <FolderOpen size={14} className="shrink-0" /> : <Folder size={14} className="shrink-0" />}
