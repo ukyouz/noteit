@@ -194,7 +194,6 @@ export type WorkspaceSlice = {
   /** Sign in with a different account of the same service; each account keeps its own folder. */
   switchAccount: () => Promise<void>
   /** Move to the other cloud service, signing in there if needed. */
-  switchCloud: (source: CloudSource) => Promise<void>
   /** The workspace chooser; Google's folder picker under the drive.file scope. */
   chooseFolder: () => Promise<void>
   closeWorkspaceChooser: () => void
@@ -293,14 +292,6 @@ export function createWorkspaceSlice(set: SetState, get: GetState): WorkspaceSli
       }
       set({ ...emptyWorkspace, mode: 'loading' })
       await enterAccount()
-    },
-    async switchCloud(source) {
-      if (!(await confirmLeave())) return
-      await settlePendingSaves()
-      forgetNotes()
-      if (get().source === 'local') await offline.forgetLocalFolder()
-      rememberCloud(source)
-      await bootRemote(source)
     },
     async chooseFolder() {
       const { source } = get()

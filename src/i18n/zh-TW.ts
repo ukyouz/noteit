@@ -282,7 +282,7 @@ const zhTW: Record<string, string> = {
   "Open another folder": "開啟其他資料夾",
   "Open a folder on this computer": "開啟這台電腦上的資料夾",
   "Back to the demo": "回到示範",
-  "Use {service}": "使用 {service}",
+  "Switch to cloud": "切換到雲端",
   "Switch account": "切換帳號",
   "Sign out": "登出",
   "Rename folder": "重新命名資料夾",

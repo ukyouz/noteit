@@ -26,7 +26,7 @@ import { Modal } from './Modal'
 import { useWide } from '../utils/useWide'
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { Account } from '../backends/account'
-import { cloudSources, isCloud, isDemoMode, providers } from '../backends/cloud'
+import { isCloud, isDemoMode, providers } from '../backends/cloud'
 import { ServiceIcon } from './ServiceIcons'
 import { supportsLocalFolders } from '../backends/local/localFolder'
 import { TOC_DEPTH_CHOICES, TRASH_DAYS_CHOICES, useSettings, type EditorStyle, type NavPosition, type TocDepth, type TrashDays } from '../settings'
@@ -505,7 +505,6 @@ function AccountMenu() {
   const account = useApp((s) => s.account)
   const chooseFolder = useApp((s) => s.chooseFolder)
   const switchAccount = useApp((s) => s.switchAccount)
-  const switchCloud = useApp((s) => s.switchCloud)
   const renameWorkspace = useApp((s) => s.renameWorkspace)
   const newWorkspace = useApp((s) => s.newWorkspace)
   const signOut = useApp((s) => s.signOut)
@@ -564,18 +563,14 @@ function AccountMenu() {
                 <FolderSync size={15} /> {source === 'local' ? t('Open another folder') : t('Open a folder on this computer')}
               </button>
             )}
-            {source === 'local' &&
-              (isDemoMode ? (
+            {source === 'local' && (
+              <div className="mt-1 border-t border-neutral-200 pt-1 dark:border-neutral-800">
                 <button type="button" className={item} onClick={run(closeLocalFolder)}>
-                  <LogOut size={15} /> {t('Back to the demo')}
+                  {isDemoMode ? <LogOut size={15} /> : <Cloud size={15} />}{' '}
+                  {isDemoMode ? t('Back to the demo') : t('Switch to cloud')}
                 </button>
-              ) : (
-                cloudSources.map((c) => (
-                  <button key={c} type="button" className={item} onClick={run(() => switchCloud(c))}>
-                    <ServiceIcon source={c} size={15} /> {t('Use {service}', { service: providers[c].label })}
-                  </button>
-                ))
-              ))}
+              </div>
+            )}
           </div>
           </div>
         </MenuOrModal>

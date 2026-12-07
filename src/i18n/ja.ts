@@ -282,7 +282,7 @@ const ja: Record<string, string> = {
   "Open another folder": "別のフォルダを開く",
   "Open a folder on this computer": "このコンピュータのフォルダを開く",
   "Back to the demo": "デモに戻る",
-  "Use {service}": "{service} を使う",
+  "Switch to cloud": "クラウドに切り替え",
   "Switch account": "アカウントを切り替え",
   "Sign out": "ログアウト",
   "Rename folder": "フォルダ名を変更",
