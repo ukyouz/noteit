@@ -1,4 +1,4 @@
-import { FileText, ImagePlus, Plus, Loader2, Info, MoreHorizontal, Pencil, Save, TextCursorInput, X } from 'lucide-react'
+import { ImagePlus, Plus, Loader2, Info, MoreHorizontal, Pencil, Save, TextCursorInput, X } from 'lucide-react'
 import { activeEditor, openAttachmentBrowser } from '../editorExtensions/imageExtension'
 import { atBarEnd, atBarStart, barPadding, iconButton, iconOnlyBelowLarge } from './barStyles'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
@@ -74,16 +74,17 @@ export function NotePane() {
   if (!note) {
     return (
       <div className="flex flex-1 flex-col items-center justify-start gap-2 overflow-auto p-8 text-center text-neutral-500">
-        <FileText size={32} strokeWidth={1.5} />
-        <p className="font-medium text-neutral-700 dark:text-neutral-300">{t('Open a note')}</p>
-        <p className="text-sm">{t('Pick a markdown file from the sidebar, or create a new one.')}</p>
-        <button
-          type="button"
-          onClick={startNewNote}
-          className="mt-1 flex items-center gap-1.5 rounded-md border border-teal-600 px-3 h-8 text-sm font-medium text-teal-700 hover:bg-teal-50 dark:border-teal-500 dark:text-teal-400 dark:hover:bg-teal-950"
-        >
-          <Plus size={14} /> {t('New note')}
-        </button>
+        {/* Lined up with the recent notes' column below. */}
+        <div className="w-full max-w-sm text-left">
+          <Greeting />
+          <button
+            type="button"
+            onClick={startNewNote}
+            className="flex items-center gap-1.5 rounded-md border border-teal-600 px-3 h-8 text-sm font-medium text-teal-700 hover:bg-teal-50 dark:border-teal-500 dark:text-teal-400 dark:hover:bg-teal-950"
+          >
+            <Plus size={14} /> {t('New note')}
+          </button>
+        </div>
         <RecentNotesAndTags />
       </div>
     )
@@ -358,6 +359,15 @@ function NoteTitle({ path, name }: { path: string[]; name: string }) {
 }
 
 /** The most recently changed notes and the workspace's tags, as quick ways in when no note is open. */
+/** "Hi, Name" for a signed-in cloud account; nothing in the demo or a folder on this computer. */
+function Greeting() {
+  const t = useT()
+  const account = useApp((s) => s.account)
+  if (!account) return null
+  const name = account.name || account.email.split('@')[0]
+  return <p className="mb-3 text-base text-neutral-900 dark:text-neutral-100">{t('Hi, {name}!', { name })}</p>
+}
+
 function RecentNotesAndTags() {
   const t = useT()
   const openNote = useApp((s) => s.openNote)
@@ -389,15 +399,18 @@ function RecentNotesAndTags() {
   )
   // Strings compare equal between reads, so this one can be a shallow selector.
   const tags = useApp(useShallow((s) => tagNotes(s).map((n) => n.tag).sort((a, b) => a.localeCompare(b)).slice(0, 20)))
-  // A zero-height slot, always rendered: the lists hang below the centred header and
-  // fill in without moving it.
-  if (!recent.length && !tags.length) return <div className="h-0 w-full" />
+  // Say a list is empty only once what it's drawn from has loaded.
+  const notesLoaded = !!folder && !!children[folder.id]
+  const tagsLoaded = notesLoaded && (!tagsFolderId || !!children[tagsFolderId])
+  const empty = (text: string) => <p className="px-2 py-1 text-sm text-neutral-400">{text}</p>
   return (
     <div className="h-0 w-full">
     <div className="mx-auto mt-6 flex w-full max-w-sm flex-col gap-6 text-left">
-      {recent.length > 0 && (
-        <section>
-          <h2 className="mb-1.5 text-xs font-semibold text-neutral-500">{t('Recent notes')}</h2>
+      <section>
+        <h2 className="mb-1.5 text-xs font-semibold text-neutral-500">{t('Recent notes')}</h2>
+        {recent.length === 0 ? (
+          notesLoaded && empty(t('No notes yet'))
+        ) : (
           <ul className="flex flex-col">
             {recent.map(({ item, path }) => (
               <li key={item.id}>
@@ -412,11 +425,13 @@ function RecentNotesAndTags() {
               </li>
             ))}
           </ul>
-        </section>
-      )}
-      {tags.length > 0 && (
-        <section>
-          <h2 className="mb-1.5 text-xs font-semibold text-neutral-500">{t('Tags')}</h2>
+        )}
+      </section>
+      <section>
+        <h2 className="mb-1.5 text-xs font-semibold text-neutral-500">{t('Tags')}</h2>
+        {tags.length === 0 ? (
+          tagsLoaded && empty(t('No tags yet'))
+        ) : (
           <div className="flex flex-wrap gap-1.5">
             {tags.map((tag) => (
               <button
@@ -429,8 +444,8 @@ function RecentNotesAndTags() {
               </button>
             ))}
           </div>
-        </section>
-      )}
+        )}
+      </section>
     </div>
     </div>
   )
