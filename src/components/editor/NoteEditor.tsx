@@ -318,9 +318,12 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
       // Changed-line markers compare against the note as it was when editing started.
       editor.view.dispatch(resetChanges(editor.state))
       // Focus right away (Tiptap's focus() waits a frame), so typing straight
-      // after clicking Edit or pressing Cmd/Ctrl+E isn't lost.
-      editor.view.dispatch(editor.state.tr.setSelection(Selection.atEnd(editor.state.doc)).scrollIntoView())
-      editor.view.focus()
+      // after clicking Edit or pressing Cmd/Ctrl+E isn't lost. Not on touch screens, where
+      // focusing would open the keyboard at once.
+      if (!window.matchMedia('(pointer: coarse)').matches) {
+        editor.view.dispatch(editor.state.tr.setSelection(Selection.atEnd(editor.state.doc)))
+        editor.view.focus()
+      }
     } else {
       // The table and link menus only re-check on edits or cursor moves, so close them here.
       editor.view.dispatch(editor.state.tr.setMeta('tableMenu', 'hide').setMeta('linkMenu', 'hide'))
