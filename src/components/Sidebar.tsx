@@ -231,6 +231,20 @@ const cancelPress = () => {
   clearTimeout(pressTimer)
   pressStart = null
 }
+/** Opens the menu for a row, which becomes the active item as if clicked. */
+function openMenu(x: number, y: number, id: string | null) {
+  const ui = useSidebarUi.getState()
+  const item = id ? (findItem(id) ?? usePins.getState().pins.find((p) => p.id === id)) : undefined
+  if (item) {
+    if (item.isFolder) ui.setActiveFolder(item.id)
+    else {
+      ui.setActiveFolder(null)
+      void useApp.getState().openNote(item)
+    }
+  }
+  ui.setMenu({ x, y, id })
+}
+
 function menuTrigger(id: string | null) {
   return {
     onContextMenu: (e: ReactMouseEvent) => {
@@ -241,7 +255,7 @@ function menuTrigger(id: string | null) {
       // A finger is down (Android's long press): the tap that ends it opens nothing.
       if (pressStart) pressFired = true
       cancelPress()
-      useSidebarUi.getState().setMenu({ x: e.clientX, y: e.clientY, id })
+      openMenu(e.clientX, e.clientY, id)
     },
     onTouchStart: (e: ReactTouchEvent) => {
       if ((e.target as HTMLElement).closest('input, select, textarea') || e.touches.length !== 1) return
@@ -253,7 +267,7 @@ function menuTrigger(id: string | null) {
       pressTimer = setTimeout(() => {
         pressFired = true
         pressStart = null
-        useSidebarUi.getState().setMenu({ x, y, id })
+        openMenu(x, y, id)
       }, LONG_PRESS_MS)
     },
     onTouchMove: (e: ReactTouchEvent) => {
