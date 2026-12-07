@@ -124,7 +124,10 @@ const rowClass = 'flex w-full items-center gap-1.5 rounded-md px-1.5 min-[400px]
 function targetFolder(): string | null {
   const app = useApp.getState()
   const { activeFolderId } = useSidebarUi.getState()
-  if (activeFolderId && (activeFolderId === app.folder?.id || app.parentOf[activeFolderId])) return activeFolderId
+  if (activeFolderId && (activeFolderId === app.folder?.id || app.parentOf[activeFolderId])) {
+    // A highlighted note: create next to it.
+    return findItem(activeFolderId)?.isFolder === false ? app.parentOf[activeFolderId] : activeFolderId
+  }
   if (app.selectedId && app.parentOf[app.selectedId]) return app.parentOf[app.selectedId]
   return app.folder?.id ?? null
 }
@@ -231,17 +234,10 @@ const cancelPress = () => {
   clearTimeout(pressTimer)
   pressStart = null
 }
-/** Opens the menu for a row, which becomes the active item as if clicked. */
+/** Opens the menu for a row, which takes the highlight (a note isn't opened). */
 function openMenu(x: number, y: number, id: string | null) {
   const ui = useSidebarUi.getState()
-  const item = id ? (findItem(id) ?? usePins.getState().pins.find((p) => p.id === id)) : undefined
-  if (item) {
-    if (item.isFolder) ui.setActiveFolder(item.id)
-    else {
-      ui.setActiveFolder(null)
-      void useApp.getState().openNote(item)
-    }
-  }
+  if (id && findItem(id)) ui.setActiveFolder(id)
   ui.setMenu({ x, y, id })
 }
 
@@ -647,8 +643,8 @@ const deletingClass = 'pointer-events-none line-through opacity-50'
 function FileRow({ item, depth }: { item: DriveItem; depth: number }) {
   // A clicked folder takes the highlight from the open note, so only one row shows as selected.
   const isOpen = useApp((s) => s.selectedId === item.id)
-  const folderActive = useSidebarUi((s) => s.activeFolderId !== null)
-  const selected = isOpen && !folderActive
+  // A highlighted row (right-click, long press) also takes it, without opening.
+  const selected = useSidebarUi((s) => (s.activeFolderId ? s.activeFolderId === item.id : isOpen))
   const openNote = useApp((s) => s.openNote)
   const dragging = useSidebarUi((s) => s.dragId === item.id)
   const deleting = useApp((s) => !!s.deleting[item.id])
