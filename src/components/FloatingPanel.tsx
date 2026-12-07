@@ -60,7 +60,11 @@ export function FloatingPanel({
       const ownTop = layer.getBoundingClientRect().top + parseFloat(getComputedStyle(layer).paddingTop)
       panel.style.marginTop = `${below.getBoundingClientRect().top + tipBelowBar - ownTop}px`
       // When the page scrolls as a whole, it sticks at the same gap below the stuck bar.
-      if (panel.closest('.nav-top')) panel.style.top = `${bar.getBoundingClientRect().height + tipBelowBar}px`
+      // The bar sticks below a navbar that stays at the top (its own sticky `top`), so add that.
+      if (panel.closest('.nav-top')) {
+        const barTop = parseFloat(getComputedStyle(bar).top) || 0
+        panel.style.top = `${barTop + bar.getBoundingClientRect().height + tipBelowBar}px`
+      }
     }
     place()
     const observer = new ResizeObserver(place)
