@@ -396,7 +396,7 @@ function MoveDialogBody({ id, name, onClose }: { id: string; name: string; onClo
   const [target, setTarget] = useState<string | null>(null)
   const [naming, setNaming] = useState<string | null>(null)
   if (!root) return null
-  const parent = target ?? from ?? root.id
+  const parent = target ?? root.id
   const addFolder = () => {
     const name = naming?.trim()
     if (!name) return
@@ -419,7 +419,7 @@ function MoveDialogBody({ id, name, onClose }: { id: string; name: string; onClo
       onClose={onClose}
       title={t('Move “{name}” to', { name })}
       footerStart={
-        <button type="button" onClick={() => setNaming('')} className={`${modalButton} flex items-center gap-1.5`}>
+        <button type="button" disabled={!target} onClick={() => setNaming('')} className={`${modalButton} flex items-center gap-1.5`}>
           <FolderPlus size={14} /> {t('New folder')}
         </button>
       }
