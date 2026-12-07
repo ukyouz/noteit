@@ -9,7 +9,6 @@ import {
   FolderOpen,
   FolderPlus,
   HardDrive,
-  MoreHorizontal,
   Pin,
   PinOff,
   Plus,
@@ -18,7 +17,7 @@ import {
   type LucideIcon,
   Paperclip,
 } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode, useId, type MouseEvent as ReactMouseEvent, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type FormEvent, type MouseEvent as ReactMouseEvent, type TouchEvent as ReactTouchEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { create } from 'zustand'
 import { usePins, type PinnedItem } from '../notes/pins'
@@ -47,12 +46,6 @@ const useSidebarUi = create<{
   dragId: string | null
   overId: string | null
   menu: Menu | null
-  /** The row whose actions show in a sheet from the bottom (the swiped row's "…"). */
-  sheetId: string | null
-  setSheet: (id: string | null) => void
-  /** The row swiped open to show its actions (phones). */
-  swipedId: string | null
-  setSwiped: (id: string | null) => void
   setActiveFolder: (id: string | null) => void
   setCreating: (c: Creating | null) => void
   setDrag: (dragId: string | null) => void
@@ -65,10 +58,6 @@ const useSidebarUi = create<{
   overId: null,
   menu: null,
   setMenu: (menu) => set({ menu }),
-  sheetId: null,
-  setSheet: (sheetId) => set({ sheetId }),
-  swipedId: null,
-  setSwiped: (swipedId) => set({ swipedId }),
   setActiveFolder: (activeFolderId) => set({ activeFolderId }),
   setCreating: (creating) => set({ creating }),
   setDrag: (dragId) => set({ dragId, overId: null }),
@@ -228,24 +217,20 @@ function useDeleteKey(nav: RefObject<HTMLElement | null>) {
   }, [nav])
 }
 
-/** A touch anywhere but the swiped-open row closes it. */
-function useCloseSwipe() {
-  const swiped = useSidebarUi((s) => s.swipedId)
-  useEffect(() => {
-    if (!swiped) return
-    const onDown = (e: PointerEvent) => {
-      if (!(e.target as Element).closest?.(`[data-swipe-row="${CSS.escape(swiped)}"]`)) useSidebarUi.getState().setSwiped(null)
-    }
-    window.addEventListener('pointerdown', onDown, true)
-    return () => window.removeEventListener('pointerdown', onDown, true)
-  }, [swiped])
+/** How long a finger rests on a row before its menu opens. */
+const LONG_PRESS_MS = 500
+
+/**
+ * Opens the context menu for a row (null: the top level) on right-click, or on
+ * a long press with a finger (iOS fires no contextmenu event for it).
+ */
+let pressTimer: ReturnType<typeof setTimeout> | undefined
+let pressStart: { x: number; y: number } | null = null
+let pressFired = false
+const cancelPress = () => {
+  clearTimeout(pressTimer)
+  pressStart = null
 }
-
-/** The kind of pointer that last went down: touch screens don't get the context menu (rows swipe instead). */
-let lastPointer = 'mouse'
-window.addEventListener('pointerdown', (e) => (lastPointer = e.pointerType), true)
-
-/** Opens the context menu for a row (null: the top level) on right-click, with a mouse or pen. */
 function menuTrigger(id: string | null) {
   return {
     onContextMenu: (e: ReactMouseEvent) => {
@@ -253,9 +238,36 @@ function menuTrigger(id: string | null) {
       if ((e.target as HTMLElement).closest('input, select, textarea')) return
       e.preventDefault()
       e.stopPropagation()
-      // A long press on a touch screen: no menu, and none of the browser's either.
-      if (lastPointer === 'touch') return
+      // A finger is down (Android's long press): the tap that ends it opens nothing.
+      if (pressStart) pressFired = true
+      cancelPress()
       useSidebarUi.getState().setMenu({ x: e.clientX, y: e.clientY, id })
+    },
+    onTouchStart: (e: ReactTouchEvent) => {
+      if ((e.target as HTMLElement).closest('input, select, textarea') || e.touches.length !== 1) return
+      e.stopPropagation() // The innermost row wins over the list around it.
+      pressFired = false
+      const { clientX: x, clientY: y } = e.touches[0]
+      pressStart = { x, y }
+      clearTimeout(pressTimer)
+      pressTimer = setTimeout(() => {
+        pressFired = true
+        pressStart = null
+        useSidebarUi.getState().setMenu({ x, y, id })
+      }, LONG_PRESS_MS)
+    },
+    onTouchMove: (e: ReactTouchEvent) => {
+      const t0 = e.touches[0]
+      if (pressStart && Math.hypot(t0.clientX - pressStart.x, t0.clientY - pressStart.y) > 8) cancelPress()
+    },
+    onTouchEnd: cancelPress,
+    onTouchCancel: cancelPress,
+    // The tap that ends a long press doesn't open the row.
+    onClickCapture: (e: ReactMouseEvent) => {
+      if (!pressFired) return
+      pressFired = false
+      e.preventDefault()
+      e.stopPropagation()
     },
   }
 }
@@ -551,180 +563,6 @@ function ContextMenu() {
   )
 }
 
-const SWIPE_BUTTON_WIDTH = 44
-/** The gap before each button (Tailwind's gap-0.5). */
-const SWIPE_GAP = 2
-/** More actions than this and the last ones show, after a "…" that opens them all in a sheet. */
-const SWIPE_MAX_BUTTONS = 3
-
-/**
- * A row that a finger swipes left to show its actions (the context menu's)
- * as buttons behind it. Mouse and pen input is left alone.
- */
-function SwipeRow({ id, children }: { id: string; children: ReactNode }) {
-  // A pinned item has two rows (Pinned and the tree): each swipes on its own.
-  const rowKey = useId()
-  const open = useSidebarUi((s) => s.swipedId === rowKey)
-  usePins((s) => s.pins.some((p) => p.id === id)) // Re-render when Pin turns to Unpin.
-  /** The offset while a finger moves the row; null when it rests. */
-  const [drag, setDrag] = useState<number | null>(null)
-  const gesture = useRef<{ x: number; y: number; base: number; swiping: boolean } | null>(null)
-  const swallowClick = useRef(false)
-
-  const actions = menuEntries(id).filter((e): e is Exclude<MenuEntry, 'separator'> => e !== 'separator')
-  const more = actions.length > SWIPE_MAX_BUTTONS
-  const shown = more ? actions.slice(-(SWIPE_MAX_BUTTONS - 1)) : actions
-  const width = (shown.length + (more ? 1 : 0)) * (SWIPE_BUTTON_WIDTH + SWIPE_GAP)
-  const offset = drag ?? (open ? -width : 0)
-
-  const end = () => {
-    const g = gesture.current
-    gesture.current = null
-    if (!g?.swiping) return
-    swallowClick.current = true
-    useSidebarUi.getState().setSwiped((drag ?? 0) < -width / 2 ? rowKey : null)
-    setDrag(null)
-  }
-
-  const button = (key: string, label: string, onClick: (e: ReactMouseEvent<HTMLButtonElement>) => void, children: ReactNode, tone: string) => (
-    <button
-      key={key}
-      type="button"
-      onClick={(e) => {
-        e.stopPropagation()
-        onClick(e)
-      }}
-      title={label}
-      aria-label={label}
-      style={{ width: SWIPE_BUTTON_WIDTH }}
-      className={`flex shrink-0 items-center justify-center rounded-md ${tone}`}
-    >
-      {children}
-    </button>
-  )
-
-  return (
-    <div
-      data-swipe-row={rowKey}
-      data-swiped={open || undefined}
-      className="relative touch-pan-y overflow-hidden rounded-md"
-      onPointerDownCapture={(e) => {
-        if (e.pointerType !== 'touch' || actions.length === 0) return
-        gesture.current = { x: e.clientX, y: e.clientY, base: offset, swiping: false }
-      }}
-      onPointerMoveCapture={(e) => {
-        const g = gesture.current
-        if (!g) return
-        const dx = e.clientX - g.x
-        const dy = e.clientY - g.y
-        if (!g.swiping) {
-          if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) gesture.current = null
-          else if (Math.abs(dx) > 8) {
-            g.swiping = true
-            if (useSidebarUi.getState().swipedId !== rowKey) useSidebarUi.getState().setSwiped(null)
-          }
-          return
-        }
-        setDrag(Math.min(0, Math.max(-width - 24, g.base + dx)))
-      }}
-      onPointerUpCapture={end}
-      onPointerCancelCapture={end}
-      // A swipe isn't a tap, and a tap on a swiped row only closes it.
-      onClickCapture={(e) => {
-        if (!swallowClick.current && !open) return
-        if ((e.target as HTMLElement).closest('[data-swipe-actions]')) return
-        swallowClick.current = false
-        e.preventDefault()
-        e.stopPropagation()
-        useSidebarUi.getState().setSwiped(null)
-      }}
-    >
-      {offset < 0 && (
-        // Each button is its own rounded box, a gap apart (and from the row).
-        <div data-swipe-actions className="absolute inset-y-0 right-0 flex justify-end gap-0.5 py-px text-white" style={{ width }}>
-          {more &&
-            button(
-              'more',
-              t('More actions'),
-              () => {
-                useSidebarUi.getState().setSwiped(null)
-                useSidebarUi.getState().setSheet(id)
-              },
-              <MoreHorizontal size={16} />,
-              'bg-neutral-500 dark:bg-neutral-600',
-            )}
-          {shown.map((a) =>
-            button(
-              a.label,
-              a.label,
-              () => {
-                useSidebarUi.getState().setSwiped(null)
-                a.run()
-              },
-              <a.icon size={15} />,
-              // Unpin has its own colour, so it doesn't read as Pin switched on.
-              a.danger ? 'bg-red-600' : a.icon === PinOff ? 'bg-amber-600' : a.icon === Pin ? 'bg-teal-600' : 'bg-sky-600',
-            ),
-          )}
-        </div>
-      )}
-      <div
-        style={{ transform: offset ? `translateX(${offset}px)` : undefined, transition: drag === null ? 'transform 150ms ease-out' : 'none' }}
-        className={offset ? 'relative bg-neutral-50 dark:bg-neutral-950' : 'relative'}
-      >
-        {children}
-      </div>
-    </div>
-  )
-}
-
-/** A row's actions as a sheet from the bottom of the screen, for touch screens. */
-function ActionSheet() {
-  const id = useSidebarUi((s) => s.sheetId)
-  const close = () => useSidebarUi.getState().setSheet(null)
-  if (!id) return null
-  const item = findItem(id) ?? usePins.getState().pins.find((p) => p.id === id)
-  const entries = menuEntries(id)
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/60 backdrop-blur-sm backdrop-in" onClick={close}>
-      <div
-        role="dialog"
-        aria-label={item ? t('Actions for {name}', { name: item.name }) : t('Actions')}
-        onClick={(e) => e.stopPropagation()}
-        className="rounded-t-xl bg-white pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-lg dark:bg-neutral-900"
-      >
-        {item && <p className="truncate border-b border-neutral-200 px-4 py-3 text-xs text-neutral-500 dark:border-neutral-800">{item.name}</p>}
-        {entries.map((entry, i) =>
-          entry === 'separator' ? (
-            <div key={i} className="my-1 border-t border-neutral-200 dark:border-neutral-800" />
-          ) : (
-            <button
-              key={entry.label}
-              type="button"
-              onClick={() => {
-                close()
-                entry.run()
-              }}
-              className={`flex w-full items-center gap-3 px-4 py-3 text-left active:bg-neutral-100 dark:active:bg-neutral-800 ${entry.danger ? 'text-red-600 dark:text-red-400' : 'text-neutral-800 dark:text-neutral-200'}`}
-            >
-              <entry.icon size={18} className="shrink-0" />
-              {entry.label}
-            </button>
-          ),
-        )}
-        <button
-          type="button"
-          onClick={close}
-          className="mt-1 w-full border-t border-neutral-200 px-4 py-3 text-center font-medium text-neutral-600 dark:border-neutral-800 dark:text-neutral-300"
-        >
-          {t('Cancel')}
-        </button>
-      </div>
-    </div>,
-    document.body,
-  )
-}
-
 /** Drag source props for a note or folder row. */
 function dragSource(id: string) {
   return {
@@ -801,7 +639,6 @@ function FileRow({ item, depth }: { item: DriveItem; depth: number }) {
   const dragging = useSidebarUi((s) => s.dragId === item.id)
   const deleting = useApp((s) => !!s.deleting[item.id])
   return (
-    <SwipeRow id={item.id}>
     <button
       disabled={deleting}
       aria-label={deleting ? `${item.name.replace(/\.(md|markdown)$/i, '')} (deleting)` : undefined}
@@ -820,7 +657,6 @@ function FileRow({ item, depth }: { item: DriveItem; depth: number }) {
       <FileText size={15} className="shrink-0" />
       <span className="truncate">{item.name.replace(/\.(md|markdown)$/i, '')}</span>
     </button>
-    </SwipeRow>
   )
 }
 
@@ -837,8 +673,7 @@ function FolderRow({ item, depth }: { item: DriveItem; depth: number }) {
   const { isOver, props } = useDropTarget(item.id, true)
   return (
     <div {...props} className={`rounded-md ${isOver ? dropHighlight : ''}`}>
-      <SwipeRow id={item.id}>
-      <div
+        <div
         {...dragSource(item.id)}
         {...menuTrigger(item.id)}
         // The row's hover shade comes from the name only: over the arrow, just the arrow changes.
@@ -879,8 +714,7 @@ function FolderRow({ item, depth }: { item: DriveItem; depth: number }) {
           <span className="truncate">{item.name}</span>
         </button>
       </div>
-      </SwipeRow>
-      {open && <Tree folderId={item.id} depth={depth + 1} />}
+        {open && <Tree folderId={item.id} depth={depth + 1} />}
     </div>
   )
 }
@@ -960,13 +794,13 @@ function PinnedRow({ pin, nextId }: { pin: PinnedItem; nextId: string | null }) 
     >
       {lineBefore && <div className="pointer-events-none absolute inset-x-1.5 min-[400px]:inset-x-2 -top-px h-0.5 rounded bg-teal-500" />}
       {item.isFolder ? <FolderRow item={item} depth={0} /> : <FileRow item={item} depth={0} />}
-      {/* Shown on hover (always on touch screens, which have none), but not over the swiped-open actions. */}
+      {/* Shown on hover (always on touch screens, which have none). */}
       <button
         type="button"
         onClick={() => usePins.getState().unpin(pin.id)}
         title={t('Unpin {name}', { name })}
         aria-label={t('Unpin {name}', { name })}
-        className="absolute top-0 right-1.5 min-[400px]:right-2 flex h-7 items-center px-1 text-neutral-400 opacity-0 group-hover:opacity-100 group-has-[[data-swiped]]:hidden hover:text-neutral-700 focus:opacity-100 pointer-coarse:opacity-100 dark:hover:text-neutral-200"
+        className="absolute top-0 right-1.5 min-[400px]:right-2 flex h-7 items-center px-1 text-neutral-400 opacity-0 group-hover:opacity-100 hover:text-neutral-700 focus:opacity-100 pointer-coarse:opacity-100 dark:hover:text-neutral-200"
       >
         <PinOff size={13} />
       </button>
@@ -1147,7 +981,6 @@ export function Sidebar() {
   const root = useDropTarget(folder?.id ?? '', false)
   const nav = useRef<HTMLElement>(null)
   useDeleteKey(nav)
-  useCloseSwipe()
   const t = useT()
   useEffect(() => {
     if (folder) usePins.getState().useRoot(folder.id)
@@ -1204,7 +1037,6 @@ export function Sidebar() {
       </div>
       <TrashButton />
       <ContextMenu />
-      <ActionSheet />
       <MoveDialog />
       <RenameDialog />
       <NamePrompt />
