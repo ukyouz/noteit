@@ -60,17 +60,29 @@ html:has(.nav-top) #root {
   --safe-bot: env(safe-area-inset-bottom); /* Home-indicator inset, unless the bottom navbar covers it. */
   --nav-bot: 0px; /* Height of a navbar stuck to the bottom (.nav-bottom). */
   --nav-off: 0px; /* Height of a navbar that stays at the top (.nav-fixed). */
-  --note-head: calc(var(--nav-off) + var(--note-bar-h));
+  --bar-off: var(--note-bar-h); /* Height of the stuck name bar, above the toolbar. */
+  --note-head: calc(var(--nav-off) + var(--bar-off));
 }
 .nav-fixed {
   --nav-off: var(--nav-h);
+}
+/* On-screen keyboard open (.kb-open, set in App.tsx): the visible area scrolls
+   within the page, --kb-top below its top. Only the toolbar stays, at the top
+   of what's visible; the navbar and name bar scroll away with the note. */
+html.kb-open .nav-top {
+  --nav-off: var(--kb-top, 0px);
+  --bar-off: 0px;
+}
+html.kb-open .nav-top :is(.note-bar, .app-nav-sticky) {
+  position: relative;
+  top: auto;
 }
 .nav-bottom {
   --safe-bot: 0px;
   --nav-bot: calc(var(--nav-h) + 1px + env(safe-area-inset-bottom));
 }
 .nav-top [data-note-col][data-toolbar] {
-  --note-head: calc(var(--nav-off) + var(--note-bar-h) + var(--toolbar-h));
+  --note-head: calc(var(--nav-off) + var(--bar-off) + var(--toolbar-h));
 }
 .nav-top .note-scroller {
   overflow: visible;
@@ -82,7 +94,7 @@ html:has(.nav-top) #root {
 }
 .nav-top .note-toolbar {
   position: sticky;
-  top: calc(var(--nav-off) + var(--note-bar-h));
+  top: calc(var(--nav-off) + var(--bar-off));
   z-index: 40;
 }
 /* The contents button sticks like the toolbar, below the stuck bars when the page scrolls as a whole. */

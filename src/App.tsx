@@ -89,12 +89,36 @@ function MainLayout() {
       window.removeEventListener('touchcancel', onEnd)
     }
   }, [setSidebarOpen])
+  // With the on-screen keyboard open (iOS, and Android by default), the page's
+  // layout viewport keeps its size and the visible area scrolls inside it, so
+  // bars stuck to the page's top go off screen. Track that offset so the toolbar
+  // sticks to the top of what's visible instead (see .kb-open in index.css).
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return
+    const html = document.documentElement
+    const update = () => {
+      // The keyboard takes a good part of the screen; pinch zoom alone doesn't count.
+      const open = html.clientHeight - vv.height * vv.scale > 150
+      html.classList.toggle('kb-open', open)
+      html.style.setProperty('--kb-top', `${open ? Math.max(0, Math.round(vv.offsetTop)) : 0}px`)
+    }
+    update()
+    vv.addEventListener('resize', update)
+    vv.addEventListener('scroll', update)
+    return () => {
+      vv.removeEventListener('resize', update)
+      vv.removeEventListener('scroll', update)
+      html.classList.remove('kb-open')
+      html.style.removeProperty('--kb-top')
+    }
+  }, [])
   const navClass = navPosition === 'fixedTop' ? 'nav-fixed' : navPosition === 'bottom' ? 'nav-bottom' : ''
   return (
     <div className={`nav-top flex min-h-dvh flex-col ${navClass}`}>
       {/* Always rendered here, moved to the bottom by flex order, so changing the
           position keeps the navbar (and an open Settings menu) in place in the tree. */}
-      <div className={`z-30 shrink-0 ${navPosition === 'fixedTop' ? 'sticky top-0' : navPosition === 'bottom' ? 'sticky bottom-0 order-last' : 'relative'}`}>
+      <div className={`z-30 shrink-0 ${navPosition === 'fixedTop' ? 'app-nav-sticky sticky top-0' : navPosition === 'bottom' ? 'sticky bottom-0 order-last' : 'relative'}`}>
         <TopBar />
       </div>
       <div className={`relative flex ${'shrink-0 flex-1'}`}>
