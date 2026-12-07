@@ -511,6 +511,7 @@ function MoveFolderRow({ folder, isRoot = false, depth, id, from, open, toggle, 
         >
           {expanded ? <FolderOpen size={14} className="shrink-0" /> : <Folder size={14} className="shrink-0" />}
           <span className="truncate">{folder.name}</span>
+          {here && <span className="relative top-px shrink-0 text-xs text-neutral-500">{t('(current)')}</span>}
         </button>
       </div>
       {expanded && (

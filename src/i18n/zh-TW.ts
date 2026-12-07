@@ -186,6 +186,7 @@ const zhTW: Record<string, string> = {
   "Actions": "動作",
   "Open {name}": "開啟「{name}」",
   "Loading…": "載入中…",
+  "(current)": "（目前）",
   "Empty": "空資料夾",
   "Unpin {name}": "取消釘選「{name}」",
   "Pinned": "已釘選",
