@@ -626,11 +626,6 @@ function AccountMenu() {
             <button type="button" className={item} onClick={run(newWorkspace)}>
               <FolderPlus size={15} /> {t('New workspace')}
             </button>
-            {supportsLocalFolders && (
-              <button type="button" className={item} onClick={run(openLocalFolder)}>
-                <HardDrive size={15} /> {t('Open a folder on this computer')}
-              </button>
-            )}
           </div>
           </div>
         </MenuOrModal>
