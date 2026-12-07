@@ -29,6 +29,7 @@ import type { DriveItem } from '../backends/types'
 import { t, useT } from '../i18n'
 import { Modal, modalButton, modalPrimaryButton } from './Modal'
 import { useWide } from '../utils/useWide'
+import { useSettings } from '../settings'
 
 /** Very small screens, where the name form is a prompt instead of a row in the tree. */
 const TINY = '(max-width: 399.98px)'
@@ -138,6 +139,13 @@ function startCreating(kind: Creating['kind'], parentId = targetFolder()) {
   const app = useApp.getState()
   if (parentId !== app.folder?.id && !app.expanded[parentId]) app.toggleFolder(parentId)
   useSidebarUi.getState().setCreating({ parentId, kind })
+}
+
+/** From outside the sidebar (the welcome page): show the sidebar and its name form for a new note. */
+export function startNewNote() {
+  useApp.getState().setSidebarOpen(true)
+  if (useSettings.getState().sidebarHidden) useSettings.getState().setSidebarHidden(false)
+  startCreating('note')
 }
 
 /** The selected row: the active folder, else the open note. */

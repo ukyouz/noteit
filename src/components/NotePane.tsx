@@ -1,4 +1,4 @@
-import { FileText, ImagePlus, Loader2, Info, MoreHorizontal, Pencil, Save, TextCursorInput, X } from 'lucide-react'
+import { FileText, ImagePlus, Plus, Loader2, Info, MoreHorizontal, Pencil, Save, TextCursorInput, X } from 'lucide-react'
 import { activeEditor, openAttachmentBrowser } from '../editorExtensions/imageExtension'
 import { atBarEnd, atBarStart, barPadding, iconButton, iconOnlyBelowLarge } from './barStyles'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
@@ -19,6 +19,7 @@ import { useSlash } from '../editorExtensions/slashCommands'
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { useT } from '../i18n'
 import { Modal, modalButton, modalPrimaryButton } from './Modal'
+import { startNewNote } from './Sidebar'
 
 
 export function NotePane() {
@@ -76,6 +77,13 @@ export function NotePane() {
         <FileText size={32} strokeWidth={1.5} />
         <p className="font-medium text-neutral-700 dark:text-neutral-300">{t('Open a note')}</p>
         <p className="text-sm">{t('Pick a markdown file from the sidebar, or create a new one.')}</p>
+        <button
+          type="button"
+          onClick={startNewNote}
+          className="mt-1 flex items-center gap-1.5 rounded-md border border-teal-600 px-3 h-8 text-sm font-medium text-teal-700 hover:bg-teal-50 dark:border-teal-500 dark:text-teal-400 dark:hover:bg-teal-950"
+        >
+          <Plus size={14} /> {t('New note')}
+        </button>
         <RecentNotesAndTags />
       </div>
     )
