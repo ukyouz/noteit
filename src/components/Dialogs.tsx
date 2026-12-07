@@ -1,10 +1,9 @@
-import { Folder, Loader2, X } from 'lucide-react'
+import { Check, ChevronRight, Folder, FolderOpen, FolderPlus, Loader2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { isCloud, providers } from '../backends/cloud'
 import type { DriveItem } from '../backends/types'
 import { useSettings } from '../settings'
 import { useApp } from '../state'
-import { NewNotesFolderForm } from './Welcome'
 import { useT } from '../i18n'
 import { APP_VERSION, checkForUpdate } from '../utils/version'
 import { Modal, modalButton, modalDangerButton, modalPrimaryButton } from './Modal'
@@ -198,60 +197,225 @@ export function DiscardChangesDialog() {
   )
 }
 
-/** Dropbox's workspaces: the folders in the app's folder under Apps, to open one or start another. */
+/** Ids of folders shown while storage is still making them. */
+const PENDING_PREFIX = 'pending:'
+
+/** Folders the workspace chooser has listed, by parent; undefined while loading. */
+type FolderLists = Record<string, DriveItem[] | undefined>
+
+/** Picks the workspace: the cloud's folders as a tree, like Move to…, to open one or start another. */
 export function WorkspaceChooser() {
   const choosing = useApp((s) => s.choosingWorkspace)
   const close = useApp((s) => s.closeWorkspaceChooser)
+  if (!choosing) return null
+  return <WorkspaceChooserBody onClose={close} />
+}
+
+function WorkspaceChooserBody({ onClose }: { onClose: () => void }) {
   const store = useApp((s) => s.store)
+  const source = useApp((s) => s.source)
   const current = useApp((s) => s.folder)
   const openWorkspace = useApp((s) => s.openWorkspace)
-  const [folders, setFolders] = useState<DriveItem[] | null>(null)
+  const [lists, setLists] = useState<FolderLists>({})
+  const [open, setOpen] = useState<Record<string, boolean>>({})
+  const [target, setTarget] = useState<DriveItem | null>(null)
+  const [naming, setNaming] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const t = useT()
 
-  useEffect(() => {
-    if (!choosing) return
-    let live = true
-    setFolders(null)
-    setError(null)
+  const load = (id: string) =>
     store
-      .listChildren('root')
-      .then((items) => live && setFolders(items.filter((i) => i.isFolder && !i.name.startsWith('.'))))
-      .catch((e: unknown) => live && setError(e instanceof Error ? e.message : String(e)))
-    return () => {
-      live = false
-    }
-  }, [choosing, store])
+      .listChildren(id)
+      .then((items) => {
+        const folders = items.filter((i) => i.isFolder && !i.name.startsWith('.'))
+        // Keep folders still being made: the listing can come back before they exist.
+        setLists((l) => ({ ...l, [id]: [...folders, ...(l[id]?.filter((f) => f.id.startsWith(PENDING_PREFIX)) ?? [])] }))
+      })
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
 
-  if (!choosing) return null
+  useEffect(() => {
+    void load('root')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store])
+
+  const toggle = (id: string) => {
+    if (!(id in lists)) void load(id)
+    setOpen((o) => ({ ...o, [id]: !o[id] }))
+  }
+  const addFolder = async () => {
+    const name = naming?.trim()
+    if (!name) return
+    const parent = target?.id ?? 'root'
+    setNaming(null)
+    // Show it at once, grayed out, while storage makes it; then swap in the real one.
+    const pending: DriveItem = { id: `${PENDING_PREFIX}${crypto.randomUUID()}`, name, isFolder: true }
+    const replace = (made: DriveItem | null) =>
+      setLists((l) => ({ ...l, [parent]: l[parent]?.flatMap((f) => (f.id !== pending.id ? [f] : made ? [made] : [])) }))
+    if (!(parent in lists)) void load(parent)
+    setLists((l) => ({ ...l, [parent]: [...(l[parent] ?? []), pending] }))
+    if (target) setOpen((o) => ({ ...o, [parent]: true }))
+    try {
+      const made = await store.createFolder(parent, name)
+      replace(made)
+      setTarget((t) => (t && t.id !== parent ? t : made))
+    } catch (e) {
+      replace(null)
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
+  const pick = () => {
+    if (!target || target.id === current?.id) return
+    void openWorkspace({ id: target.id, name: target.name })
+  }
+  const row = { lists, open, toggle, target, setTarget, current: current?.id, onOpen: pick }
+
   return (
-    <Modal onClose={close} title={t('Workspaces')}>
+    <Modal
+      onClose={onClose}
+      title={t('Workspaces')}
+      footerStart={
+        <button type="button" onClick={() => setNaming('')} className={`${modalButton} flex items-center gap-1.5`}>
+          <FolderPlus size={14} /> {t('New folder')}
+        </button>
+      }
+      footer={
+        <>
+          <button type="button" onClick={onClose} className={modalButton}>{t('Cancel')}</button>
+          <button type="button" disabled={!target || target.id === current?.id} onClick={pick} className={modalPrimaryButton}>{t('Open')}</button>
+        </>
+      }
+    >
       <p className="text-xs text-neutral-500">
-        {t('A workspace is simply a folder in your Dropbox, under Apps, that holds your .md files. You can rename it or switch workspaces any time later.')}
+        <ServiceLinkText
+          text={
+            source === 'dropbox'
+              ? t('A workspace is simply a folder in your Dropbox, under Apps, that holds your .md files. You can rename it or switch workspaces any time later.')
+              : t('A workspace is simply a folder in your {service} that holds your .md files. You can rename it or switch workspaces any time later.', {
+                  service: isCloud(source) ? providers[source].label : '',
+                })
+          }
+          label={isCloud(source) ? providers[source].label : ''}
+          href={isCloud(source) ? providers[source].webUrl(target?.id) : ''}
+        />
       </p>
-      <div>
-        {error ? (
-          <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
-        ) : !folders ? (
-          <Loader2 size={16} className="animate-spin text-neutral-400" />
-        ) : (
-          folders.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => void openWorkspace({ id: f.id, name: f.name })}
-              aria-current={f.id === current?.id || undefined}
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-neutral-100 aria-[current]:font-medium aria-[current]:text-teal-700 dark:hover:bg-neutral-800 dark:aria-[current]:text-teal-400"
-            >
-              <Folder size={15} /> <span className="truncate">{f.name}</span>
-            </button>
-          ))
-        )}
-      </div>
-      <div className="border-t border-neutral-200 pt-3 dark:border-neutral-800">
-        <p className="mb-2 text-sm text-neutral-500">{t('New workspace')}</p>
-        <NewNotesFolderForm />
-      </div>
+      {naming !== null && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            void addFolder()
+          }}
+          className="flex items-center gap-2"
+        >
+          <input
+            autoFocus
+            value={naming}
+            onChange={(e) => setNaming(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.stopPropagation()
+                setNaming(null)
+              }
+            }}
+            placeholder={t('New folder')}
+            aria-label={t('New folder')}
+            className="min-w-0 flex-1 rounded-md border border-neutral-300 bg-transparent px-2.5 py-1.5 text-sm outline-none focus:border-teal-500 dark:border-neutral-700"
+          />
+          <button type="submit" disabled={!naming.trim()} className={`${modalPrimaryButton} flex shrink-0 items-center gap-1.5`}>
+            <Check size={14} /> {t('Create')}
+          </button>
+        </form>
+      )}
+      {error ? (
+        <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+      ) : !lists.root ? (
+        <Loader2 size={16} className="animate-spin text-neutral-400" />
+      ) : (
+        <ul role="tree" aria-label={t('Folders')} className="text-sm">
+          {lists.root.map((f) => (
+            <WorkspaceFolderRow key={f.id} folder={f} depth={0} {...row} />
+          ))}
+        </ul>
+      )}
     </Modal>
+  )
+}
+
+/** `text` with the first `label` in it as a link to `href`, opening in a new tab. */
+function ServiceLinkText({ text, label, href }: { text: string; label: string; href: string }) {
+  const at = label ? text.indexOf(label) : -1
+  if (at < 0 || !href) return <>{text}</>
+  return (
+    <>
+      {text.slice(0, at)}
+      <a href={href} target="_blank" rel="noreferrer" className="text-teal-700 hover:underline dark:text-teal-400">
+        {label}
+      </a>
+      {text.slice(at + label.length)}
+    </>
+  )
+}
+
+/** A folder in the workspace chooser, with its subfolders when opened. */
+function WorkspaceFolderRow({ folder, depth, lists, open, toggle, target, setTarget, current, onOpen }: {
+  folder: DriveItem
+  depth: number
+  lists: FolderLists
+  open: Record<string, boolean>
+  toggle: (id: string) => void
+  target: DriveItem | null
+  setTarget: (folder: DriveItem) => void
+  current: string | undefined
+  onOpen: () => void
+}) {
+  const t = useT()
+  // The open workspace's own folders are its notes, not other workspaces: no expanding it.
+  const isCurrent = folder.id === current
+  const isPending = folder.id.startsWith(PENDING_PREFIX)
+  const inert = isCurrent || isPending
+  const expanded = !isCurrent && !!open[folder.id]
+  const subfolders = lists[folder.id]
+  const picked = target?.id === folder.id
+  return (
+    <li role="treeitem" aria-expanded={isCurrent ? undefined : expanded} aria-selected={picked}>
+      <div
+        style={{ paddingLeft: `${depth * 1}rem` }}
+        className={`flex items-center gap-1 rounded-md ${picked ? 'bg-teal-50 text-teal-900 dark:bg-teal-950 dark:text-teal-100' : inert ? '' : 'hover:bg-neutral-100 dark:hover:bg-neutral-800'}`}
+      >
+        {inert ? (
+          <span className="size-6 shrink-0" />
+        ) : (
+          <button
+            type="button"
+            onClick={() => toggle(folder.id)}
+            aria-label={expanded ? t('Collapse') : t('Expand')}
+            className="flex size-6 shrink-0 items-center justify-center rounded text-neutral-400"
+          >
+            <ChevronRight size={14} className={`transition-transform ${expanded ? 'rotate-90' : ''}`} />
+          </button>
+        )}
+        <button
+          type="button"
+          // Already open: picking it (or making a folder inside it) does nothing here.
+          disabled={inert}
+          onClick={() => setTarget(folder)}
+          onDoubleClick={onOpen}
+          className={`flex min-w-0 flex-1 items-center gap-1.5 rounded px-1 py-1 text-left disabled:text-neutral-500 ${isPending ? 'opacity-50' : ''}`}
+        >
+          {expanded ? <FolderOpen size={14} className="shrink-0" /> : <Folder size={14} className="shrink-0" />}
+          <span className="truncate">{folder.name}</span>
+          {isCurrent && <span className="relative top-px shrink-0 text-xs text-neutral-500">{t('(current)')}</span>}
+        </button>
+      </div>
+      {expanded &&
+        (subfolders ? (
+          <ul role="group">
+            {subfolders.map((f) => (
+              <WorkspaceFolderRow key={f.id} folder={f} depth={depth + 1} {...{ lists, open, toggle, target, setTarget, current, onOpen }} />
+            ))}
+          </ul>
+        ) : (
+          <p style={{ paddingLeft: `${(depth + 1) * 1 + 1.75}rem` }} className="py-1 text-xs text-neutral-500">{t('Loading…')}</p>
+        ))}
+    </li>
   )
 }

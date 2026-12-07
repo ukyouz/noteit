@@ -32,6 +32,8 @@ export type CloudProvider = {
   /** Sign in again, choosing the account. */
   chooseAccount: () => Promise<void>
   signOut: () => Promise<void>
+  /** The service's own web page for a folder, or its top level without one. */
+  webUrl: (folderId?: string) => string
 }
 
 export const providers: Record<CloudSource, CloudProvider> = {
@@ -53,6 +55,8 @@ export const providers: Record<CloudSource, CloudProvider> = {
       await google.requestToken('select_account')
     },
     signOut: async () => google.signOut(),
+    webUrl: (folderId) =>
+      folderId && folderId !== 'root' ? `https://drive.google.com/drive/folders/${encodeURIComponent(folderId)}` : 'https://drive.google.com/drive/my-drive',
   },
   dropbox: {
     label: 'Dropbox',
@@ -67,6 +71,8 @@ export const providers: Record<CloudSource, CloudProvider> = {
     signIn: () => dropbox.startSignIn().then(() => new Promise<never>(() => {})),
     chooseAccount: () => dropbox.startSignIn(true).then(() => new Promise<never>(() => {})),
     signOut: dropbox.signOut,
+    // A Dropbox link needs the folder's path and the app folder's name; Apps is where both live.
+    webUrl: () => 'https://www.dropbox.com/home/Apps',
   },
 }
 

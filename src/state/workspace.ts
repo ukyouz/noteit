@@ -6,7 +6,7 @@ import { type PickedFolder, pickFolder } from '../backends/google/picker'
 import { SignInCancelled, initAuth } from '../backends/google/auth'
 import { finishSignIn, isSignInReturn } from '../backends/dropbox/auth'
 import { hasDropbox } from '../backends/dropbox/config'
-import { hasGoogle } from '../backends/google/config'
+import { googleConfig, hasGoogle } from '../backends/google/config'
 import { hasPermission, pickLocalFolder } from '../backends/local/localFolder'
 import * as offline from '../offline'
 import { openLocalStore } from '../backends/local/localStore'
@@ -179,7 +179,7 @@ export type WorkspaceSlice = {
   /** Signed-in cloud account; null in demo mode, a local folder, or when signed out. */
   account: Account | null
   folder: PickedFolder | null
-  /** The Dropbox workspace list is open. */
+  /** The workspace chooser is open. */
   choosingWorkspace: boolean
   boot: () => Promise<void>
   /** Pick a folder on this computer and open it as the workspace. */
@@ -195,7 +195,7 @@ export type WorkspaceSlice = {
   switchAccount: () => Promise<void>
   /** Move to the other cloud service, signing in there if needed. */
   switchCloud: (source: CloudSource) => Promise<void>
-  /** Google: its folder picker. Dropbox: the list of workspaces in the app folder. */
+  /** The workspace chooser; Google's folder picker under the drive.file scope. */
   chooseFolder: () => Promise<void>
   closeWorkspaceChooser: () => void
   /** Create a new folder at the top of My Drive (or Dropbox's app folder) and use it as the notes folder. */
@@ -305,7 +305,9 @@ export function createWorkspaceSlice(set: SetState, get: GetState): WorkspaceSli
     async chooseFolder() {
       const { source } = get()
       if (!isCloud(source)) return
-      if (source === 'dropbox') {
+      // With the full drive scope the chooser can list all of Drive; drive.file only shows
+      // what the app made or was given, so other folders come through Google's picker.
+      if (source === 'dropbox' || !googleConfig.scope.endsWith('/drive.file')) {
         set({ choosingWorkspace: true })
         return
       }
