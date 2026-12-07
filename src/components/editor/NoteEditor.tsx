@@ -671,6 +671,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
               data-raw-markdown
               aria-label={t('Markdown text')}
               spellCheck={false}
+              wrap="off"
               value={rawText}
               onChange={(e) => onRawChange(e.target.value)}
               onKeyDown={onRawKey}
