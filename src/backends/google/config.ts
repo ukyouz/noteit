@@ -5,7 +5,7 @@ export const googleConfig = {
   appId: import.meta.env.VITE_GOOGLE_APP_ID as string | undefined,
   scope:
     (import.meta.env.VITE_GOOGLE_SCOPE as string | undefined) ||
-    'https://www.googleapis.com/auth/drive.file',
+    'https://www.googleapis.com/auth/drive',
 }
 
 /** A Google client ID is configured, so "Sign in with Google" is offered. */

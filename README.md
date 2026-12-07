@@ -63,15 +63,16 @@ npx wrangler pages secret put GOOGLE_CLIENT_SECRET --project-name noteit
 
    If you set `VITE_GOOGLE_SCOPE`, also set `GOOGLE_SCOPE` to the same value.
 3. Deploy. While the consent screen is in *Testing*, Google ends refresh tokens after
-   7 days; publish it (drive.file needs no review) for them to last.
+   7 days; publishing it needs Google's verification of the `drive` scope (see below).
 
 ### About the Drive scope
 
-The app requests `drive.file` by default. Google treats it as non-sensitive, so a public
-launch doesn't need the security assessment that broader scopes require. It only grants
-access to files the user picks or the app creates. If the files inside your picked folder
-don't appear, set `VITE_GOOGLE_SCOPE=https://www.googleapis.com/auth/drive` (fine for
-personal use in testing mode; a public app would need Google's verification).
+The app requests the full `drive` scope by default, so it can open any folder in Drive and
+everything inside it. That's fine for personal use with the consent screen in *Testing*; a
+public app needs Google's verification and security assessment for it. For a public launch
+without that review, set `VITE_GOOGLE_SCOPE` and `GOOGLE_SCOPE` to
+`https://www.googleapis.com/auth/drive.file`: it only grants files the user picks or the
+app creates.
 
 ### Trash
 

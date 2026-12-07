@@ -15,7 +15,7 @@ export const COOKIE = 'noteit_rt'
 export const STATE_COOKIE = 'noteit_oauth_state'
 const YEAR = 365 * 86400
 
-export const scopeOf = (env: Env) => env.GOOGLE_SCOPE || 'https://www.googleapis.com/auth/drive.file'
+export const scopeOf = (env: Env) => env.GOOGLE_SCOPE || 'https://www.googleapis.com/auth/drive'
 export const redirectUri = (url: URL) => `${url.origin}/api/auth/google/callback`
 
 export function readCookie(request: Request, name: string): string | null {
