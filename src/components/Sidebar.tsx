@@ -227,6 +227,7 @@ const LONG_PRESS_MS = 500
  * Opens the context menu for a row (null: the top level) on right-click, or on
  * a long press with a finger (iOS fires no contextmenu event for it).
  */
+const handledTouches = new WeakSet<Event>()
 let pressTimer: ReturnType<typeof setTimeout> | undefined
 let pressStart: { x: number; y: number } | null = null
 let pressFired = false
@@ -255,7 +256,10 @@ function menuTrigger(id: string | null) {
     },
     onTouchStart: (e: ReactTouchEvent) => {
       if ((e.target as HTMLElement).closest('input, select, textarea') || e.touches.length !== 1) return
-      e.stopPropagation() // The innermost row wins over the list around it.
+      // The innermost row wins over the list around it. (Not stopPropagation: the
+      // app's edge-swipe listens on the window for these touches.)
+      if (handledTouches.has(e.nativeEvent)) return
+      handledTouches.add(e.nativeEvent)
       pressFired = false
       const { clientX: x, clientY: y } = e.touches[0]
       pressStart = { x, y }
