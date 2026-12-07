@@ -231,9 +231,21 @@ const handledTouches = new WeakSet<Event>()
 let pressTimer: ReturnType<typeof setTimeout> | undefined
 let pressStart: { x: number; y: number } | null = null
 let pressFired = false
+/** A long press that has timed out: its menu opens when the finger lifts, not before. */
+let pendingMenu: { x: number; y: number; id: string | null } | null = null
 const cancelPress = () => {
   clearTimeout(pressTimer)
   pressStart = null
+}
+const endPress = (e: ReactTouchEvent) => {
+  cancelPress()
+  if (!pendingMenu) return
+  const { x, y, id } = pendingMenu
+  pendingMenu = null
+  // No click follows the lift, so the menu that opens under the finger isn't hit by it.
+  e.preventDefault()
+  pressFired = false
+  openMenu(x, y, id)
 }
 /** Opens the menu for a row, which takes the highlight (a note isn't opened). */
 function openMenu(x: number, y: number, id: string | null) {
@@ -249,9 +261,13 @@ function menuTrigger(id: string | null) {
       if ((e.target as HTMLElement).closest('input, select, textarea')) return
       e.preventDefault()
       e.stopPropagation()
-      // A finger is down (Android's long press): the tap that ends it opens nothing.
-      if (pressStart) pressFired = true
-      cancelPress()
+      // A finger is down (Android's long press): the menu waits for it to lift.
+      if (pressStart) {
+        pressFired = true
+        cancelPress()
+        pendingMenu = { x: e.clientX, y: e.clientY, id }
+        return
+      }
       openMenu(e.clientX, e.clientY, id)
     },
     onTouchStart: (e: ReactTouchEvent) => {
@@ -261,21 +277,25 @@ function menuTrigger(id: string | null) {
       if (handledTouches.has(e.nativeEvent)) return
       handledTouches.add(e.nativeEvent)
       pressFired = false
+      pendingMenu = null
       const { clientX: x, clientY: y } = e.touches[0]
       pressStart = { x, y }
       clearTimeout(pressTimer)
       pressTimer = setTimeout(() => {
         pressFired = true
         pressStart = null
-        openMenu(x, y, id)
+        pendingMenu = { x, y, id }
       }, LONG_PRESS_MS)
     },
     onTouchMove: (e: ReactTouchEvent) => {
       const t0 = e.touches[0]
       if (pressStart && Math.hypot(t0.clientX - pressStart.x, t0.clientY - pressStart.y) > 8) cancelPress()
     },
-    onTouchEnd: cancelPress,
-    onTouchCancel: cancelPress,
+    onTouchEnd: endPress,
+    onTouchCancel: () => {
+      cancelPress()
+      pendingMenu = null
+    },
     // The tap that ends a long press doesn't open the row.
     onClickCapture: (e: ReactMouseEvent) => {
       if (!pressFired) return
@@ -1041,7 +1061,7 @@ export function Sidebar() {
   if (!folder) return null
 
   return (
-    <nav ref={nav} {...root.props} {...menuTrigger(null)} className="sidebar-grid @container flex h-full flex-col gap-1 overflow-y-auto px-1.5 pt-2 pb-[calc(0.5rem+var(--safe-bot))] min-[400px]:px-2" aria-label={t('Notes')}>
+    <nav ref={nav} {...root.props} {...menuTrigger(null)} className="sidebar-grid @container select-none [-webkit-touch-callout:none] [&_input]:select-text flex h-full flex-col gap-1 overflow-y-auto px-1.5 pt-2 pb-[calc(0.5rem+var(--safe-bot))] min-[400px]:px-2" aria-label={t('Notes')}>
       <div
         title={folder.name}
         className="flex items-center gap-1.5 rounded-md px-1.5 min-[400px]:px-2 py-1 text-xs text-neutral-500"
