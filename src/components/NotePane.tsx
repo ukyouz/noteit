@@ -72,7 +72,7 @@ export function NotePane() {
   if (pendingNote || (!note && noteLoading)) return <LoadingNote />
   if (!note) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-2 overflow-auto p-8 text-center text-neutral-500">
+      <div className="flex flex-1 flex-col items-center justify-start gap-2 overflow-auto p-8 text-center text-neutral-500">
         <FileText size={32} strokeWidth={1.5} />
         <p className="font-medium text-neutral-700 dark:text-neutral-300">{t('Open a note')}</p>
         <p className="text-sm">{t('Pick a markdown file from the sidebar, or create a new one.')}</p>
@@ -381,9 +381,12 @@ function RecentNotesAndTags() {
   )
   // Strings compare equal between reads, so this one can be a shallow selector.
   const tags = useApp(useShallow((s) => tagNotes(s).map((n) => n.tag).sort((a, b) => a.localeCompare(b)).slice(0, 20)))
-  if (!recent.length && !tags.length) return null
+  // A zero-height slot, always rendered: the lists hang below the centred header and
+  // fill in without moving it.
+  if (!recent.length && !tags.length) return <div className="h-0 w-full" />
   return (
-    <div className="mt-6 flex w-full max-w-sm flex-col gap-6 text-left">
+    <div className="h-0 w-full">
+    <div className="mx-auto mt-6 flex w-full max-w-sm flex-col gap-6 text-left">
       {recent.length > 0 && (
         <section>
           <h2 className="mb-1.5 text-xs font-semibold text-neutral-500">{t('Recent notes')}</h2>
@@ -420,6 +423,7 @@ function RecentNotesAndTags() {
           </div>
         </section>
       )}
+    </div>
     </div>
   )
 }
