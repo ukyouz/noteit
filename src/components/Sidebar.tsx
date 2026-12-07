@@ -418,6 +418,11 @@ function MoveDialogBody({ id, name, onClose }: { id: string; name: string; onClo
     <Modal
       onClose={onClose}
       title={t('Move “{name}” to', { name })}
+      footerStart={
+        <button type="button" onClick={() => setNaming('')} className={`${modalButton} flex items-center gap-1.5`}>
+          <FolderPlus size={14} /> {t('New folder')}
+        </button>
+      }
       footer={
         <>
           <button type="button" onClick={onClose} className={modalButton}>{t('Cancel')}</button>
@@ -425,11 +430,7 @@ function MoveDialogBody({ id, name, onClose }: { id: string; name: string; onClo
         </>
       }
     >
-      {naming === null ? (
-        <button type="button" onClick={() => setNaming('')} className="mb-2 flex items-center gap-1.5 rounded px-1 py-1 text-sm text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800">
-          <FolderPlus size={14} /> {t('New folder')}
-        </button>
-      ) : (
+      {naming !== null && (
         <form
           onSubmit={(e) => {
             e.preventDefault()
