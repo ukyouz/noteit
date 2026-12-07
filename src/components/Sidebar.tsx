@@ -231,21 +231,18 @@ const handledTouches = new WeakSet<Event>()
 let pressTimer: ReturnType<typeof setTimeout> | undefined
 let pressStart: { x: number; y: number } | null = null
 let pressFired = false
-/** A long press that has timed out: its menu opens when the finger lifts, not before. */
-let pendingMenu: { x: number; y: number; id: string | null } | null = null
+/** When the finger last lifted: the menu a long press opened ignores taps just after it. */
+let liftedAt = 0
 const cancelPress = () => {
   clearTimeout(pressTimer)
   pressStart = null
 }
 const endPress = (e: ReactTouchEvent) => {
   cancelPress()
-  if (!pendingMenu) return
-  const { x, y, id } = pendingMenu
-  pendingMenu = null
-  // No click follows the lift, so the menu that opens under the finger isn't hit by it.
+  if (!pressFired) return
+  // The menu is already open: no click follows the lift, so it opens neither the row nor a menu item.
+  liftedAt = Date.now()
   e.preventDefault()
-  pressFired = false
-  openMenu(x, y, id)
 }
 /** Opens the menu for a row, which takes the highlight (a note isn't opened). */
 function openMenu(x: number, y: number, id: string | null) {
@@ -261,13 +258,9 @@ function menuTrigger(id: string | null) {
       if ((e.target as HTMLElement).closest('input, select, textarea')) return
       e.preventDefault()
       e.stopPropagation()
-      // A finger is down (Android's long press): the menu waits for it to lift.
-      if (pressStart) {
-        pressFired = true
-        cancelPress()
-        pendingMenu = { x: e.clientX, y: e.clientY, id }
-        return
-      }
+      // A finger is down (Android's long press): the tap that ends it opens nothing.
+      if (pressStart) pressFired = true
+      cancelPress()
       openMenu(e.clientX, e.clientY, id)
     },
     onTouchStart: (e: ReactTouchEvent) => {
@@ -277,14 +270,13 @@ function menuTrigger(id: string | null) {
       if (handledTouches.has(e.nativeEvent)) return
       handledTouches.add(e.nativeEvent)
       pressFired = false
-      pendingMenu = null
       const { clientX: x, clientY: y } = e.touches[0]
       pressStart = { x, y }
       clearTimeout(pressTimer)
       pressTimer = setTimeout(() => {
         pressFired = true
         pressStart = null
-        pendingMenu = { x, y, id }
+        openMenu(x, y, id)
       }, LONG_PRESS_MS)
     },
     onTouchMove: (e: ReactTouchEvent) => {
@@ -292,10 +284,7 @@ function menuTrigger(id: string | null) {
       if (pressStart && Math.hypot(t0.clientX - pressStart.x, t0.clientY - pressStart.y) > 8) cancelPress()
     },
     onTouchEnd: endPress,
-    onTouchCancel: () => {
-      cancelPress()
-      pendingMenu = null
-    },
+    onTouchCancel: cancelPress,
     // The tap that ends a long press doesn't open the row.
     onClickCapture: (e: ReactMouseEvent) => {
       if (!pressFired) return
@@ -621,6 +610,8 @@ function ContextMenu() {
             type="button"
             role="menuitem"
             onClick={() => {
+              // The lift of the press that opened the menu can land on an item under the finger.
+              if (Date.now() - liftedAt < 400) return
               close()
               entry.run()
             }}
@@ -639,7 +630,8 @@ function ContextMenu() {
 /** Drag source props for a note or folder row. */
 function dragSource(id: string) {
   return {
-    draggable: true,
+    // Not on touch screens: iOS would lift the row on a long press, which opens its menu there instead.
+    draggable: !window.matchMedia('(pointer: coarse)').matches,
     onDragStart: (e: DragEvent) => {
       e.dataTransfer.setData(DRAG_TYPE, id)
       // Moving into a folder, or linking into the Pinned area.

@@ -106,12 +106,13 @@ function MainLayout() {
         />
         <aside
           style={{ '--sidebar-w': `${sidebarWidth}px` } as CSSProperties}
-          className={`app-sidebar touch-pan-y absolute inset-y-0 left-0 z-20 w-64 max-[400px]:w-[calc(100%-3rem)] shrink-0 border-r border-neutral-200 bg-neutral-50 transition-transform duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none md:relative md:w-(--sidebar-w) md:translate-x-0 dark:border-neutral-800 dark:bg-neutral-950 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} ${sidebarHidden ? 'md:hidden' : ''}`}
+          className={`app-sidebar select-none [-webkit-touch-callout:none] [&_input]:select-text touch-pan-y absolute inset-y-0 left-0 z-20 w-64 max-[400px]:w-[calc(100%-3rem)] shrink-0 border-r border-neutral-200 bg-neutral-50 transition-transform duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none md:relative md:w-(--sidebar-w) md:translate-x-0 dark:border-neutral-800 dark:bg-neutral-950 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} ${sidebarHidden ? 'md:hidden' : ''}`}
         >
           <Sidebar />
           <SidebarResizeHandle />
         </aside>
-        <main className="relative z-0 flex min-w-0 flex-1">
+        {/* With the explorer open on a phone, a long press on it must not select the note under it. */}
+        <main className={`relative z-0 flex min-w-0 flex-1 ${sidebarOpen ? 'max-md:select-none max-md:[-webkit-touch-callout:none]' : ''}`}>
           <NotePane />
         </main>
         <AttachmentBrowser />
