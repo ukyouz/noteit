@@ -319,7 +319,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
       editor.view.dispatch(resetChanges(editor.state))
       // Focus right away (Tiptap's focus() waits a frame), so typing straight
       // after clicking Edit or pressing Cmd/Ctrl+E isn't lost.
-      editor.view.dispatch(editor.state.tr.setSelection(Selection.atEnd(editor.state.doc)))
+      editor.view.dispatch(editor.state.tr.setSelection(Selection.atEnd(editor.state.doc)).scrollIntoView())
       editor.view.focus()
     } else {
       // The table and link menus only re-check on edits or cursor moves, so close them here.
@@ -631,7 +631,7 @@ export function NoteEditor({ note }: { note: LoadedNote }) {
             ? // Side by side (md and up), each half scrolls on its own, the full height of the pane.
               // Below md, one half at a time, picked by the headers.
               `group-data-split-wide/split:grid group-data-split-wide/split:min-h-0 group-data-split-wide/split:grid-cols-2 group-data-split-wide/split:grid-rows-[auto_minmax(0,1fr)]`
-            : `pt-4 md:pt-8 pb-8 pr-4 max-[400px]:pr-3 md:pr-10 md:pl-14 ${editing && editorStyle === 'blocks' && !raw ? 'blocks-gutter pl-10' : 'pl-4 max-[400px]:pl-3'}`
+            : `pt-4 md:pt-8 pb-[calc(2rem+var(--safe-bot,0px))] pr-4 max-[400px]:pr-3 md:pr-10 md:pl-14 ${editing && editorStyle === 'blocks' && !raw ? 'blocks-gutter pl-10' : 'pl-4 max-[400px]:pl-3'}`
         }`}>
           {/* The bars sit on the note's left edge, clear of the drag grip dots. */}
           {editing && !raw && editor && (

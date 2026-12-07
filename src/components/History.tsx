@@ -143,7 +143,7 @@ export function RevisionDiff() {
 
   return (
     <div className="note-scroller min-h-0 flex-1 overflow-y-auto bg-neutral-50 dark:bg-neutral-950">
-      <div className={`mx-auto flex min-h-full ${sideBySideDiff ? 'max-w-6xl' : 'max-w-3xl'} flex-col bg-white px-4 py-6 shadow-sm max-[400px]:px-3 md:px-10 dark:bg-neutral-900`}>
+      <div className={`mx-auto flex min-h-full ${sideBySideDiff ? 'max-w-6xl' : 'max-w-3xl'} flex-col bg-white px-4 pt-6 pb-[calc(1.5rem+var(--safe-bot,0px))] shadow-sm max-[400px]:px-3 md:px-10 dark:bg-neutral-900`}>
         {error ? (
           <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
         ) : !rows ? (
