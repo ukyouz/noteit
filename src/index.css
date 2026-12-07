@@ -651,3 +651,12 @@ body {
   text-align: right;
   text-align-last: right;
 }
+
+/* Google's folder picker places itself from the page's size and scroll, which can
+   leave it off center: keep it in the middle of the screen. */
+.picker-dialog {
+  position: fixed !important;
+  top: 50% !important;
+  left: 50% !important;
+  transform: translate(-50%, -50%);
+}
