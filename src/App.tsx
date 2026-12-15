@@ -91,22 +91,49 @@ function MainLayout() {
   }, [setSidebarOpen])
   // With the on-screen keyboard open (iOS, and Android by default), the page's
   // layout viewport keeps its size and the visible area scrolls inside it, so
-  // bars stuck to the page's top go off screen. Track that offset so the toolbar
+  // bars stuck to the page's top (or fixed) go off screen. Track that offset so the toolbar
   // sticks to the top of what's visible instead (see .kb-open in index.css).
   useEffect(() => {
     const vv = window.visualViewport
     if (!vv) return
     const html = document.documentElement
-    const update = () => {
+    // The browser scrolls the visible area on its own, ahead of any script, so a
+    // bar moved after it can only catch up a frame late and jitters. So while the
+    // keyboard is open, follow it on every frame, and slide the toolbar out while
+    // the visible area moves, back in once it has stopped for a moment.
+    let top = -1
+    let frame = 0
+    let settle = 0
+    const still = () => html.classList.remove('kb-moving')
+    const follow = () => {
       // The keyboard takes a good part of the screen; pinch zoom alone doesn't count.
       const open = html.clientHeight - vv.height * vv.scale > 150
+      const next = open ? Math.max(0, Math.round(vv.offsetTop)) : 0
       html.classList.toggle('kb-open', open)
-      html.style.setProperty('--kb-top', `${open ? Math.max(0, Math.round(vv.offsetTop)) : 0}px`)
+      if (next !== top) {
+        if (open && top >= 0) {
+          html.classList.add('kb-moving')
+          clearTimeout(settle)
+          settle = window.setTimeout(still, 200)
+        }
+        html.style.setProperty('--kb-top', `${(top = next)}px`)
+      }
+      if (!open) {
+        clearTimeout(settle)
+        still()
+      }
+      frame = open ? requestAnimationFrame(follow) : 0
+    }
+    const update = () => {
+      if (!frame) follow()
     }
     update()
     vv.addEventListener('resize', update)
     vv.addEventListener('scroll', update)
     return () => {
+      cancelAnimationFrame(frame)
+      clearTimeout(settle)
+      html.classList.remove('kb-moving')
       vv.removeEventListener('resize', update)
       vv.removeEventListener('scroll', update)
       html.classList.remove('kb-open')

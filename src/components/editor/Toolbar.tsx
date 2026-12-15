@@ -15,7 +15,8 @@ import {
   type LucideIcon,
   ListCollapse,
 } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { useApp } from '../../state'
 import { useT } from '../../i18n'
 import { useSettings } from '../../settings'
@@ -65,17 +66,41 @@ function Dropdown({
   const t = useT()
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
-  const [at, setAt] = useState({ left: 0, top: 0 })
+  const menu = useRef<HTMLDivElement>(null)
+  const [at, setAt] = useState({ left: 0, top: 0, maxHeight: 0 })
 
-  useEffect(() => {
+  // Placed before it's painted, so it never shows in the corner first.
+  useLayoutEffect(() => {
     if (!open) return
+    // Under the button wherever the toolbar goes: it follows the visible area,
+    // and slides away while that scrolls, with the keyboard open (App.tsx).
+    let frame = 0
+    const follow = () => {
+      const r = button.current?.getBoundingClientRect()
+      if (r) {
+        // Within what's visible: above the keyboard, and short of the right edge.
+        const vv = window.visualViewport
+        const right = vv ? vv.offsetLeft + vv.width : window.innerWidth
+        const bottom = vv ? vv.offsetTop + vv.height : window.innerHeight
+        const next = {
+          left: Math.round(Math.max(4, Math.min(r.left, right - (menu.current?.offsetWidth ?? 0) - 4))),
+          top: Math.round(r.bottom + 4),
+          maxHeight: Math.round(Math.max(96, bottom - r.bottom - 12)),
+        }
+        setAt((at) => (at.left === next.left && at.top === next.top && at.maxHeight === next.maxHeight ? at : next))
+      }
+      frame = requestAnimationFrame(follow)
+    }
+    follow()
     const close = (e: MouseEvent) => {
-      if (!button.current?.parentElement?.contains(e.target as Node)) setOpen(false)
+      const target = e.target as Node
+      if (!button.current?.contains(target) && !menu.current?.contains(target)) setOpen(false)
     }
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
     document.addEventListener('mousedown', close)
     document.addEventListener('keydown', esc)
     return () => {
+      cancelAnimationFrame(frame)
       document.removeEventListener('mousedown', close)
       document.removeEventListener('keydown', esc)
     }
@@ -93,22 +118,20 @@ function Dropdown({
         aria-expanded={open}
         disabled={disabled}
         onMouseDown={(e) => e.preventDefault()}
-        onClick={() => {
-          // The toolbar scrolls sideways, which would clip a menu inside it.
-          const r = button.current!.getBoundingClientRect()
-          setAt({ left: r.left, top: r.bottom + 4 })
-          setOpen(!open)
-        }}
+        onClick={() => setOpen(!open)}
         className="flex items-center gap-0.5 rounded-md py-1.5 pr-1 pl-1.5 text-neutral-500 hover:bg-neutral-100 disabled:opacity-30 disabled:hover:bg-transparent dark:hover:bg-neutral-800"
       >
         <span className="flex h-4 min-w-4 items-center justify-center">{current?.badge ?? '—'}</span>
         <ChevronDown size={12} />
       </button>
-      {open && (
+      {/* In the page's body: the toolbar scrolls sideways, which would clip a menu
+          inside it, and its slide would carry a fixed menu along off its place. */}
+      {open && createPortal(
         <div
+          ref={menu}
           role="menu"
-          style={{ left: at.left, top: at.top }}
-          className="fixed z-50 min-w-40 rounded-popup border border-neutral-200 bg-white py-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
+          style={at}
+          className="fixed z-50 min-w-40 overflow-y-auto overscroll-contain rounded-popup border border-neutral-200 bg-white py-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
         >
           {options.map((o) => (
             <button
@@ -127,7 +150,8 @@ function Dropdown({
               {t(o.label)}
             </button>
           ))}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   )

@@ -73,6 +73,15 @@ html.kb-open .nav-top {
   --nav-off: var(--kb-top, 0px);
   --bar-off: 0px;
 }
+html.kb-open .nav-top .note-toolbar {
+  transition: translate 0.2s ease-out;
+}
+/* Slid out above the visible area while it scrolls, as it can't keep up there without jitter (App.tsx). */
+html.kb-moving .nav-top .note-toolbar {
+  translate: 0 calc(-100% - 1rem);
+  transition-duration: 0.12s;
+  transition-timing-function: ease-in;
+}
 html.kb-open .nav-top :is(.note-bar, .app-nav-sticky) {
   position: relative;
   top: auto;
