@@ -4,6 +4,10 @@ Markdown notes stored as plain `.md` files in Google Drive, Dropbox, or a folder
 Notes open in a rendered, read-only view; **Edit** makes the same rendered page
 editable in place, and **Done** saves it back to where it came from.
 
+## Live Demo
+
+Goto [Noteit](https://noteit.konoz.cc) for live demo!
+
 ## Stack
 
 - React + TypeScript + Vite
